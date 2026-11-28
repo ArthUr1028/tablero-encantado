@@ -53,6 +53,20 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
     document.getElementById("huellas-toggle").click(); out.encendido = n();
     LITE.toggle(); render(); out.lite = n(); LITE.toggle(); render();
     empieza("atomic"); ["e2e4", "d7d5", "e4d5"].forEach(juega); out.atomic = n();
+    // 2.408 · cicatrices: según la pieza atacante, permanentes, bajo trozos y piezas, máximo 2 por casilla
+    const marcas = () => [...document.querySelectorAll("#board .scar")].map(x => x.dataset.by + "@" + x.parentNode.dataset.r + x.parentNode.dataset.c);
+    empieza(); out.sinMarcas = marcas().length;
+    ["e2e4", "d7d5", "e4d5"].forEach(juega); out.m1 = marcas();
+    const forma = () => [...document.querySelectorAll("#board .scar")].map(x => x.innerHTML).join("|");
+    const s1 = forma(); render(); out.mEstable = s1 === forma(); L().cursor--; render(); out.mAtras = marcas().length; L().cursor++; render();
+    ["d8d5", "b1c3"].forEach(juega); out.m2 = marcas();
+    ["d5e5", "f1e2", "g8f6", "g1f3", "e5a5", "e1g1", "a5d5", "c3d5"].forEach(juega); out.m3 = marcas();
+    for(let k = 0; k < 6; k++) ["b8c6", "d5c3", "c6b8", "c3d5"].forEach(juega);
+    out.m4 = marcas(); out.mOp = getComputedStyle(document.querySelector("#board .scar")).opacity;
+    const celM = document.querySelector("#board .scar").parentNode;
+    out.mOrden = [...celM.children].map(x => x.getAttribute("class").split(" ")[0]);
+    LITE.toggle(); render(); out.mLite = marcas().length; LITE.toggle(); render();
+    document.getElementById("huellas-toggle").click(); out.mOff = marcas().length; document.getElementById("huellas-toggle").click();
     // captura al paso: los restos van donde cayó el peón
     newGame("rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3", { white: "Yo", black: "Rival", result: "", resultNote: "" }); matchStarted = true; render(); juega("e5d6");
     out.paso = [...new Set(rubbleState().nuevos.map(f => f.r0 + "," + f.c0))];
@@ -73,6 +87,13 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   ok(r.lite === 0, "modo ligero: sin restos");
   ok(r.atomic === 0, "Atomic todavía sin restos (etapa 3)");
   ok(JSON.stringify(r.paso) === '["3,3"]', "al paso: restos donde estaba el peón " + JSON.stringify(r.paso));
+  ok(r.sinMarcas === 0 && JSON.stringify(r.m1) === '["p@33"]', "el peón deja su tajo en la casilla " + JSON.stringify(r.m1));
+  ok(r.mEstable && r.mAtras === 0, "la marca no cambia al redibujar y desaparece al retroceder");
+  ok(JSON.stringify(r.m2) === '["p@33","q@33"]', "la dama suma la suya " + JSON.stringify(r.m2));
+  ok(JSON.stringify(r.m3) === '["q@33","n@33"]', "máximo dos por casilla: sale la más vieja " + JSON.stringify(r.m3));
+  ok(JSON.stringify(r.m4) === JSON.stringify(r.m3) && r.mOp === "0.66", "tras muchas jugadas permanecen, atenuadas (" + r.mOp + ")");
+  ok(r.mOrden[0] === "scar", "las marcas van debajo de trozos y piezas " + JSON.stringify(r.mOrden));
+  ok(r.mLite === 0 && r.mOff === 0, "ni en modo ligero ni con las huellas apagadas");
   ok(errores.length === 0, "sin errores de página " + errores.join("|"));
   await browser.close(); srv.close();
   console.log(fallos ? "\n" + fallos + " fallo(s)" : "\nTodo en orden"); process.exit(fallos ? 1 : 0);
