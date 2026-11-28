@@ -17,7 +17,7 @@ async function abrir(browser, reducir) {
   const ctx = await browser.newContext({ viewport: { width: 700, height: 1000 }, reducedMotion: reducir ? "reduce" : "no-preference" });
   const page = await ctx.newPage(); const errores = []; page.on("pageerror", e => errores.push(String(e)));
   await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, r => r.abort());
-  await page.addInitScript(() => { window.__noBattleIntro = true; try { localStorage.clear(); } catch (e) {} });
+  await page.addInitScript(() => { window.__noBattleIntro = true; try { localStorage.clear(); localStorage.setItem("te-huellas", "0"); } catch (e) {} });   // 2.407: con huellas, el clásico usa su propia rotura (ver huellas.smoke.js)
   await page.goto("http://127.0.0.1:" + srv.address().port + "/index.html?intro=0", { waitUntil: "load" });
   await page.waitForTimeout(1500);
   await page.evaluate(() => { document.documentElement.classList.remove("intro-abierta"); document.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
