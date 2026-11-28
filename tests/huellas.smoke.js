@@ -52,7 +52,33 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
     document.getElementById("huellas-toggle").click(); out.apagado = n();
     document.getElementById("huellas-toggle").click(); out.encendido = n();
     LITE.toggle(); render(); out.lite = n(); LITE.toggle(); render();
-    empieza("atomic"); ["e2e4", "d7d5", "e4d5"].forEach(juega); out.atomic = n();
+    empieza("seirawan"); ["e2e4", "d7d5", "e4d5"].forEach(juega); out.otra = n() + document.querySelectorAll("#board .scar").length;
+    // 2.409 · Atomic: vuelan los trozos de todo lo destruido, cráter en el centro y tizne alrededor
+    empieza("atomic"); ["b1c3", "a7a6", "c3d5", "a6a5"].forEach(juega); document.querySelectorAll("#crumble-layer .crumb").forEach(x => x.remove()); juega("d5c7");
+    const rA = rubbleState(null);
+    out.atCaidas = [...new Set(rA.nuevos.map(f => f.r0 + "," + f.c0 + f.color + f.type))].sort();
+    out.atPorPieza = [...new Set(out.atCaidas.map(k => rA.nuevos.filter(f => f.r0 + "," + f.c0 + f.color + f.type === k).length))];
+    out.atEsperas = [...new Set(rA.nuevos.map(f => f.espera > 0))].length;
+    out.atEnteras = document.querySelectorAll("#crumble-layer .rb-entera").length;
+    out.atViejo = document.querySelectorAll("#crumble-layer .crumb").length;
+    const sc = [...document.querySelectorAll("#board .scar")];
+    out.atCrater = sc.filter(x => x.dataset.by === "X").map(x => x.parentNode.dataset.r + x.parentNode.dataset.c);
+    out.atTizne = sc.filter(x => x.dataset.by === "h").length;
+    // 2.409 · Dark: solo en casillas a tu alcance, y sin delatar al atacante que no viste
+    const darkMira = () => { const L_ = liveState(), oc = outcome(L_), v = fogViewer(L_, oc), vis = fogVisible(L_, v);
+      const fuera = [...document.querySelectorAll("#board .rubble, #board .scar")].filter(x => !vis.has(x.parentNode.dataset.r + "," + x.parentNode.dataset.c)).length;
+      const vuelo = [...document.querySelectorAll("#crumble-layer .huella .rb")].length;
+      return { v, fuera, vuelo, estado: rubbleState(v) }; };
+    empieza("dark"); out.dkFuera = 0;
+    ["e2e4", "d7d5", "e4d5", "d8d5"].forEach(u => { juega(u); out.dkFuera += darkMira().fuera; });
+    const dk = darkMira(); out.dkVisor = dk.v;
+    out.dkBy = [...dk.estado.marcas.values()].flat().map(x => x.by);
+    out.dkOculta = scarBy({ from: [3,3], to: [3,3], capture: "wp", hidden: true }, 3, null);
+    // la dama captura donde las blancas no ven: mella sin forma
+    empieza("dark"); ["a2a3", "e7e5", "a3a4", "d8g5", "a4a5", "g5d2"].forEach(juega);
+    const v6 = darkMira(); out.dkLejos = [...v6.estado.marcas.values()].flat().map(x => x.by); out.dkFuera += v6.fuera;
+    const velo = +getComputedStyle(document.querySelector("#board .fog-haze")).zIndex, sd = [...document.querySelectorAll("#board .scar")];
+    out.dkSobreVelo = sd.length > 0 && sd.every(x => +getComputedStyle(x).zIndex >= velo);
     // 2.408 · cicatrices: según la pieza atacante, permanentes, bajo trozos y piezas, máximo 2 por casilla
     const marcas = () => [...document.querySelectorAll("#board .scar")].map(x => x.dataset.by + "@" + x.parentNode.dataset.r + x.parentNode.dataset.c);
     empieza(); out.sinMarcas = marcas().length;
@@ -85,7 +111,14 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   ok(r.maxCasilla <= 7, "tope por casilla");
   ok(r.apagado === 0 && r.encendido >= 1, "el interruptor de La Armería los apaga y enciende");
   ok(r.lite === 0, "modo ligero: sin restos");
-  ok(r.atomic === 0, "Atomic todavía sin restos (etapa 3)");
+  ok(r.otra === 0, "las demás variantes todavía sin huellas");
+  ok(r.atCaidas.length === 5 && r.atPorPieza.join() === "5" && r.atEsperas === 2, "Atomic: trozos de todo lo destruido, las vecinas cuando llega la onda " + JSON.stringify(r.atCaidas) + r.atPorPieza);
+  ok(r.atEnteras >= 1 && r.atViejo === 0, "Atomic: las vecinas siguen en pie hasta la onda y no hay doble desmoronamiento " + [r.atEnteras, r.atViejo]);
+  ok(JSON.stringify(r.atCrater) === '["12"]' && r.atTizne === 8, "Atomic: un cráter y tizne en las 8 vecinas " + [r.atCrater, r.atTizne]);
+  ok(r.dkFuera === 0, "Dark: ni trozos ni marcas fuera de tu alcance (" + r.dkFuera + ")");
+  ok(r.dkSobreVelo, "Dark: las marcas a tu alcance se perciben a través del velo");
+  ok(r.dkOculta === "?", "Dark en línea: la jugada oculta no delata atacante");
+  console.log("  info Dark", r.dkVisor, r.dkBy, r.dkLejos);
   ok(JSON.stringify(r.paso) === '["3,3"]', "al paso: restos donde estaba el peón " + JSON.stringify(r.paso));
   ok(r.sinMarcas === 0 && JSON.stringify(r.m1) === '["p@33"]', "el peón deja su tajo en la casilla " + JSON.stringify(r.m1));
   ok(r.mEstable && r.mAtras === 0, "la marca no cambia al redibujar y desaparece al retroceder");
