@@ -15,6 +15,8 @@ d = dict(obj)
 for tipo in "pnbrqkacfm":
     ruta = os.path.join(RAIZ, "sonidos", "piezas", tipo + ".mp3")
     if os.path.exists(ruta): d["pz_" + tipo] = b64(ruta)
+ruta = os.path.join(RAIZ, "sonidos", "piezas", "maharaja.mp3")   # pisada de monstruo: solo el Maharajá (la Amazona conserva pz_m)
+if os.path.exists(ruta): d["pz_maharaja"] = b64(ruta)
 for clave, arch in (("enr_c", "corto.mp3"), ("enr_l", "largo.mp3")):   # enroque corto (2 golpes de tambor) y largo (3)
     ruta = os.path.join(RAIZ, "sonidos", "enroques", arch)
     if os.path.exists(ruta): d[clave] = b64(ruta)

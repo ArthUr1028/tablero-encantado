@@ -11,6 +11,8 @@ Origen de cada recorte (segundo de la pista original; opción elegida por Arthur
 
 Por variante: en Seirawan el halcón (a) y el elefante (c), y en Shatranj el fil (l), conservan los gritos que ya traía el tablero (muestras `halcon` y `elefante`). La «m» (amazona en Amazonas, maharajá en Maharajá) usa `piezas/m.mp3` en ambas variantes.
 
+Desde la 2.414 el Maharajá usa `piezas/maharaja.mp3` (clave `pz_maharaja`, 0,75 s): una pisada tomada del segundo 33,62 de «The sound of monster footsteps», mp3 que aportó Arthur (29-nov-2026; origen y licencia no indicados), con medios realzados para bocinas de celular. La Amazona conserva `m.mp3`.
+
 Para cambiar un sonido: reemplaza el mp3 y corre `python3 tools/build-sfx.py` (los incrusta en index.html).
 
 ## Enroques (2.128)
