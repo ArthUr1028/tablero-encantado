@@ -52,12 +52,28 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
     document.getElementById("huellas-toggle").click(); out.apagado = n();
     document.getElementById("huellas-toggle").click(); out.encendido = n();
     LITE.toggle(); render(); out.lite = n(); LITE.toggle(); render();
-    empieza("seirawan"); ["e2e4", "d7d5", "e4d5"].forEach(juega); out.otra = n() + document.querySelectorAll("#board .scar").length;
+    // 2.410 · todas las variantes: se juega solo (captura si puede) y se mira que dejen restos y marcas
+    out.variantes = {};
+    for(const v of ["capablanca", "maharaja", "amazonas", "shatranj", "seirawan", "crazyhouse"]){
+      empieza(v); let caps = 0; const formas = new Set(), tipos = new Set(); let fallo = "";
+      try{
+        for(let k = 0; k < 140 && caps < 14; k++){
+          const l = legalMoves(liveState()); if(!l.length || (outcome(liveState()) && outcome(liveState()) !== "normal")) break;
+          const cap = l.filter(m => m.capture); const mv = cap.length ? cap[k % cap.length] : l[(k * 7 + 3) % l.length];
+          commitMove(mv); if(mv.capture){ caps++; rubbleState(null).marcas.forEach(a => a.forEach(x => formas.add(x.by))); }
+        }
+      }catch(e){ fallo = String(e); }
+      out.variantes[v] = { caps, restos: n(), marcas: document.querySelectorAll("#board .scar").length, formas: [...formas].sort().join(""), fallo, cols: liveState().board[0].length, celdas: document.querySelectorAll("#board .cell").length };
+    }
+    out.formas = ["p","n","b","r","q","k","a","c","m","H","E","l","f","s","?","X"].map(by => { const s = scarShapes(by, { from: [5,2], to: [4,3] }, 7); return by + (s.length && s.every(q => q.pts.every(pt => pt.every(Number.isFinite))) ? "" : "!"); }).join("");
+    const mU = { from: [1,3], to: [4,3], capture: "wp" }, mV = { from: [4,7], to: [4,3], capture: "wp" }, caer = m => rubbleFrags(m, 3, 8).map(f => [f.r, f.c, f.u.toFixed(2), f.v.toFixed(2)].join()).join(";");
+    out.azar = caer({ ...mU, azar: true }) === caer({ ...mV, azar: true }); out.dirigido = caer(mU) !== caer(mV);
     // 2.409 · Atomic: vuelan los trozos de todo lo destruido, cráter en el centro y tizne alrededor
     empieza("atomic"); ["b1c3", "a7a6", "c3d5", "a6a5"].forEach(juega); document.querySelectorAll("#crumble-layer .crumb").forEach(x => x.remove()); juega("d5c7");
     const rA = rubbleState(null);
     out.atCaidas = [...new Set(rA.nuevos.map(f => f.r0 + "," + f.c0 + f.color + f.type))].sort();
     out.atPorPieza = [...new Set(out.atCaidas.map(k => rA.nuevos.filter(f => f.r0 + "," + f.c0 + f.color + f.type === k).length))];
+    out.atReliquias = rA.nuevos.filter(f => f.vida === Infinity).length;
     out.atEsperas = [...new Set(rA.nuevos.map(f => f.espera > 0))].length;
     out.atEnteras = document.querySelectorAll("#crumble-layer .rb-entera").length;
     out.atViejo = document.querySelectorAll("#crumble-layer .crumb").length;
@@ -111,7 +127,10 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   ok(r.maxCasilla <= 7, "tope por casilla");
   ok(r.apagado === 0 && r.encendido >= 1, "el interruptor de La Armería los apaga y enciende");
   ok(r.lite === 0, "modo ligero: sin restos");
-  ok(r.otra === 0, "las demás variantes todavía sin huellas");
+  for(const [v, x] of Object.entries(r.variantes)) ok(!x.fallo && x.caps > 0 && x.restos > 0 && x.marcas > 0 && !x.formas.includes("!"), v + ": restos y marcas " + JSON.stringify(x));
+  ok(!r.formas.includes("!"), "todas las marcas se dibujan " + r.formas);
+  ok(r.azar && r.dirigido, "Dark: si no viste la captura, los trozos no dependen de dónde vino el golpe");
+  ok(r.atReliquias === 2, "Atomic: 2 reliquias por explosión (" + r.atReliquias + ")");
   ok(r.atCaidas.length === 5 && r.atPorPieza.join() === "5" && r.atEsperas === 2, "Atomic: trozos de todo lo destruido, las vecinas cuando llega la onda " + JSON.stringify(r.atCaidas) + r.atPorPieza);
   ok(r.atEnteras >= 1 && r.atViejo === 0, "Atomic: las vecinas siguen en pie hasta la onda y no hay doble desmoronamiento " + [r.atEnteras, r.atViejo]);
   ok(JSON.stringify(r.atCrater) === '["12"]' && r.atTizne === 8, "Atomic: un cráter y tizne en las 8 vecinas " + [r.atCrater, r.atTizne]);

@@ -113,7 +113,7 @@ const media = (a) => a.reduce((s, x) => s + x, 0) / a.length;
   { const { page, errores } = await abrir(browser, false);
     // negras: la torre de h5 captura mi peón de h2 y NINGUNA pieza mía ve h2 (rey en e1): mi pieza capturada debe romperse igual, sin dirección
     const r = await darkVsMaquina(page, "4k3/8/8/7r/8/8/7P/4K3 b - - 0 1 dark", [3, 7], [6, 7], true);
-    ok(!r.sinJugada && r.capas.length === 1 && /\bshot\b/.test(r.capas[0]), "Dark: mi pieza capturada en una casilla que no veo se rompe con trozos dirigidos " + JSON.stringify(r));
+    ok(!r.sinJugada && r.capas.length === 1 && !/\bshot\b/.test(r.capas[0]), "Dark: mi pieza capturada en una casilla que no veo se rompe sin delatar la dirección (2.410) " + JSON.stringify(r));
     await page.context().close(); }
 
   // 6) «reducir movimiento»: no se dibuja nada
