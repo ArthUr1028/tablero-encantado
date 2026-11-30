@@ -3285,20 +3285,29 @@
   .kn-mark{ position:relative; z-index:1; font-family:"Cinzel", serif; font-weight:700; font-size:clamp(1rem,5.4vw,1.9rem); line-height:1; color:#fff4de; text-shadow:0 1px 3px rgba(0,0,0,.9), 0 0 8px rgba(0,0,0,.6); pointer-events:none; }
   .kn-sq.kn-b{ box-shadow:inset 0 0 0 3px rgba(255,138,112,.92); }
   .kn-sq.kn-b .kn-mark{ color:#d8f0ff; text-shadow:0 0 10px rgba(122,200,255,.95), 0 1px 3px rgba(0,0,0,.9); }
-  /* relámpago: una descarga zigzagueante recorre la senda de casilla en casilla (el trueno suena a mitad del recorrido); cada casilla se enciende cuando pasa (--kt) */
-  .kn-rel{ overflow:visible; filter:drop-shadow(0 0 7px rgba(130,176,255,.95)); }
-  .kn-rel path{ fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:none; stroke-dashoffset:0; vector-effect:non-scaling-stroke; }
-  .kn-rel .g{ stroke:rgba(120,168,255,.3); stroke-width:15px; }
-  .kn-rel .m{ stroke:rgba(178,212,255,.8); stroke-width:6px; }
-  .kn-rel .c{ stroke:#fff; stroke-width:2.4px; }
-  .kn-rel .main path{ stroke-dasharray:1 2; stroke-dashoffset:1; animation:knRelDib var(--kd,.9s) cubic-bezier(.3,0,.25,1) .3s forwards, knRelParp .55s linear calc(var(--kd,.9s) + .3s) forwards, knRelVela 1.1s ease-in calc(var(--kd,.9s) + .9s) forwards; }
-  .kn-rel .forks path{ opacity:0; animation:knRelFork .95s ease-out calc(.3s + var(--kd,.9s) * .45) forwards; }
-  @keyframes knRelDib{ to{ stroke-dashoffset:0; } }
-  @keyframes knRelParp{ 0%,100%{ opacity:1; } 22%{ opacity:.3; } 44%{ opacity:1; } 66%{ opacity:.45; } }
-  @keyframes knRelVela{ to{ opacity:0; } }
-  @keyframes knRelFork{ 0%{ opacity:0; } 18%{ opacity:.95; } 100%{ opacity:0; } }
-  .kn-rel.kn-ruta .main path{ animation:knRelDib var(--kd,.9s) cubic-bezier(.3,0,.25,1) .1s forwards, knRelVela 1.4s ease-in calc(var(--kd,.9s) + 2.2s) forwards; }
-  .kn-rel.kn-ruta .forks{ display:none; }
+  /* relámpago: una descarga recorre la senda de casilla en casilla; cada casilla se enciende cuando pasa la guía (--kt) */
+  .kn-rel{ overflow:visible; filter:drop-shadow(0 0 5px rgba(126,166,255,.9)); }
+  .kn-rel path{ fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:none; stroke-dashoffset:0; }
+  /* 2.419 · como un rayo de verdad: la guía tenue avanza a saltos (cada tramo nace en --t), llega la descarga brillante (--ret), parpadea sin ritmo fijo y deja un resplandor */
+  .kn-rel .kr-lider path{ stroke:#bcd3ff; opacity:0; animation:knRelPaso .26s steps(3, jump-none) var(--t) both; }
+  .kn-rel .kr-lider{ animation:knRelOculta 1ms linear var(--ret) forwards; }
+  .kn-rel .kr-lider .kr-rama{ animation:knRelTantea .42s ease-out var(--t) both; }
+  .kn-rel .kr-descarga, .kn-rel .kr-eco{ opacity:0; }
+  .kn-rel .kr-descarga{ animation:knRelDescarga 1.9s linear var(--ret) forwards; }
+  .kn-rel .kr-eco{ animation:knRelEco 1.9s linear var(--ret) forwards; }
+  .kn-rel .kr-bruma{ stroke:rgba(98,142,255,.2); stroke-width:34px; filter:blur(7px); }
+  .kn-rel .kr-halo path{ stroke:rgba(146,186,255,.5); }
+  .kn-rel .kr-nucleo path{ stroke:#fbfdff; }
+  .kn-rel .kr-eco path{ stroke:#d6e5ff; }
+  .kn-rel .kr-ramas{ opacity:0; animation:knRelRamas 1s linear var(--ret) forwards; }
+  .kn-rel .kr-destello{ fill:#cfdcff; opacity:0; mix-blend-mode:screen; animation:knRelDestello .5s ease-out var(--ret) forwards; }
+  @keyframes knRelPaso{ 0%{ opacity:1; } 100%{ opacity:.42; } }
+  @keyframes knRelTantea{ 0%{ opacity:.85; } 100%{ opacity:0; } }
+  @keyframes knRelOculta{ to{ opacity:0; } }
+  @keyframes knRelDescarga{ 0%{ opacity:1; } 7%{ opacity:1; } 11%{ opacity:.18; } 15%{ opacity:.95; } 21%{ opacity:.5; } 25%{ opacity:.22; } 30%{ opacity:.88; } 46%{ opacity:.42; } 100%{ opacity:0; } }
+  @keyframes knRelEco{ 0%,10%{ opacity:0; } 12%{ opacity:.75; } 20%{ opacity:0; } 29%{ opacity:0; } 31%{ opacity:.55; } 42%,100%{ opacity:0; } }
+  @keyframes knRelRamas{ 0%{ opacity:1; } 12%{ opacity:.2; } 19%{ opacity:.7; } 100%{ opacity:0; } }
+  @keyframes knRelDestello{ 0%{ opacity:.18; } 100%{ opacity:0; } }
   .kn-pc.kn-fantasma{ opacity:.3; filter:none !important; }
   .kn-pc.kn-obj{ animation:knObj 2.4s ease-in-out infinite; }
   @keyframes knObj{ 50%{ transform:scale(1.07); } }
@@ -3365,8 +3374,9 @@
     .kn-fallo .kn-sq.vis::before, .kn-fallo .kn-sq.cur::before{ background:rgba(18,13,10,.6); }
     .kn-fallo .kn-sq.cur .kn-pc svg{ filter:grayscale(1) brightness(.55); opacity:.82; }
     .kn-ariadna path{ animation:none; stroke-dashoffset:0; opacity:.3; }
-    .kn-rel .main path, .kn-rel.kn-ruta .main path{ animation:none; stroke-dashoffset:0; opacity:.55; }
-    .kn-rel .forks, .kn-vuelo, .kn-sombra, .kn-pc.kn-obj{ display:none; animation:none; }
+    .kn-rel .kr-descarga{ animation:none; opacity:.55; }
+    .kn-rel .kr-lider, .kn-rel .kr-eco, .kn-rel .kr-ramas, .kn-rel .kr-destello{ display:none; animation:none; }
+    .kn-vuelo, .kn-sombra, .kn-pc.kn-obj{ display:none; animation:none; }
     .kn-board.kn-entra{ animation:none; }
     .kn-mist{ display:none; }
     .kn-vidas.pierde .kn-cor, .kn-vidas.gana .kn-cor, .kn-vidas.gana .kn-barra{ animation:none; }
@@ -16993,7 +17003,7 @@ function updateLiveBanner(){
 // en el banner de la partida en vivo, para poder confirmar de un vistazo que
 // AMBAS laptops corren el mismo código (GitHub Pages cachea 10 minutos y una
 // pestaña ya abierta sigue con el JS viejo hasta recargar).
-const BUILD_ID = "2.418 · 29-nov-2026 · Huellas de batalla en La Senda del Caballero";
+const BUILD_ID = "2.419 · 29-nov-2026 · Un relámpago más natural en La Senda del Caballero";
 (function(){ const el = document.getElementById("build-stamp"); if(el) el.textContent = "Versión del Tablero: " + BUILD_ID; })();
 /* 2.87 · El rostro de CLAUDIA (ilustración de Arthur): recorte chico para el avatar y mayor para su tarjeta del Reto. */
 window.CLAUDIA_AV = "data:image/webp;base64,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";
@@ -23319,20 +23329,69 @@ hofOv.addEventListener("pointerdown", e => { if(e.target.closest && e.target.clo
     const a = f.animate(huida ? [des, { transform:"translate(0,0)" }] : [des, { transform:"translate(0,0) scale(1.12)", offset:.9 }, { transform:"translate(0,0) scale(1)" }], { duration:dt, easing:huida ? "cubic-bezier(.25,.1,.25,1)" : "cubic-bezier(.5,0,.9,.6)", fill:"both" });
     a.onfinish = fin; a.oncancel = fin; return dt;
   }
-  /* el relámpago de la coronación, ahora recorriendo la senda de casilla en casilla (ruta = solo la señala, sin forks ni parpadeo) */
+  /* 2.419 · el relámpago de la senda. Canal quebrado a varias escalas (pasa por cada casilla de la ruta, con un leve desvío), más grueso donde nace y afilado
+     hacia la punta; las ramas salen hacia delante, se adelgazan y se apagan. La guía llega a cada tramo a la vez que se enciende su casilla (tCometa). */
+  const KN_RET = .3;   // la descarga cae cuando la guía llega a la presa: KN_RET + kd
   function knRelampago(ids, kd, ruta){
     if(typeof boltPoints !== "function" || ids.length < 2) return;
     try{
-      const c = i => [i % 8 * 100 + 50, ((i / 8) | 0) * 100 + 50]; let pts = [];
-      for(let k = 0; k < ids.length - 1; k++){ const a = c(ids[k]), b = c(ids[k + 1]), seg = boltPoints(a[0], a[1], b[0], b[1], 44, 3); pts = pts.concat(k ? seg.slice(1) : seg); }
-      const d = boltD(pts); let forks = "";
-      if(!ruta) for(let k = 0; k < Math.min(4, ids.length + 1); k++){
-        const q = pts[Math.floor(pts.length * (.1 + Math.random() * .8))], ang = Math.random() * Math.PI * 2, L = 50 + Math.random() * 70;
-        forks += boltD(boltPoints(q[0], q[1], q[0] + Math.cos(ang) * L, q[1] + Math.sin(ang) * L, 40, 3)) + " ";
+      const R = (a, b) => a + Math.random() * (b - a), c = i => [i % 8 * 100 + 50, ((i / 8) | 0) * 100 + 50];
+      const nodos = ids.map((i, k) => { const p = c(i); return k && k < ids.length - 1 ? [p[0] + R(-9, 9), p[1] + R(-9, 9)] : p; });
+      // desplazamiento del punto medio, proporcional a cada tramo: quiebres grandes y, dentro de ellos, otros cada vez más finos
+      const quebrar = (a, b, rudo, niveles) => {
+        let pts = [a, b], r = rudo;
+        for(let n = 0; n < niveles; n++){
+          const np = [pts[0]];
+          for(let j = 0; j < pts.length - 1; j++){
+            const p = pts[j], q = pts[j + 1], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1;
+            const t = R(.38, .62), o = (Math.random() < .5 ? -1 : 1) * R(.35, 1) * len * r;
+            np.push([p[0] + dx * t - dy / len * o, p[1] + dy * t + dx / len * o], q);
+          }
+          pts = np; r *= .9;
+        }
+        return pts;
+      };
+      let canal = [];
+      for(let k = 0; k < nodos.length - 1; k++){ const seg = quebrar(nodos[k], nodos[k + 1], .15, 5); canal = canal.concat(k ? seg.slice(1) : seg); }
+      const N = canal.length - 1, TR = 4;   // se corta en trocitos de 4 segmentos para variar el grosor y el momento en que aparece cada uno
+      const cuando = f => KN_RET + tCometa(f) * kd, seg = (d, cls, ancho, t, extra) => '<path' + (cls ? ' class="' + cls + '"' : "") + ' d="' + d + '" style="stroke-width:' + ancho.toFixed(1) + "px" + (t === undefined ? "" : ";--t:" + t.toFixed(3) + "s") + (extra || "") + '"/>';
+      let guia = "", halo = "", nucleo = "", ecos = "", ramas = "", ramasGuia = "", pulso = 1;
+      for(let j = 0; j < N; j += TR){
+        const trozo = canal.slice(j, j + TR + 1), f = j / N, d = boltD(trozo);
+        pulso = Math.max(.74, Math.min(1.28, pulso + R(-.2, .2)));
+        const g = (1 - .42 * f) * pulso;   // se afila hacia la punta, con nudos irregulares
+        guia += seg(d, "", 2.2 * g + .6, cuando(f));
+        halo += seg(d, "", 13 * g);
+        nucleo += seg(d, "", 6.4 * g);
       }
-      const tres = (cls, dd, extra) => ["g", "m", "c"].map(k => '<path class="' + k + '" d="' + dd + '"' + (extra || "") + "/>").join("");
+      // el eco: la segunda y tercera descarga bajan casi por el mismo canal
+      if(!ruta){ const eco = canal.map((p, j) => j && j < N ? [p[0] + R(-5, 5), p[1] + R(-5, 5)] : p); ecos = seg(boltD(eco), "", 2.6); }
+      // ramas: nacen de un quiebre y siguen más o menos el rumbo del rayo; algunas se vuelven a dividir
+      const rama = (p, rumbo, largo, ancho, t, sub) => {
+        const fin = [p[0] + Math.cos(rumbo) * largo, p[1] + Math.sin(rumbo) * largo], pts = quebrar(p, fin, .24, 4), n = pts.length - 1, partes = 4, paso = n / partes;
+        for(let k = 0; k < partes; k++){
+          const d = boltD(pts.slice(k * paso, (k + 1) * paso + 1)), w = ancho * (1 - k / partes * .78);
+          ramas += seg(d, "", w, undefined, ";stroke:#d9e7ff;opacity:" + (.92 - k * .17).toFixed(2));
+          ramasGuia += seg(d, "kr-rama", w * .55, t + k * .025);
+        }
+        if(sub){ const q = pts[Math.floor(n * R(.35, .65))]; rama(q, rumbo + (Math.random() < .5 ? -1 : 1) * R(.5, .95), largo * R(.4, .6), ancho * .55, t + .06, false); }
+      };
+      if(!ruta){
+        const cuantas = Math.min(9, 2 + ids.length);
+        for(let k = 0; k < cuantas; k++){
+          const j = Math.max(2, Math.min(N - 3, Math.round((k + R(.2, .8)) / cuantas * N))), a = canal[Math.max(0, j - 12)], b = canal[Math.min(N, j + 12)];
+          const rumbo = Math.atan2(b[1] - a[1], b[0] - a[0]) + (k % 2 ? 1 : -1) * R(.42, 1.05);
+          const grande = Math.random() < .35;
+          rama(canal[j], rumbo, grande ? R(115, 175) : R(45, 100), grande ? 3.8 : 2.6, cuando(j / N), grande);
+        }
+      }
       board.querySelectorAll(".kn-rel").forEach(e => e.remove());
-      board.insertAdjacentHTML("beforeend", '<svg class="kn-fx kn-rel' + (ruta ? " kn-ruta" : "") + '" style="--kd:' + kd.toFixed(2) + 's" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true"><g class="main">' + tres("", d, ' pathLength="1"') + "</g>" + (forks ? '<g class="forks">' + tres("", forks) + "</g>" : "") + "</svg>");
+      board.insertAdjacentHTML("beforeend", '<svg class="kn-fx kn-rel' + (ruta ? " kn-ruta" : "") + '" style="--ret:' + (KN_RET + kd).toFixed(2) + 's" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true">'
+        + (ruta ? "" : '<rect class="kr-destello" x="0" y="0" width="800" height="800"/>')
+        + '<g class="kr-lider">' + guia + ramasGuia + "</g>"
+        + (ecos ? '<g class="kr-eco">' + ecos + "</g>" : "")
+        + '<g class="kr-ramas">' + ramas + "</g>"
+        + '<g class="kr-descarga"><path class="kr-bruma" d="' + boltD(canal) + '"/><g class="kr-halo">' + halo + '</g><g class="kr-nucleo">' + nucleo + "</g></g></svg>");
     }catch(e){}
   }
   function drawK(){
@@ -23438,7 +23497,7 @@ hofOv.addEventListener("pointerdown", e => { if(e.target.closest && e.target.clo
       if(kBarra >= 8){ kBarra -= 8; if(kVidas < 3){ kVidas++; barra = "¡Barra completa! Recuperas un corazón."; latido("gana"); } else { kPuntos += 100; barra = "Barra completa: +100 puntos."; latido("gana"); } }
       const nv = kNivel(), sube = nv > it.nivel; if(sube) kAyuda++;
       setMsg([ex === 0 ? "¡Mínimo! " + g + " saltos: +" + pts + " puntos" + (it.vio ? "." : " (con bono sin ayuda).") : "Capturada en " + g + " saltos. El mínimo era " + par + " saltos. +" + pts + " puntos.", barra]);
-      it.fx = "gana-k kn-par"; drawK(); try{ SFX.trueno(0); }catch(e){}   // el trueno de la coronación, a mitad del recorrido del relámpago
+      it.fx = "gana-k kn-par"; drawK(); try{ SFX.trueno(Math.max(0, KN_RET + kdDe(it.path.length) - .47)); }catch(e){}   // 2.419: el golpe del trueno cae con la descarga
       const aviso = sube ? "Nivel " + nv + ". " + NIV_VOZ[nv - 1][1] + " +1 ayuda." : "";
       const espera = window.__knRapido ? 0 : reduced() ? 900 : (kdDe(it.path.length) + 3.3) * 1000;
       despues(espera, () => { if(kVivo(it)) kesselNew(true, aviso); });   // pasa solo al siguiente tramo
