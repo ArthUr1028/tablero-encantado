@@ -9,9 +9,11 @@ Origen: pistas largas que aportó Arthur (zip «efectos de sonido», 24-oct-2026
 
 Origen de cada recorte (segundo de la pista original; opción elegida por Arthur): peón 18,75 (op.1) · caballo 2,17 (1) · alfil 79,23 (1) · torre 4,25 (2) · dama 3,00 (1) · rey 8,38 (1) · ferz 24,50 (1) · arzobispo 79,80 (3) · canciller 6,58 (3) · maharajá 8,05 (1, sin confirmar).
 
-Por variante: en Seirawan el halcón (a) y el elefante (c), y en Shatranj el fil (l), conservan los gritos que ya traía el tablero (muestras `halcon` y `elefante`). La «m» (amazona en Amazonas, maharajá en Maharajá) usa `piezas/m.mp3` en ambas variantes.
+Por variante: en Seirawan el halcón (a) y el elefante (c), y en Shatranj el fil (l), conservan los gritos que ya traía el tablero (muestras `halcon` y `elefante`). La «m» es la amazona en Amazonas y el maharajá en Maharajá (ver abajo sus sonidos).
 
-Desde la 2.414 el Maharajá usa `piezas/maharaja.mp3` (clave `pz_maharaja`, 0,75 s): una pisada tomada del segundo 33,62 de «The sound of monster footsteps», mp3 que aportó Arthur (29-nov-2026; origen y licencia no indicados), con medios realzados para bocinas de celular. La Amazona conserva `m.mp3`.
+Desde la 2.414 el Maharajá usa `piezas/maharaja.mp3` (clave `pz_maharaja`, 0,75 s): una pisada tomada del segundo 33,62 de «The sound of monster footsteps», mp3 que aportó Arthur (29-nov-2026; origen y licencia no indicados), con medios realzados para bocinas de celular. La Amazona usa `m.mp3`.
+
+Desde la 2.415 `piezas/m.mp3` (Amazona, 0,85 s) es el segundo tipo de paso de «Heavy monster steps rattling floor», mp3 que aportó Arthur (29-nov-2026; origen y licencia no indicados): la repetición del segundo 2,63, con graves bajo 60 Hz filtrados, medios realzados y 2 dB menos para que no supere al Maharajá.
 
 Para cambiar un sonido: reemplaza el mp3 y corre `python3 tools/build-sfx.py` (los incrusta en index.html).
 
