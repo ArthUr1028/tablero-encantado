@@ -4,7 +4,7 @@ const http = require("http"), fs = require("fs"), path = require("path");
 let chromium; try { ({ chromium } = require("playwright-core")); } catch (e) { ({ chromium } = require("/opt/node-tools/node_modules/playwright-core")); }
 const RAIZ = path.resolve(__dirname, "..");
 const PIEZAS = { caballo: "glyph-knight", rey: "glyph-king", dama: "glyph-queen", torre: "glyph-rook", alfil: "glyph-bishop", peon: "glyph-pawn",
-                 arzobispo: "glyph-archbishop", canciller: "glyph-chancellor", amazona: "glyph-amazon", halcon: "se-hawk", elefante: "se-elephant",
+                 arzobispo: "glyph-archbishop", canciller: "glyph-chancellor", amazona: "glyph-amazon", maharaja: "glyph-maharaja", halcon: "se-hawk", elefante: "se-elephant",
                  "shatranj-baydaq": "sh-baydaq", "shatranj-faras": "sh-faras", "shatranj-fil": "sh-fil", "shatranj-rukh": "sh-rukh", "shatranj-ferz": "sh-ferz", "shatranj-shah": "sh-shah" };
 const srv = http.createServer((q, r) => { const f = path.join(RAIZ, q.url.split("?")[0] === "/" ? "index.html" : q.url.split("?")[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { "Content-Type": f.endsWith(".html") ? "text/html; charset=utf-8" : "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
