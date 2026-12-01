@@ -52,7 +52,7 @@ for(const [n,vp] of [["celular",{width:412,height:800}],["celular_chico",{width:
 
 console.log("— explorar y recurrentes");
 {const {page,errs,ctx}=await abrir({width:412,height:800},"?umbral=1");await entrar(page);await page.click("#um-explorar");await page.waitForTimeout(2800);const s=await info(page);
- ok(!s.umbral&&s.sy>100,"explorar baja a las puertas (scroll "+s.sy+")");ok(!s.abiertos.includes("panel-ajustes"),"sin el formulario de La Armería abierto: "+s.abiertos);
+ ok(!s.umbral&&s.guia&&await page.evaluate(()=>window.tutorialVivo()),"explorar abre las puertas con el recorrido interactivo (ver bienvenida.smoke.js)");
  if(SHOTS) await page.screenshot({path:SHOTS+"/explorar.png"});ok(!errs.length,"sin errores");await ctx.close();}
 /* navigator.webdriver se oculta para probar la detección real de primera visita */
 const humano='Object.defineProperty(Navigator.prototype,"webdriver",{get:()=>false});';
