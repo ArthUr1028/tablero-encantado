@@ -40,7 +40,7 @@ const foto=async(p,n)=>{if(SHOTS) await p.screenshot({path:SHOTS+"/"+n+".png"})}
 const contraste=p=>p.evaluate(()=>{const num=s=>{const c=document.createElement("canvas");c.width=c.height=1;const g=c.getContext("2d");g.fillStyle=s;g.fillRect(0,0,1,1);return [...g.getImageData(0,0,1,1).data]};
  const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
  const card=document.getElementById("tuto-tarjeta"),cs=getComputedStyle(card);let fondos=(cs.backgroundImage.match(/(rgba?|color)\([^()]*\)/g)||[]);if(!fondos.length)fondos=[cs.backgroundColor];fondos=fondos.map(num);
- let peor=99,quien="";for(const id of ["#tuto-titulo","#tuto-texto","#tuto-saltar","#tuto-sigue","#tuto-cap"]){const e=document.querySelector(id);if(!e||e.hidden)continue;const st=getComputedStyle(e),col=num(st.color),op=+st.opacity;
+ let peor=99,quien="";for(const id of ["#tuto-titulo","#tuto-texto","#tuto-saltar","#tuto-atras","#tuto-sigue","#tuto-cap"]){const e=document.querySelector(id);if(!e||e.hidden)continue;const st=getComputedStyle(e),col=num(st.color),op=+st.opacity;
   let fs=fondos;if(id==="#tuto-sigue"){const bi=(st.backgroundImage.match(/(rgba?|color)\([^()]*\)/g)||[st.backgroundColor]).map(num);fs=bi.flatMap(b=>fondos.map(f=>[0,1,2].map(k=>b[k]*b[3]/255+f[k]*(1-b[3]/255))));}
   for(const f of fs){const a=(col[3]/255)*op,m=[0,1,2].map(k=>col[k]*a+f[k]*(1-a)),L1=lum(m),L2=lum(f),r=(Math.max(L1,L2)+.05)/(Math.min(L1,L2)+.05);if(r<peor){peor=r;quien=id}}}
  return {peor:Math.round(peor*10)/10,quien}});
@@ -51,7 +51,7 @@ for(const [n,vp] of VPS){ if(SOLO&&SOLO!==n) continue;
  const o=await abrir(vp,"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(2000);
  await p.click("#um-explorar");
  ok(await paso(p,"^1 ·"),"«Explorar el castillo» abre el recorrido");
- let s=await est(p);ok(s.vivo&&!s.atras&&s.sigue,"interactivo: solo avanzar o saltar");
+ let s=await est(p);ok(s.vivo&&!s.atras&&s.sigue,"en el primer paso no hay a dónde retroceder");
  const comprueba=async(nombre)=>{s=await est(p);const f=await fugas(p);ok(!f.length,nombre+": nada fuera de lo iluminado responde"+(f.length?" → "+f.slice(0,6).join(", "):""));
   ok(s.card.t>=0&&s.card.b<=s.vh&&s.card.l>=0&&s.card.r<=s.vw,nombre+": la tarjeta cabe "+JSON.stringify(s.card));
   ok(s.foco.b-s.foco.t>=s.vh-24||(s.foco.t>=-9&&s.foco.b<=s.vh+9),nombre+": lo iluminado se ve entero "+JSON.stringify(s.foco));ok(tapado(s)<4,nombre+": la tarjeta no tapa lo iluminado ("+Math.round(tapado(s))+")");await foto(p,n+"_"+nombre);};
@@ -169,6 +169,39 @@ for(const [n,vp] of VPS){ if(process.env.LIBRE!==n && !(!process.env.LIBRE&&!SOL
  ok(await tocar(q,"#free-play")&&await paso(g,"^9 · Elige a tu adversario"),"«Jugar desde esta posición» sigue con el adversario");
  ok(await tocar(q,"#rival-humano")&&await sg("^10 · Mide")&&await sg("^11 · Que comience")&&await tocar(q,"#match-start")&&await paso(g,"castillo es tuyo",30000),"y llega hasta la batalla");
  ok((await est(g)).iniciada&&!q.errs.length,"batalla iniciada sin errores "+q.errs.slice(0,3));await q.ctx.close();}
+for(const [n,vp] of VPS){ if(process.env.ATRAS!==n && !(!process.env.ATRAS&&!SOLO)) continue;
+ console.log("— retroceder · "+n);
+ const o=await abrir(vp,"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(1500);await p.click("#um-explorar");await paso(p,"^1 ·");
+ const sig=async re=>{await p.click("#tuto-sigue");return await paso(p,re)};
+ const atras=async re=>await tocar(o,"#tuto-atras")&&await paso(p,re);
+ const comprueba=async(nombre)=>{await p.waitForTimeout(700);const s=await est(p),f=await fugas(p);ok(!f.length,nombre+": nada fuera de lo iluminado responde"+(f.length?" → "+f.slice(0,6).join(", "):""));
+  ok(s.card.t>=0&&s.card.b<=s.vh&&s.card.l>=0&&s.card.r<=s.vw,nombre+": la tarjeta cabe "+JSON.stringify(s.card));
+  ok(s.foco.b-s.foco.t>=s.vh-24||(s.foco.t>=-9&&s.foco.b<=s.vh+9),nombre+": lo iluminado se ve entero "+JSON.stringify(s.foco));ok(tapado(s)<4,nombre+": la tarjeta no tapa lo iluminado ("+Math.round(tapado(s))+")");
+  ok(await p.evaluate(()=>["tuto-saltar","tuto-atras","tuto-sigue"].map(i=>document.getElementById(i)).filter(b=>!b.hidden).every(b=>{const r=b.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.height>=36&&b.scrollWidth<=b.clientWidth+1&&(h===b||b.contains(h))})),nombre+": los botones se leen y se pueden tocar");await foto(p,"atras_"+n+"_"+nombre);};
+ const pres=id=>p.evaluate(id=>document.getElementById(id).getAttribute("aria-pressed")==="true",id);
+ ok(!(await est(p)).atras,"paso 1 sin «Anterior»");await p.fill("#owner-name","Arturo");
+ await sig("^2 ·");ok((await est(p)).atras,"desde el paso 2 aparece «Anterior»");await comprueba("a2");await tocar(o,"#theme-agua");
+ await sig("^3 ·");await comprueba("a3");const r0=await pres("relieve-toggle");await tocar(o,"#relieve-toggle");
+ ok(await atras("^2 ·"),"regresa del 3 al 2");ok((await est(p)).tema==="agua","el elemento elegido sigue");ok(await tocar(o,"#theme-fuego")&&(await est(p)).tema==="fuego","y se puede cambiar");
+ ok(await atras("^1 ·"),"regresa al 1");let s=await est(p);ok(!s.atras&&/Te conozco como Arturo/.test(s.texto)&&await p.evaluate(()=>document.getElementById("owner-name").value==="Arturo"),"el nombre sigue: "+s.texto);await comprueba("a1");
+ ok(await tocar(o,"#av-open")&&await tocar(o,"#av-x"),"el avatar vuelve a abrirse");await p.waitForTimeout(500);
+ await sig("^2 ·");await sig("^3 ·");ok(await pres("relieve-toggle")!==r0,"el relieve elegido sigue al volver");
+ await sig("^4 ·");await sig("^5 ·");ok(await atras("^4 ·"),"del 5 al 4");ok(await p.evaluate(()=>!document.getElementById("aj-mas").open),"«Más ajustes» se cierra al salir");ok(await sig("^5 ·")&&await p.evaluate(()=>document.getElementById("aj-mas").open),"y se vuelve a abrir");
+ await p.click("#tuto-cap");await paso(p,"^7 ·");await comprueba("a7");await tocar(o,"#mode-free");
+ await sig("^8 ·");ok(await atras("^7 ·"),"del 8 al 7");ok((await est(p)).modo==="free","al regresar se respeta «Tablero libre»");
+ ok(await atras("^6 ·"),"del Consilium se regresa a La Armería");await comprueba("a6");ok(await sig("^7 ·")&&(await est(p)).modo==="free","y al volver sigue en tablero libre");
+ await sig("^8 ·");await tocar(o,"#var-pick");ok(await atras("^7 ·")&&!(await est(p)).lista,"con la lista abierta también se retrocede, y se recoge");
+ await sig("^8 ·");await sig("^9 · Convoca");ok(await atras("^8 ·"),"estudio: del 9 al 8");await sig("^9 ·");await tocar(o,'#palette button[data-val="wn"]');await sig("^10 ·");
+ ok(await atras("^9 · Convoca"),"del campo a La Legión");await comprueba("l9atras");await sig("^10 ·");await sig("^11 ·");ok(await atras("^10 · Despliega"),"del 11 al 10");await sig("^11 ·");
+ await sig("castillo es tuyo");ok((await est(p)).atras,"en la despedida de estudio se puede regresar");ok(await atras("^11 · De la mesa"),"y regresa al último paso de estudio");
+ ok(await tocar(o,"#free-play")&&await paso(p,"^9 · Elige a tu adversario"),"pasa a la batalla");ok(await atras("^8 ·"),"de adversario regresa al campo de batalla");ok(await atras("^7 ·"),"y a la elección de modo");
+ ok((await est(p)).modo==="play"&&await pres("mode-play"),"marcada la partida");await sig("^8 ·");await sig("^9 · Elige a");await tocar(o,"#rival-humano");await sig("^10 ·");await tocar(o,"#clock-toggle");
+ ok(await atras("^9 ·")&&!(await est(p)).maq&&await pres("rival-humano"),"el rival elegido sigue");await comprueba("p9atras");ok(await sig("^10 ·")&&(await est(p)).reloj,"el reloj elegido sigue");
+ await sig("^11 ·");ok(await atras("^10 ·")&&await tocar(o,"#clock-off")&&!(await est(p)).reloj,"antes de iniciar se puede cambiar el reloj");await sig("^11 ·");
+ await sig("castillo es tuyo");ok((await est(p)).atras,"sin iniciar, la despedida permite regresar");ok(await atras("^11 · Que comience"),"regresa a «Iniciar»");
+ ok(await tocar(o,"#match-start")&&await paso(p,"castillo es tuyo",30000),"inicia la batalla");await p.waitForTimeout(800);s=await est(p);ok(!s.atras&&s.iniciada,"con la batalla iniciada ya no hay «Anterior»");
+ await p.keyboard.press("ArrowLeft");await p.waitForTimeout(900);ok(/castillo es tuyo/.test((await est(p)).titulo),"ni con la flecha del teclado");
+ ok(!o.errs.length,"sin errores "+o.errs.slice(0,3));await o.ctx.close();}
 if(SOLO&&SOLO!=="ninguna"){await b.close();srv.close();console.log(fallos?"FALLOS: "+fallos:"TODO OK");process.exit(fallos?1:0);}
 console.log("— solo con «Siguiente», sin tocar nada");
 {const o=await abrir({width:412,height:800},"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(1500);await p.click("#um-explorar");
