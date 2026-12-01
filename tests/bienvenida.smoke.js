@@ -1,4 +1,4 @@
-/* 2.422 · Recorrido interactivo de bienvenida: solo lo iluminado responde (toques reales por coordenadas), siempre se puede avanzar o saltar,
+/* 2.422/2.423 · Recorrido interactivo de bienvenida (nombre primero, nada avanza solo, tarjeta legible en todos los elementos): solo lo iluminado responde (toques reales por coordenadas), siempre se puede avanzar o saltar,
    lo elegido se queda, «Iniciar» empieza la partida de verdad y solo se abre desde «Explorar el castillo» en la bienvenida. */
 const http=require("http"),fs=require("fs"),path=require("path");
 let chromium;try{({chromium}=require("playwright-core"))}catch(e){({chromium}=require("/opt/node-tools/node_modules/playwright-core"))}
@@ -36,6 +36,14 @@ const fugas=p=>p.evaluate(()=>{const f=document.getElementById("tuto-foco").getB
 const tapado=s=>{const c=s.card,f=s.foco;return Math.max(0,Math.min(c.r,f.r)-Math.max(c.l,f.l))*Math.max(0,Math.min(c.b,f.b)-Math.max(c.t,f.t))};
 const foto=async(p,n)=>{if(SHOTS) await p.screenshot({path:SHOTS+"/"+n+".png"})};
 
+/* contraste (WCAG) de cada letra de la tarjeta contra el color más desfavorable de su fondo */
+const contraste=p=>p.evaluate(()=>{const num=s=>{const c=document.createElement("canvas");c.width=c.height=1;const g=c.getContext("2d");g.fillStyle=s;g.fillRect(0,0,1,1);return [...g.getImageData(0,0,1,1).data]};
+ const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
+ const card=document.getElementById("tuto-tarjeta"),cs=getComputedStyle(card);let fondos=(cs.backgroundImage.match(/(rgba?|color)\([^()]*\)/g)||[]);if(!fondos.length)fondos=[cs.backgroundColor];fondos=fondos.map(num);
+ let peor=99,quien="";for(const id of ["#tuto-titulo","#tuto-texto","#tuto-saltar","#tuto-sigue"]){const e=document.querySelector(id);if(!e||e.hidden)continue;const st=getComputedStyle(e),col=num(st.color),op=+st.opacity;
+  let fs=fondos;if(id==="#tuto-sigue"){const bi=(st.backgroundImage.match(/(rgba?|color)\([^()]*\)/g)||[st.backgroundColor]).map(num);fs=bi.flatMap(b=>fondos.map(f=>[0,1,2].map(k=>b[k]*b[3]/255+f[k]*(1-b[3]/255))));}
+  for(const f of fs){const a=(col[3]/255)*op,m=[0,1,2].map(k=>col[k]*a+f[k]*(1-a)),L1=lum(m),L2=lum(f),r=(Math.max(L1,L2)+.05)/(Math.min(L1,L2)+.05);if(r<peor){peor=r;quien=id}}}
+ return {peor:Math.round(peor*10)/10,quien}});
 const VPS=[["celular",{width:412,height:800}],["celular_chico",{width:360,height:640}],["laptop",{width:1366,height:657}],["escritorio",{width:1440,height:900}],["acostado",{width:870,height:380}]];
 const SOLO=process.env.SOLO;
 for(const [n,vp] of VPS){ if(SOLO&&SOLO!==n) continue;
@@ -47,37 +55,53 @@ for(const [n,vp] of VPS){ if(SOLO&&SOLO!==n) continue;
  const comprueba=async(nombre)=>{s=await est(p);const f=await fugas(p);ok(!f.length,nombre+": nada fuera de lo iluminado responde"+(f.length?" → "+f.slice(0,6).join(", "):""));
   ok(s.card.t>=0&&s.card.b<=s.vh&&s.card.l>=0&&s.card.r<=s.vw,nombre+": la tarjeta cabe "+JSON.stringify(s.card));
   ok(tapado(s)<4,nombre+": la tarjeta no tapa lo iluminado ("+Math.round(tapado(s))+")");await foto(p,n+"_"+nombre);};
+ await comprueba("p0");
+ ok(await tocar(o,"#owner-name"),"se puede tocar el campo del nombre");await p.keyboard.type("Arturo",{delay:40});await p.waitForTimeout(600);
+ s=await est(p);ok(s.foc==="owner-name"&&/Así te llamaré: Arturo\./.test(s.texto)&&/^1 ·/.test(s.titulo),"CLAUDIA toma el nombre: "+s.texto);await comprueba("p0b");
+ if(o.tactil&&vp.height>vp.width){const y=await p.evaluate(()=>document.getElementById("owner-name").getBoundingClientRect().bottom);ok(y<vp.height*.62&&s.card.b<=y,"el campo queda arriba del teclado y la tarjeta no lo estorba (campo hasta "+Math.round(y)+" de "+vp.height+")");}
+ await p.click("#tuto-sigue");ok(await paso(p,"^2 ·"),"paso 2");s=await est(p);ok(/^Arturo, /.test(s.texto),"CLAUDIA llama por su nombre: "+s.texto.slice(0,40));
  await comprueba("p1");
  /* tocar fuera no hace nada: el encabezado de otro panel */
  await p.mouse.click(5,5);await p.waitForTimeout(300);
  ok(await tocar(o,"#theme-fuego"),"se puede tocar Fuego");
- s=await est(p);ok(s.tema==="fuego"&&/^Fuego/.test(s.texto)&&/^1 ·/.test(s.titulo),"cambia el tema, CLAUDIA responde y espera: "+s.texto);
+ s=await est(p);ok(s.tema==="fuego"&&/^Fuego/.test(s.texto)&&/^2 ·/.test(s.titulo),"cambia el tema, CLAUDIA responde y espera: "+s.texto);
  ok(await tocar(o,"#theme-agua"),"se puede probar otro elemento");s=await est(p);ok(s.tema==="agua"&&/^Agua/.test(s.texto),"queda Agua");await foto(p,n+"_p1b");
- await p.click("#tuto-sigue");ok(await paso(p,"^2 ·"),"paso 2");await comprueba("p2");
- ok(await tocar(o,"#var-pick"),"se abre la lista de variantes");await p.waitForTimeout(900);s=await est(p);ok(s.lista&&/^2 ·/.test(s.titulo),"lista abierta, aún en el paso 2");
+ for(const tm of ["tierra","agua","fuego","aire","metal"]){await p.click("#theme-"+tm);await p.waitForTimeout(700);const c=await contraste(p);ok(c.peor>=4.5,tm+": la tarjeta se lee (contraste mínimo "+c.peor+" en "+c.quien+")");await foto(p,n+"_tema_"+tm);}
+ await p.click("#theme-agua");await p.waitForTimeout(500);
+ await p.click("#tuto-sigue");ok(await paso(p,"^3 ·"),"paso 3");await comprueba("p2");
+ ok(await tocar(o,"#var-pick"),"se abre la lista de variantes");await p.waitForTimeout(900);s=await est(p);ok(s.lista&&/^3 ·/.test(s.titulo),"lista abierta, aún en el paso 3");
  await foto(p,n+"_p2lista");
  if(o.tactil){ /* deslizar con el dedo (gesto real del navegador) hasta la última variante y comprobar que queda libre de la tarjeta */
   const cdp=await o.ctx.newCDPSession(p);let q=null;
   for(let k=0;k<8;k++){q=await punto(p,"#variant-shatranj");if(q&&q.libre&&q.dentro)break;
    const x=Math.round((await punto(p,"#var-list")||{x:vp.width/2}).x),y0=Math.round(vp.height*.55),toca=(type,y)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:y===null?[]:[{x,y}]});
    await toca("touchStart",y0);for(let m=1;m<=10;m++){await toca("touchMove",y0-m*Math.round(vp.height*.025));await p.waitForTimeout(30);}await toca("touchEnd",null);await p.waitForTimeout(700);}
-  ok(!!(q&&q.libre&&q.dentro),"deslizando se alcanza la última variante");s=await est(p);ok(s.lista&&/^2 ·/.test(s.titulo),"deslizar no elige nada");await foto(p,n+"_p2desliza");}{const f=await fugas(p);ok(!f.length,"con la lista abierta nada de fuera responde "+f.slice(0,5).join(","));}
- ok(await tocar(o,"#variant-capablanca"),"se puede elegir Capablanca");s=await est(p);ok(s.variante==="capablanca"&&/elegidos/.test(s.texto),"variante elegida y respuesta");
- ok(await paso(p,"^3 ·"),"avanza sola al paso 3");await comprueba("p3");
+  ok(!!(q&&q.libre&&q.dentro),"deslizando se alcanza la última variante");s=await est(p);ok(s.lista&&/^3 ·/.test(s.titulo),"deslizar no elige nada");await foto(p,n+"_p2desliza");}{const f=await fugas(p);ok(!f.length,"con la lista abierta nada de fuera responde "+f.slice(0,5).join(","));}
+ ok(await tocar(o,"#variant-capablanca"),"se puede elegir Capablanca");s=await est(p);ok(s.variante==="capablanca"&&/descripción/.test(s.texto),"variante elegida y respuesta");
+ await p.waitForTimeout(3800);s=await est(p);ok(/^3 ·/.test(s.titulo),"no avanza sola: se puede seguir explorando");await comprueba("p2ficha");
+ ok(await tocar(o,"#var-rules summary"),"se abre «Cómo se juega»");ok(await p.evaluate(()=>document.getElementById("var-rules").open&&document.querySelectorAll("#var-rules-list li").length>0),"se leen sus reglas");await foto(p,n+"_p2reglas");
+ ok(await p.evaluate(()=>getComputedStyle(document.getElementById("var-hof")).visibility==="hidden"),"el enlace al Sanctuarium no saca del recorrido");
+ ok(await tocar(o,"#var-pick"),"se vuelve a abrir la lista");await p.waitForTimeout(700);ok(await tocar(o,"#variant-atomic"),"se prueba otra variante");
+ s=await est(p);ok(s.variante==="atomic"&&/^3 ·/.test(s.titulo),"cambia a Atomic y sigue en el paso");
+ ok(await tocar(o,"#var-pick"),"y otra vez");await p.waitForTimeout(700);ok(await tocar(o,"#variant-capablanca"),"regresa a Capablanca");
+ await p.click("#tuto-sigue");ok(await paso(p,"^4 ·"),"paso 4");await comprueba("p3");
+ ok(await tocar(o,"#rival-humano"),"se puede probar Solitario");await p.waitForTimeout(3600);s=await est(p);ok(!s.maq&&/^4 ·/.test(s.titulo),"Solitario tampoco avanza solo");
  ok(await tocar(o,"#rival-maquina"),"se puede elegir CLAUDIA");s=await est(p);ok(s.maq&&/Conmigo/.test(s.texto),"rival CLAUDIA");ok(s.foc!=="owner-name","no salta a escribir el nombre ("+s.foc+")");
- await p.waitForTimeout(3600);s=await est(p);ok(/^3 ·/.test(s.titulo),"con CLAUDIA espera «Siguiente»");await comprueba("p3b");
+ await p.waitForTimeout(3600);s=await est(p);ok(/^4 ·/.test(s.titulo),"con CLAUDIA espera «Siguiente»");await comprueba("p3b");
  await p.selectOption("#machine-level",{index:0});await p.waitForTimeout(500);s=await est(p);ok(/Anotado/.test(s.texto),"el nivel se anota");
- await p.click("#tuto-sigue");ok(await paso(p,"^4 ·"),"paso 4");await comprueba("p4");
+ await p.click("#tuto-sigue");ok(await paso(p,"^5 ·"),"paso 5");await comprueba("p4");
+ ok(await tocar(o,"#clock-off"),"se puede probar sin reloj");await p.waitForTimeout(3600);ok(/^5 ·/.test((await est(p)).titulo),"sin reloj tampoco avanza solo");
  ok(await tocar(o,"#clock-toggle"),"se puede poner reloj");s=await est(p);ok(s.reloj&&/Con reloj/.test(s.texto),"reloj puesto");await comprueba("p4b");
- await p.click("#tuto-sigue");ok(await paso(p,"^5 ·"),"paso 5");await comprueba("p5");
+ await p.click("#tuto-sigue");ok(await paso(p,"^6 ·"),"paso 6");await comprueba("p5");
+ ok(/^Arturo, todo/.test((await est(p)).texto),"antes de la batalla lo llama por su nombre");
  s=await est(p);ok(!s.iniciada,"nada empezó antes de pulsar Iniciar");
  ok(await tocar(o,"#match-start"),"se puede pulsar Iniciar");s=await est(p);ok(s.oculta&&s.humo,"la guía se aparta y se ve la entrada a la batalla");
  ok(await paso(p,"castillo es tuyo",30000),"CLAUDIA vuelve al terminar la entrada");await p.waitForTimeout(800);
- s=await est(p);ok(s.iniciada&&s.pausa&&/espera mientras hablo/.test(s.texto),"partida iniciada y en pausa mientras habla");await foto(p,n+"_fin");
+ s=await est(p);ok(s.iniciada&&s.pausa&&/espera mientras hablo/.test(s.texto)&&s.titulo==="El castillo es tuyo, Arturo","partida iniciada, en pausa, y despedida con su nombre: "+s.titulo);await foto(p,n+"_fin");
  const r1=await p.evaluate(()=>clockMs.w+clockMs.b);await p.waitForTimeout(1500);ok(await p.evaluate(()=>clockMs.w+clockMs.b)===r1,"el reloj no corre mientras habla");
  await p.click("#tuto-sigue");await p.waitForTimeout(900);s=await est(p);
  ok(!s.activa&&s.iniciada&&!s.pausa,"al terminar, la batalla sigue");
- ok(s.tema==="agua"&&s.variante==="capablanca"&&s.maq&&s.reloj,"lo elegido se queda");
+ ok(s.tema==="agua"&&s.variante==="capablanca"&&s.maq&&s.reloj&&await p.evaluate(()=>localStorage.getItem("tablero-encantado.nombre.v1")==="Arturo"),"lo elegido y el nombre se quedan");
  ok(await p.evaluate(()=>!document.body.classList.contains("tuto-vivo")&&!!localStorage.getItem("tablero-encantado.tutorial-bienvenida.v1")),"el modo interactivo se retira del todo");
  ok(!o.errs.length,"sin errores "+o.errs.slice(0,3));await o.ctx.close();
 }
@@ -85,10 +109,11 @@ for(const [n,vp] of VPS){ if(SOLO&&SOLO!==n) continue;
 if(SOLO&&SOLO!=="ninguna"){await b.close();srv.close();console.log(fallos?"FALLOS: "+fallos:"TODO OK");process.exit(fallos?1:0);}
 console.log("— solo con «Siguiente», sin tocar nada");
 {const o=await abrir({width:412,height:800},"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(1500);await p.click("#um-explorar");
- for(const re of ["^1 ·","^2 ·","^3 ·","^4 ·","^5 ·","castillo es tuyo"]){ok(await paso(p,re),"llega a "+re);if(re!=="castillo es tuyo")await p.click("#tuto-sigue");}
- const s=await est(p);ok(!s.iniciada&&/Cuando quieras/.test(s.texto),"sin iniciar, lo dice así");await p.click("#tuto-sigue");await p.waitForTimeout(500);ok(!(await est(p)).activa,"se cierra");ok(!o.errs.length,"sin errores "+o.errs);await o.ctx.close();}
+ for(const re of ["^1 ·","^2 ·","^3 ·","^4 ·","^5 ·","^6 ·","castillo es tuyo"]){ok(await paso(p,re),"llega a "+re);if(re!=="castillo es tuyo")await p.click("#tuto-sigue");}
+ const s=await est(p);ok(!s.iniciada&&/Cuando quieras/.test(s.texto)&&s.titulo==="El castillo es tuyo","sin iniciar ni nombre, lo dice así");await p.click("#tuto-sigue");await p.waitForTimeout(500);ok(!(await est(p)).activa,"se cierra");ok(!o.errs.length,"sin errores "+o.errs);await o.ctx.close();}
 console.log("— saltar y teclado");
 {const o=await abrir({width:1366,height:657},"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(1500);await p.click("#um-explorar");await paso(p,"^1 ·");
+ await p.focus("#owner-name");await p.keyboard.type("Ana Ruiz");await p.keyboard.press("Enter");ok(await paso(p,"^2 ·")&&/^Ana Ruiz, /.test((await est(p)).texto),"«Intro» tras el nombre avanza");
  const vistos=[];for(let k=0;k<12;k++){await p.keyboard.press("Tab");vistos.push(await p.evaluate(()=>document.activeElement.id));}
  ok(vistos.every(v=>/^(theme-|tuto-)/.test(v))&&vistos.some(v=>/^theme-/.test(v)),"el tabulador recorre solo lo iluminado y la tarjeta");
  await p.focus("#theme-metal");await p.keyboard.press("Enter");await p.waitForTimeout(500);ok((await est(p)).tema==="metal","con teclado también se elige");
@@ -97,8 +122,8 @@ console.log("— saltar y teclado");
 console.log("— cada variante llega hasta la batalla (Solitario, sin reloj)");
 for(const v of ["clasica","maharaja","amazonas","shatranj","seirawan","crazyhouse","atomic","dark"]){
  const o=await abrir({width:412,height:800},"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(1200);await p.click("#um-explorar");await paso(p,"^1 ·");
- await p.click("#tuto-sigue");await paso(p,"^2 ·");let bien=await tocar(o,"#var-pick");await p.waitForTimeout(900);bien=bien&&await tocar(o,"#variant-"+v);
- bien=bien&&await paso(p,"^3 ·")&&await tocar(o,"#rival-humano")&&await paso(p,"^4 ·")&&await tocar(o,"#clock-off")&&await paso(p,"^5 ·")&&await tocar(o,"#match-start")&&await paso(p,"castillo es tuyo",30000);
+ const sig=async re=>{await p.click("#tuto-sigue");return await paso(p,re)};await sig("^2 ·");await sig("^3 ·");let bien=await tocar(o,"#var-pick");await p.waitForTimeout(900);bien=bien&&await tocar(o,"#variant-"+v);
+ bien=bien&&await sig("^4 ·")&&await tocar(o,"#rival-humano")&&await sig("^5 ·")&&await tocar(o,"#clock-off")&&await sig("^6 ·")&&await tocar(o,"#match-start")&&await paso(p,"castillo es tuyo",30000);
  const s=await est(p);ok(bien&&s.iniciada&&!o.errs.length,v+": recorrido completo "+(o.errs[0]||"")+(bien?"":" (en «"+s.titulo+"»)"));await o.ctx.close();}
 console.log("— no interrumpe una batalla y las guías actuales siguen igual");
 {const o=await abrir({width:412,height:800},"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(1500);await p.click("#um-jugar");await p.waitForTimeout(900);await p.click("#um-explorar");await p.waitForTimeout(2500);
@@ -106,13 +131,16 @@ console.log("— no interrumpe una batalla y las guías actuales siguen igual");
  await p.evaluate(()=>window.tutorialStart("inicio"));await p.waitForTimeout(900);let s=await est(p);
  const g=await p.evaluate(()=>{const m=document.querySelector("#tuto .tuto-muro"),bq=document.querySelector("#tuto .tuto-bloqueo");return [getComputedStyle(m).display,getComputedStyle(bq).display,document.getElementById("tuto").getAttribute("aria-modal")]});
  ok(s.activa&&!s.vivo&&g[0]==="none"&&g[1]!=="none"&&g[2]==="true","la guía de inicio sigue bloqueando como antes "+g);ok(!o.errs.length,"sin errores "+o.errs);await o.ctx.close();}
+console.log("— las guías anteriores también se leen en Aire (y el modo ligero)");
+for(const [tm,lite] of [["aire",false],["aire",true],["tierra",true]]){const o=await abrir({width:412,height:800},"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(1200);await p.click("#um-ya");await p.waitForTimeout(800);
+ await p.evaluate(([tm,lite])=>{document.getElementById("theme-"+tm).click();if(lite)document.documentElement.classList.add("lite");window.tutorialStart("inicio")},[tm,lite]);await p.waitForTimeout(1500);const c=await contraste(p);ok(c.peor>=4.5,tm+(lite?" + ligero":"")+": guía de inicio legible ("+c.peor+" en "+c.quien+")");await foto(p,"guia_"+tm+(lite?"_lite":""));await o.ctx.close();}
 console.log("— inglés");
 {const ctx=await b.newContext({viewport:{width:412,height:800}});await ctx.addInitScript('localStorage.setItem("tablero-encantado.idioma.v1","en");');
  const p=await ctx.newPage();await p.route(/^(?!http:\/\/127\.0\.0\.1).*/,r=>r.abort());await p.goto(base+"?umbral=1",{waitUntil:"load"});await p.waitForTimeout(1500);
  await p.evaluate(()=>{const b=document.querySelector('#intro .lang-seg [data-lang="en"]');if(b)b.click()});await entrar(p);await p.waitForTimeout(1500);await p.click("#um-explorar");await p.waitForTimeout(2200);
  const lee=()=>p.evaluate(()=>document.getElementById("tuto-tarjeta").innerText.replace(/\n/g," | "));
- let t=await lee();ok(/Dress your board/.test(t)&&/I am CLAUDIA/.test(t),"paso 1 en inglés: "+t);
- await p.click("#theme-fuego");await p.waitForTimeout(500);t=await lee();ok(/Fire: the field burns/.test(t),"respuesta en inglés: "+t);
- const restos=[];for(let k=0;k<5;k++){await p.click("#tuto-sigue");await p.waitForTimeout(1500);t=await lee();restos.push(t);}
- ok(restos.every(x=>!/[áéíóúñ¿¡«»]|Siguiente|Saltar/.test(x))&&/The castle is yours/.test(restos[4]),"todo traducido: "+restos.join(" || "));await ctx.close();}
+ let t=await lee();ok(/Tell me your name/.test(t)&&/what I should call you/.test(t),"nombre en inglés: "+t);
+ await p.fill("#owner-name","Arturo");await p.waitForTimeout(500);t=await lee();ok(/So I shall call you: Arturo\./.test(t),"respuesta en inglés: "+t);
+ const restos=[];for(let k=0;k<6;k++){await p.click("#tuto-sigue");await p.waitForTimeout(1500);if(k===0){await p.click("#theme-fuego");await p.waitForTimeout(500);}restos.push(await lee());}
+ ok(restos.every(x=>!/[áéíóúñ¿¡«»]|Siguiente|Saltar|\{n\}/.test(x))&&/Arturo, all is ready/.test(restos[4])&&/The castle is yours, Arturo/.test(restos[5]),"todo traducido: "+restos.join(" || "));await ctx.close();}
 await b.close();srv.close();console.log(fallos?"FALLOS: "+fallos:"TODO OK");process.exit(fallos?1:0)})();
