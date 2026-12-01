@@ -54,7 +54,7 @@ for(const [n,vp] of VPS){ if(SOLO&&SOLO!==n) continue;
  let s=await est(p);ok(s.vivo&&!s.atras&&s.sigue,"interactivo: solo avanzar o saltar");
  const comprueba=async(nombre)=>{s=await est(p);const f=await fugas(p);ok(!f.length,nombre+": nada fuera de lo iluminado responde"+(f.length?" → "+f.slice(0,6).join(", "):""));
   ok(s.card.t>=0&&s.card.b<=s.vh&&s.card.l>=0&&s.card.r<=s.vw,nombre+": la tarjeta cabe "+JSON.stringify(s.card));
-  ok(tapado(s)<4,nombre+": la tarjeta no tapa lo iluminado ("+Math.round(tapado(s))+")");await foto(p,n+"_"+nombre);};
+  ok(s.foco.b-s.foco.t>=s.vh-24||(s.foco.t>=-9&&s.foco.b<=s.vh+9),nombre+": lo iluminado se ve entero "+JSON.stringify(s.foco));ok(tapado(s)<4,nombre+": la tarjeta no tapa lo iluminado ("+Math.round(tapado(s))+")");await foto(p,n+"_"+nombre);};
  await comprueba("p0");
  ok(await tocar(o,"#owner-name"),"se puede tocar el campo del nombre");await p.keyboard.type("Arturo",{delay:40});await p.waitForTimeout(600);
  s=await est(p);ok(s.foc==="owner-name"&&/Así te llamaré: Arturo\./.test(s.texto)&&/^1 ·/.test(s.titulo),"CLAUDIA toma el nombre: "+s.texto);await comprueba("p0b");
@@ -92,33 +92,40 @@ for(const [n,vp] of VPS){ if(SOLO&&SOLO!==n) continue;
  ok(await tocar(o,"#aj-snd"),"se pueden tocar los efectos");ok(/Anotado/.test((await est(p)).texto),"anotado");await tocar(o,"#aj-snd");
  await p.click("#tuto-sigue");ok(await paso(p,"^6 ·"),"paso 6");await comprueba("a6");
  await p.selectOption("#toast-voice-mode",{index:1});await p.waitForTimeout(500);ok(/Anotado/.test((await est(p)).texto),"la voz se anota");
- await p.click("#tuto-sigue");ok(await paso(p,"^7 ·"),"paso 7");await comprueba("p2");
+ await p.click("#tuto-sigue");ok(await paso(p,"^7 · ¿Batalla"),"paso 7: batalla o estudio");await comprueba("m7");
  ok(await p.evaluate(()=>document.getElementById("tuto-cap").hidden&&!document.getElementById("aj-mas").open),"ya en el Consilium; «Más ajustes» vuelve a cerrarse");
+ const puntos=()=>p.evaluate(()=>[...document.querySelectorAll("#tuto-puntos i")].filter(i=>i.getClientRects().length||!i.hidden).length);
+ ok((await est(p)).modo==="play","llega con «Jugar una partida» marcado");
+ ok(await puntos()===12,"12 puntos en el camino de batalla ("+await puntos()+")");
+ ok(await tocar(o,"#mode-free"),"se puede tocar «Tablero libre»");s=await est(p);ok(s.modo==="free"&&/mesa de estudio/.test(s.texto)&&/^7 ·/.test(s.titulo),"cambia el modo, lo explica y espera: "+s.texto);await comprueba("m7libre");
+ ok(await tocar(o,"#mode-play"),"se puede volver a «Jugar una partida»");s=await est(p);ok(s.modo==="play"&&/Una partida/.test(s.texto),"modo partida");
+ await p.waitForTimeout(2500);ok(/^7 ·/.test((await est(p)).titulo),"la elección no avanza sola");
+ await p.click("#tuto-sigue");ok(await paso(p,"^8 ·"),"paso 8");await comprueba("p2");
  ok(await pres("relieve-toggle")===elegido,"el relieve elegido se conserva");
- ok(await tocar(o,"#var-pick"),"se abre la lista de variantes");await p.waitForTimeout(900);s=await est(p);ok(s.lista&&/^7 ·/.test(s.titulo),"lista abierta, aún en el paso 7");
+ ok(await tocar(o,"#var-pick"),"se abre la lista de variantes");await p.waitForTimeout(900);s=await est(p);ok(s.lista&&/^8 ·/.test(s.titulo),"lista abierta, aún en el paso 8");
  await foto(p,n+"_p2lista");
  if(o.tactil){ /* deslizar con el dedo (gesto real del navegador) hasta la última variante y comprobar que queda libre de la tarjeta */
   const cdp=await o.ctx.newCDPSession(p);let q=null;
   for(let k=0;k<8;k++){q=await punto(p,"#variant-shatranj");if(q&&q.libre&&q.dentro)break;
    const x=Math.round((await punto(p,"#var-list")||{x:vp.width/2}).x),y0=Math.round(vp.height*.55),toca=(type,y)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:y===null?[]:[{x,y}]});
    await toca("touchStart",y0);for(let m=1;m<=10;m++){await toca("touchMove",y0-m*Math.round(vp.height*.025));await p.waitForTimeout(30);}await toca("touchEnd",null);await p.waitForTimeout(700);}
-  ok(!!(q&&q.libre&&q.dentro),"deslizando se alcanza la última variante");s=await est(p);ok(s.lista&&/^7 ·/.test(s.titulo),"deslizar no elige nada");await foto(p,n+"_p2desliza");}{const f=await fugas(p);ok(!f.length,"con la lista abierta nada de fuera responde "+f.slice(0,5).join(","));}
+  ok(!!(q&&q.libre&&q.dentro),"deslizando se alcanza la última variante");s=await est(p);ok(s.lista&&/^8 ·/.test(s.titulo),"deslizar no elige nada");await foto(p,n+"_p2desliza");}{const f=await fugas(p);ok(!f.length,"con la lista abierta nada de fuera responde "+f.slice(0,5).join(","));}
  ok(await tocar(o,"#variant-capablanca"),"se puede elegir Capablanca");s=await est(p);ok(s.variante==="capablanca"&&/descripción/.test(s.texto),"variante elegida y respuesta");
- await p.waitForTimeout(3800);s=await est(p);ok(/^7 ·/.test(s.titulo),"no avanza sola: se puede seguir explorando");await comprueba("p2ficha");
+ await p.waitForTimeout(3800);s=await est(p);ok(/^8 ·/.test(s.titulo),"no avanza sola: se puede seguir explorando");await comprueba("p2ficha");
  ok(await tocar(o,"#var-rules summary"),"se abre «Cómo se juega»");ok(await p.evaluate(()=>document.getElementById("var-rules").open&&document.querySelectorAll("#var-rules-list li").length>0),"se leen sus reglas");await foto(p,n+"_p2reglas");
  ok(await p.evaluate(()=>getComputedStyle(document.getElementById("var-hof")).visibility==="hidden"),"el enlace al Sanctuarium no saca del recorrido");
  ok(await tocar(o,"#var-pick"),"se vuelve a abrir la lista");await p.waitForTimeout(700);ok(await tocar(o,"#variant-atomic"),"se prueba otra variante");
- s=await est(p);ok(s.variante==="atomic"&&/^7 ·/.test(s.titulo),"cambia a Atomic y sigue en el paso");
+ s=await est(p);ok(s.variante==="atomic"&&/^8 ·/.test(s.titulo),"cambia a Atomic y sigue en el paso");
  ok(await tocar(o,"#var-pick"),"y otra vez");await p.waitForTimeout(700);ok(await tocar(o,"#variant-capablanca"),"regresa a Capablanca");
- await p.click("#tuto-sigue");ok(await paso(p,"^8 ·"),"paso 8");await comprueba("p3");
- ok(await tocar(o,"#rival-humano"),"se puede probar Solitario");await p.waitForTimeout(3600);s=await est(p);ok(!s.maq&&/^8 ·/.test(s.titulo),"Solitario tampoco avanza solo");
+ await p.click("#tuto-sigue");ok(await paso(p,"^9 ·"),"paso 9");await comprueba("p3");
+ ok(await tocar(o,"#rival-humano"),"se puede probar Solitario");await p.waitForTimeout(3600);s=await est(p);ok(!s.maq&&/^9 ·/.test(s.titulo),"Solitario tampoco avanza solo");
  ok(await tocar(o,"#rival-maquina"),"se puede elegir CLAUDIA");s=await est(p);ok(s.maq&&/Conmigo/.test(s.texto),"rival CLAUDIA");ok(s.foc!=="owner-name","no salta a escribir el nombre ("+s.foc+")");
- await p.waitForTimeout(3600);s=await est(p);ok(/^8 ·/.test(s.titulo),"con CLAUDIA espera «Siguiente»");await comprueba("p3b");
+ await p.waitForTimeout(3600);s=await est(p);ok(/^9 ·/.test(s.titulo),"con CLAUDIA espera «Siguiente»");await comprueba("p3b");
  await p.selectOption("#machine-level",{index:0});await p.waitForTimeout(500);s=await est(p);ok(/Anotado/.test(s.texto),"el nivel se anota");
- await p.click("#tuto-sigue");ok(await paso(p,"^9 ·"),"paso 9");await comprueba("p4");
- ok(await tocar(o,"#clock-off"),"se puede probar sin reloj");await p.waitForTimeout(3600);ok(/^9 ·/.test((await est(p)).titulo),"sin reloj tampoco avanza solo");
+ await p.click("#tuto-sigue");ok(await paso(p,"^10 ·"),"paso 10");await comprueba("p4");
+ ok(await tocar(o,"#clock-off"),"se puede probar sin reloj");await p.waitForTimeout(3600);ok(/^10 ·/.test((await est(p)).titulo),"sin reloj tampoco avanza solo");
  ok(await tocar(o,"#clock-toggle"),"se puede poner reloj");s=await est(p);ok(s.reloj&&/Con reloj/.test(s.texto),"reloj puesto");await comprueba("p4b");
- await p.click("#tuto-sigue");ok(await paso(p,"^10 ·"),"paso 10");await comprueba("p5");
+ await p.click("#tuto-sigue");ok(await paso(p,"^11 ·"),"paso 11");await comprueba("p5");
  ok(/^Arturo, todo/.test((await est(p)).texto),"antes de la batalla lo llama por su nombre");
  s=await est(p);ok(!s.iniciada,"nada empezó antes de pulsar Iniciar");
  ok(await tocar(o,"#match-start"),"se puede pulsar Iniciar");s=await est(p);ok(s.oculta&&s.humo,"la guía se aparta y se ve la entrada a la batalla");
@@ -132,11 +139,41 @@ for(const [n,vp] of VPS){ if(SOLO&&SOLO!==n) continue;
  ok(!o.errs.length,"sin errores "+o.errs.slice(0,3));await o.ctx.close();
 }
 
+for(const [n,vp] of VPS){ if(process.env.LIBRE!==n && !(!process.env.LIBRE&&!SOLO)) continue;
+ console.log("— tablero libre · "+n);
+ const o=await abrir(vp,"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(1500);await p.click("#um-explorar");await paso(p,"^1 ·");
+ const comprueba=async(nombre)=>{await p.waitForTimeout(700);/* La Legión: segundo ajuste cuando el Consilium termina de plegarse */const s=await est(p),f=await fugas(p);ok(!f.length,nombre+": nada fuera de lo iluminado responde"+(f.length?" → "+f.slice(0,6).join(", "):""));
+  ok(s.card.t>=0&&s.card.b<=s.vh&&s.card.l>=0&&s.card.r<=s.vw,nombre+": la tarjeta cabe "+JSON.stringify(s.card));ok(s.foco.b-s.foco.t>=s.vh-24||(s.foco.t>=-9&&s.foco.b<=s.vh+9),nombre+": lo iluminado se ve entero "+JSON.stringify(s.foco));ok(tapado(s)<4,nombre+": la tarjeta no tapa lo iluminado ("+Math.round(tapado(s))+")");await foto(p,"libre_"+n+"_"+nombre);};
+ const sig=async re=>{await p.click("#tuto-sigue");return await paso(p,re)};
+ await sig("^2 ·");await sig("^3 ·");await p.click("#tuto-cap");ok(await paso(p,"^7 ·"),"paso 7");
+ ok(await tocar(o,"#mode-free"),"elige tablero libre");
+ ok(await sig("^8 ·"),"paso 8: campo de batalla");ok((await est(p)).modo==="free","sigue en tablero libre");
+ ok(await sig("^9 · Convoca"),"paso 9: La Legión, no el adversario");await comprueba("l9");
+ ok(await tocar(o,'#palette button[data-val="wq"]'),"toma la dama");let s=await est(p);ok(/Pieza en la mano/.test(s.texto),"respuesta: "+s.texto);
+ ok(await tocar(o,'#palette button[data-val="wn"]'),"cambia al caballo");ok(await p.evaluate(()=>brush==="wn"),"caballo en la mano");
+ ok(await sig("^10 · Despliega"),"paso 10: el campo");await comprueba("l10");
+ const casilla=await p.evaluate(()=>{const r=document.getElementById("board").getBoundingClientRect();return {x:r.left+r.width*(3.5/8),y:r.top+r.height*(4.5/8)}});
+ const antes=await p.evaluate(()=>toFEN(liveState()));
+ if(o.tactil) await p.touchscreen.tap(casilla.x,casilla.y); else await p.mouse.click(casilla.x,casilla.y); await p.waitForTimeout(1200);
+ const despues=await p.evaluate(()=>toFEN(liveState()));s=await est(p);
+ ok(despues!==antes&&/3N4/.test(despues)&&/se forja una posición/.test(s.texto)&&/^10 ·/.test(s.titulo),"coloca el caballo con un toque y CLAUDIA responde: "+despues.split(" ")[0]);await comprueba("l10b");
+ ok(await sig("^11 · De la mesa"),"paso 11");await comprueba("l11");
+ ok(await tocar(o,"#free-turn"),"cambia el turno");s=await est(p);ok(/mueven las negras/.test(s.texto),"turno: "+s.texto);
+ await tocar(o,"#free-turn");
+ ok(await sig("castillo es tuyo"),"despedida");s=await est(p);ok(s.modo==="free"&&/mesa de estudio queda/.test(s.texto)&&!s.iniciada,"despedida de estudio");await foto(p,"libre_"+n+"_fin");
+ await p.click("#tuto-sigue");await p.waitForTimeout(800);ok(await p.evaluate(()=>!window.tutorialActive()&&brush===null&&currentMode==="free"&&/3N4/.test(toFEN(liveState()))),"el montaje se queda y ninguna pieza queda en la mano");
+ ok(!o.errs.length,"sin errores "+o.errs.slice(0,3));await o.ctx.close();
+ /* de la mesa a la batalla: «Jugar desde esta posición» continúa por rival, reloj e Iniciar */
+ const q=await abrir(vp,"?umbral=1");const g=q.page;await entrar(g);await g.waitForTimeout(1500);await g.click("#um-explorar");await paso(g,"^1 ·");
+ const sg=async re=>{await g.click("#tuto-sigue");return await paso(g,re)};await sg("^2 ·");await sg("^3 ·");await g.click("#tuto-cap");await paso(g,"^7 ·");await tocar(q,"#mode-free");await sg("^8 ·");await sg("^9 ·");await sg("^10 ·");await sg("^11 ·");
+ ok(await tocar(q,"#free-play")&&await paso(g,"^9 · Elige a tu adversario"),"«Jugar desde esta posición» sigue con el adversario");
+ ok(await tocar(q,"#rival-humano")&&await sg("^10 · Mide")&&await sg("^11 · Que comience")&&await tocar(q,"#match-start")&&await paso(g,"castillo es tuyo",30000),"y llega hasta la batalla");
+ ok((await est(g)).iniciada&&!q.errs.length,"batalla iniciada sin errores "+q.errs.slice(0,3));await q.ctx.close();}
 if(SOLO&&SOLO!=="ninguna"){await b.close();srv.close();console.log(fallos?"FALLOS: "+fallos:"TODO OK");process.exit(fallos?1:0);}
 console.log("— solo con «Siguiente», sin tocar nada");
 {const o=await abrir({width:412,height:800},"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(1500);await p.click("#um-explorar");
- for(const re of ["^1 ·","^2 ·","^3 ·","^4 ·","^5 ·","^6 ·","^7 ·","^8 ·","^9 ·","^10 ·","castillo es tuyo"]){ok(await paso(p,re),"llega a "+re);if(re!=="castillo es tuyo")await p.click("#tuto-sigue");}
- const s=await est(p);ok(!s.iniciada&&/Cuando quieras/.test(s.texto)&&s.titulo==="El castillo es tuyo","sin iniciar ni nombre, lo dice así");await p.click("#tuto-sigue");await p.waitForTimeout(500);ok(!(await est(p)).activa,"se cierra");ok(!o.errs.length,"sin errores "+o.errs);await o.ctx.close();}
+ for(const re of ["^1 ·","^2 ·","^3 ·","^4 ·","^5 ·","^6 ·","^7 ·","^8 ·","^9 ·","^10 ·","^11 ·","castillo es tuyo"]){ok(await paso(p,re),"llega a "+re);if(re==="^9 ·")ok(/adversario/.test((await est(p)).titulo),"sin tocar nada se recorre el camino de batalla");if(re!=="castillo es tuyo")await p.click("#tuto-sigue");}
+ const s=await est(p);ok(!s.iniciada&&s.modo==="play"&&/pulsa «Iniciar»/.test(s.texto)&&s.titulo==="El castillo es tuyo","sin iniciar ni nombre, lo dice así");await p.click("#tuto-sigue");await p.waitForTimeout(500);ok(!(await est(p)).activa,"se cierra");ok(!o.errs.length,"sin errores "+o.errs);await o.ctx.close();}
 console.log("— saltar y teclado");
 {const o=await abrir({width:1366,height:657},"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(1500);await p.click("#um-explorar");await paso(p,"^1 ·");
  await p.focus("#owner-name");await p.keyboard.type("Ana Ruiz");await p.keyboard.press("Enter");ok(await paso(p,"^2 ·")&&/^Ana Ruiz, /.test((await est(p)).texto),"«Intro» tras el nombre avanza");
@@ -148,8 +185,8 @@ console.log("— saltar y teclado");
 console.log("— cada variante llega hasta la batalla (Solitario, sin reloj)");
 for(const v of ["clasica","maharaja","amazonas","shatranj","seirawan","crazyhouse","atomic","dark"]){
  const o=await abrir({width:412,height:800},"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(1200);await p.click("#um-explorar");await paso(p,"^1 ·");
- const sig=async re=>{await p.click("#tuto-sigue");return await paso(p,re)};await sig("^2 ·");await sig("^3 ·");await p.click("#tuto-cap");ok(await paso(p,"^7 ·"),v+": «Ir al Consilium» lleva al paso 7");let bien=await tocar(o,"#var-pick");await p.waitForTimeout(900);bien=bien&&await tocar(o,"#variant-"+v);
- bien=bien&&await sig("^8 ·")&&await tocar(o,"#rival-humano")&&await sig("^9 ·")&&await tocar(o,"#clock-off")&&await sig("^10 ·")&&await tocar(o,"#match-start")&&await paso(p,"castillo es tuyo",30000);
+ const sig=async re=>{await p.click("#tuto-sigue");return await paso(p,re)};await sig("^2 ·");await sig("^3 ·");await p.click("#tuto-cap");ok(await paso(p,"^7 ·"),v+": «Ir al Consilium» lleva al paso 7");await sig("^8 ·");let bien=await tocar(o,"#var-pick");await p.waitForTimeout(900);bien=bien&&await tocar(o,"#variant-"+v);
+ bien=bien&&await sig("^9 ·")&&await tocar(o,"#rival-humano")&&await sig("^10 ·")&&await tocar(o,"#clock-off")&&await sig("^11 ·")&&await tocar(o,"#match-start")&&await paso(p,"castillo es tuyo",30000);
  const s=await est(p);ok(bien&&s.iniciada&&!o.errs.length,v+": recorrido completo "+(o.errs[0]||"")+(bien?"":" (en «"+s.titulo+"»)"));await o.ctx.close();}
 console.log("— no interrumpe una batalla y las guías actuales siguen igual");
 {const o=await abrir({width:412,height:800},"?umbral=1");const p=o.page;await entrar(p);await p.waitForTimeout(1500);await p.click("#um-jugar");await p.waitForTimeout(900);await p.click("#um-explorar");await p.waitForTimeout(2500);
@@ -167,6 +204,13 @@ console.log("— inglés");
  const lee=()=>p.evaluate(()=>document.getElementById("tuto-tarjeta").innerText.replace(/\n/g," | "));
  let t=await lee();ok(/Your name and your face/.test(t)&&/what I should call you/.test(t),"nombre y rostro en inglés: "+t);
  await p.fill("#owner-name","Arturo");await p.waitForTimeout(500);t=await lee();ok(/So I shall call you: Arturo\./.test(t),"respuesta en inglés: "+t);
- const restos=[];for(let k=0;k<10;k++){await p.click("#tuto-sigue");await p.waitForTimeout(1500);if(k===0){await p.click("#theme-fuego");await p.waitForTimeout(500);}restos.push(await lee());}
- ok(restos.every(x=>!/[áéíóúñ¿¡«»]|Siguiente|Saltar|\{n\}/.test(x))&&/Arturo, all is ready/.test(restos[8])&&/The castle is yours, Arturo/.test(restos[9]),"todo traducido: "+restos.join(" || "));await ctx.close();}
+ const restos=[];for(let k=0;k<11;k++){await p.click("#tuto-sigue");await p.waitForTimeout(1500);if(k===0){await p.click("#theme-fuego");await p.waitForTimeout(500);}restos.push(await lee());}
+ ok(restos.every(x=>!/[áéíóúñ¿¡«»]|Siguiente|Saltar|\{n\}/.test(x))&&/Arturo, all is ready/.test(restos[9])&&/The castle is yours, Arturo/.test(restos[10]),"todo traducido: "+(restos.filter(x=>/[áéíóúñ¿¡«»]|Siguiente|Saltar|\{n\}/.test(x)).join(" || ")||[restos[9],restos[10]].join(" || ")));
+ /* camino de tablero libre en inglés */
+ await p.goto(base+"?umbral=1",{waitUntil:"load"});await p.waitForTimeout(1500);await p.evaluate(()=>{const b=document.querySelector('#intro .lang-seg [data-lang="en"]');if(b)b.click()});await entrar(p);await p.waitForTimeout(1500);await p.click("#um-explorar");await p.waitForTimeout(2200);
+ for(let k=0;k<6;k++){await p.click("#tuto-sigue");await p.waitForTimeout(1300);}
+ await p.click("#mode-free");await p.waitForTimeout(700);const libre=[await lee()];
+ await p.click("#tuto-sigue");await p.waitForTimeout(1500);await p.click("#tuto-sigue");await p.waitForTimeout(2200);libre.push(await lee());await p.click('#palette button[data-val="wq"]');await p.waitForTimeout(700);libre.push(await lee());
+ await p.click("#tuto-sigue");await p.waitForTimeout(2000);libre.push(await lee());await p.click("#tuto-sigue");await p.waitForTimeout(2000);libre.push(await lee());await p.click("#free-turn");await p.waitForTimeout(700);libre.push(await lee());await p.click("#tuto-sigue");await p.waitForTimeout(1500);libre.push(await lee());
+ ok(libre.every(x=>!/[áéíóúñ¿¡«»]|Siguiente|Saltar|Terminar|\{n\}/.test(x))&&/Summon your legion/.test(libre[1])&&/study table/.test(libre[6]),"tablero libre traducido: "+libre.join(" || "));await ctx.close();}
 await b.close();srv.close();console.log(fallos?"FALLOS: "+fallos:"TODO OK");process.exit(fallos?1:0)})();
