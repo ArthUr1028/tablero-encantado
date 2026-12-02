@@ -4,7 +4,7 @@ let chromium;try{({chromium}=require("playwright-core"))}catch(e){({chromium}=re
 const RAIZ=path.join(__dirname,"..");
 const srv=http.createServer((q,s)=>{const u=q.url.split("?")[0];const f=path.join(RAIZ,u==="/"?"index.html":u);if(!fs.existsSync(f)){s.writeHead(404);s.end();return}const t=f.endsWith(".js")?"application/javascript":f.endsWith(".wasm")?"application/wasm":f.endsWith(".html")?"text/html; charset=utf-8":"application/octet-stream";s.writeHead(200,{"content-type":t});fs.createReadStream(f).pipe(s)});
 let fallos=0;const ok=(c,m)=>{console.log((c?"  ok   ":"  FALLA ")+m);if(!c)fallos++};
-const ESPERA={inicio:/umbral/,batalla:/Al pie del campo/,clan:/puertas del Clan/,analizar:/Dos voces/,grimorio:/libro de los maestros/,scriptorium:/archivo del Tablero/,mandatum:/misión encomendada/,sanctuarium:/templo de los maestros/,armeria:/Entre armas/};
+const ESPERA={bienvenida:/Elige tu idioma/,batalla:/Al pie del campo/,clan:/puertas del Clan/,analizar:/Dos voces/,grimorio:/libro de los maestros/,scriptorium:/archivo del Tablero/,mandatum:/misión encomendada/,sanctuarium:/templo de los maestros/};
 (async()=>{await new Promise(r=>srv.listen(0,r));const base="http://127.0.0.1:"+srv.address().port+"/index.html";const b=await chromium.launch();
 async function abrir(vp,idioma){const ctx=await b.newContext({viewport:vp,hasTouch:vp.width<500});const page=await ctx.newPage();const errs=[];page.on("pageerror",e=>errs.push(String(e)));page.on("dialog",d=>d.accept());
  await page.addInitScript(l=>{try{if(l)localStorage.setItem("tablero-encantado.idioma.v1",l)}catch(e){}},idioma||"");
