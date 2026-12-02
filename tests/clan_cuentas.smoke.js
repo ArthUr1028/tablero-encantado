@@ -68,6 +68,14 @@ for(const [n,query,previo,esperado] of [
  const {page,ctx}=await abrir({query,previo});
  ok(await page.evaluate(()=>window.umbralDebe())===esperado,n+" → "+(esperado?"sí":"no"));await ctx.close();}
 
+console.log("— la guía suelta de La Armería no se encima tras el umbral");
+for(const [n,query] of [["invitado","?invite=ABC123"],["visitante nuevo",""]]){
+ const {page,ctx}=await abrir({query,previo:real});await entrar(page);await page.waitForTimeout(1200);
+ await page.click(query?"#um-puertas":"#um-explorar");await page.waitForTimeout(1500);
+ if(!query){await page.click("#tuto-saltar");await page.waitForTimeout(500)}
+ if(process.env.SIN_ARREGLO)await page.evaluate(()=>localStorage.removeItem("tablero-encantado.tutorial-armeria.v1"));await page.evaluate(()=>{const h=document.querySelector("#panel-ajustes > h2");h.click();h.click()});await page.waitForTimeout(3500);
+ ok(await page.evaluate(()=>document.getElementById("tuto").hidden||!window.tutorialActive()),n+": tocar La Armería no abre la guía vieja");await ctx.close();}
+
 console.log("— olvidé mi contraseña y avisos");
 {const {page,errs,ctx,pedidos}=await abrir({query:"",responde:{"POST /auth/v1/token":[400,{error:"invalid_grant",error_description:"Invalid login credentials",msg:"Invalid login credentials"}]}});
  await armeria(page);
