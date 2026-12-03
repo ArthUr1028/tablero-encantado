@@ -57,3 +57,6 @@ Para cambiar un sonido: reemplaza el mp3 y corre `python3 tools/build-sfx.py` (l
 ## Carga de la pieza tocada en Atomic (2.401)
 - `atomic/energia.mp3` (1,6 s, mono, 128 kbps): recorte (desde el segundo 1,08) del audio de electricidad quemada que aportó Arthur (27-nov-2026; origen y licencia no indicados), con entrada de 20 ms y salida de 250 ms.
 - Suena una vez al tocar una pieza en Atomic (nunca el rey), junto con las chispas; tono ±5 %, volumen 0,45 (la explosión va a 0,95). Al soltar, mover o cambiar de pieza se apaga en 0,1 s.
+
+## El Desvelo (2.439)
+- `desvelo/pacto.mp3` (3,8 s, fundido final): «Horror Sting (The Pact is Made)» de SilverIllusionist, https://freesound.org/s/653378, licencia CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Recortado. Incluye «Hells Bell Hit1.wav» de tosha73. **Exige crédito visible.**
