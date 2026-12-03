@@ -15,7 +15,7 @@ vm.runInContext(code, ctx);
 const A = ctx.__api;
 let seed = +(process.argv[3] || 1); const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const N = +(process.argv[2] || 300), PLIES = +(process.argv[4] || 120);
-let fails = 0, plies = 0, reveals = 0, hiddenPromos = 0, hiddenDeaths = 0;
+let fails = 0, plies = 0, reveals = 0, hiddenPromos = 0, hiddenDeaths = 0, unveils = 0;
 const fail = (m, fen) => { if(fails++ < 8) console.log("  FALLA " + m + "\n    " + fen); };
 const key = m => A.sqName(m.from || [0, 0]) + A.sqName(m.to) + (m.promo || "");
 const pawnsOf = (s, col) => { const o = []; s.board.forEach((row, r) => row.forEach((p, c) => { if(p === col + "p") o.push([r, c]); })); return o; };
@@ -61,7 +61,8 @@ for(let g = 0; g < N; g++){
     const plain = A.cloneState(s); delete plain.board.tq;
     const h = s.board.tq[s.turn];
     const ref = A.legalMoves(plain).filter(m => !(h && m.promo && m.promo !== "q" && m.from[0] === h[0] && m.from[1] === h[1])).map(key).sort();
-    const ours = legal.filter(m => !m.reveal).map(key).sort();
+    const ours = [...new Set(legal.filter(m => !m.reveal && !(m.unveil && legal.some(x => x !== m && !x.unveil && key(x) === key(m)))).map(m => key(m) + (m.unveil && (m.to[0] === 0 || m.to[0] === 7) ? "q" : "")))].sort();
+    for(const m of legal.filter(x => x.unveil)){ const n = A.applyMove(s, m); if(!m.capture || !h || n.board[m.to[0]][m.to[1]] !== s.turn + "q" || n.board.tq[s.turn] !== null) fail("desvelo tras capturar", fen); unveils++; }
     if(ref.join() !== ours.join()) fail("jugadas distintas a las del ajedrez normal", fen);
     const rev = legal.filter(m => m.reveal);
     if(rev.length > 1 || (rev.length === 1 && !h)) fail("jugada de revelar mal generada", fen);
@@ -82,7 +83,8 @@ for(let g = 0; g < N; g++){
       if(san !== "Q*" + A.sqName(mv.to)) fail("SAN de revelar: " + san, fen);
     } else {
       if(hBefore && mv.from[0] === hBefore[0] && mv.from[1] === hBefore[1]){
-        if(mv.promo){ hiddenPromos++; if(mv.promo !== "q" || n.board.tq[turn] !== null) fail("coronación de la Proscrita", fen); }
+        if(mv.unveil){ if(n.board.tq[turn] !== null) fail("desvelada y sigue oculta", fen); }
+        else if(mv.promo){ hiddenPromos++; if(mv.promo !== "q" || n.board.tq[turn] !== null) fail("coronación de la Proscrita", fen); }
         else if(!n.board.tq[turn] || n.board.tq[turn][0] !== mv.to[0] || n.board.tq[turn][1] !== mv.to[1]) fail("la Proscrita no siguió a su peón", fen);
       }
       if(oppBefore && mv.capture){
@@ -93,5 +95,5 @@ for(let g = 0; g < N; g++){
     s = n;
   }
 }
-console.log(`partidas ${N} · jugadas ${plies} · revelaciones ${reveals} · coronaciones de la Proscrita ${hiddenPromos} · Proscritas capturadas ${hiddenDeaths} · fallas ${fails}`);
+console.log(`partidas ${N} · jugadas ${plies} · revelaciones ${reveals} · coronaciones de la Proscrita ${hiddenPromos} · Proscritas capturadas ${hiddenDeaths} · desvelos al capturar ofrecidos ${unveils} · fallas ${fails}`);
 process.exit(fails ? 1 : 0);

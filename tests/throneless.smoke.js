@@ -60,7 +60,7 @@ async function abrir(browser) {
   await page.waitForTimeout(450);
   ok(await page.evaluate(() => liveState().board[6][4] === "wq" && liveState().board.tq.w === null), "El Desvelo deja una dama blanca en e2 y la marca desaparece");
   ok(await page.evaluate(() => game.sans[game.sans.length - 1] === "Q*e2"), "la jugada se anota «Q*e2»");
-  ok(await page.evaluate(() => !!document.querySelector("#board .piece.tq-desvelo .tq-capa")), "la animación del Desvelo está en el tablero");
+  ok(await page.evaluate(() => !!document.querySelector("#board .piece.tq-desvelo .tq-old")), "la animación del Desvelo está en el tablero");
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "tq2_desvelo_a.png") });
   await page.waitForTimeout(500);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "tq3_desvelo_b.png") });
