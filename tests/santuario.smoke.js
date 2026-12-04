@@ -40,7 +40,7 @@ const ok = (c, msg) => { console.log((c ? "  ok   " : "  FALLA ") + msg); if (!c
     }
     return res;
   });
-  ok(r.masters === 146, "el Santuario tiene 146 fichas (" + r.masters + ")");
+  ok(r.masters === 147, "el Santuario tiene 147 fichas (" + r.masters + ")");
   ok(!r.malas.length, "todas las partidas se reproducen completas con el motor del Tablero" + (r.malas.length ? ": " + r.malas.slice(0, 5).join(", ") : ""));
   ok(!r.dup.length, "ningún id de partida repetido" + (r.dup.length ? ": " + r.dup.join(",") : ""));
   ok(!r.faltan.length, "todas las fichas y partidas tienen sus campos" + (r.faltan.length ? ": " + r.faltan.slice(0, 5).join(",") : ""));
@@ -196,6 +196,16 @@ const ok = (c, msg) => { console.log((c ? "  ok   " : "  FALLA ") + msg); if (!c
     }
     return falta;
   });
+  const sinTq = await page.evaluate(() => {
+    const falta = [], t = s => window.tx(s) !== s, m = HOF.masters.find(x => x.id === "throneless");
+    if (!m) return ["no existe"];
+    if (m.era !== "moderna" || !m.tema || m.games.length || VARIANT_INFO.throneless.hof !== "throneless") falta.push("era/tema/enlace");
+    for (const c of ["name", "years", "title"]) if (!t(m[c])) falta.push(c + " sin inglés");
+    if (!HOF_LOCAL_IMG.throneless || !t(HOF_FIG_CAP.throneless)) falta.push("ilustración o pie");
+    for (const s of m.secciones) if (!t(s.t) || !t(s.txt)) falta.push("sin inglés: " + s.t);
+    return falta;
+  });
+  ok(!sinTq.length, "el capítulo de The Throneless Queen está completo y traducido" + (sinTq.length ? ": " + sinTq.join(", ") : ""));
   ok(!sinAtomic.length, "el capítulo de Atomic chess está completo, bien ubicado y traducido" + (sinAtomic.length ? ": " + sinAtomic.join(", ") : ""));
   ok(!sinC2.length, "las ocho fichas del Grupo C-2 están completas, ordenadas y traducidas" + (sinC2.length ? ": " + sinC2.slice(0, 6).join(", ") : ""));
   const sinC1 = await page.evaluate(() => {
