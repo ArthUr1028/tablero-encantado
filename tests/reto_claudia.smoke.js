@@ -14,7 +14,7 @@ const srv = http.createServer((req, res) => {
 let fallos = 0;
 const ok = (c, msg) => { console.log((c ? "  ok   " : "  FALLA ") + msg); if (!c) fallos++; };
 
-const KEYS = ["clasico", "capablanca", "maharaja", "amazonas", "seirawan", "shatranj", "dark", "crazyhouse", "atomic"];   // mismo orden que RETO_TABLE
+const KEYS = ["clasico", "capablanca", "maharaja", "amazonas", "seirawan", "shatranj", "dark", "crazyhouse", "atomic", "throneless"];   // mismo orden que RETO_TABLE
 const CASOS = [
   { variante: "dark", color: "b", nivel: 15 },
   { variante: "dark", color: "w", nivel: 15 },
