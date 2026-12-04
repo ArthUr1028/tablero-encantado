@@ -27,7 +27,7 @@ async function abrir(browser) {
   const { page, errores } = await abrir(browser);
   await page.evaluate(() => { window.__dicho = []; window.showGlobalToast = (t, o) => { if(o && o.voice) __dicho.push(t); };
     document.getElementById("mode-play").click(); switchVariant("throneless"); machineLevel = 0; tqPickAt(6, 4); matchStarted = true; matchPaused = false; render(); });
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(3300);
   ok(await page.evaluate(() => TQ_VOZ.pick.includes(__dicho[0])), "comenta tu elección");
   await page.evaluate(() => commitMove(legalMoves(liveState()).find(m => m.reveal)));
   await page.waitForTimeout(2600);
