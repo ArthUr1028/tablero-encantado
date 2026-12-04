@@ -31,6 +31,8 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
     const foto = () => ({ cur: game.cursor, n: game.sans.length, e5: liveState().board[3][4], e7: liveState().board[1][4] });
     const out = {};
     await abrir(["e4", "e5"], 3); out.antes = foto(); await espera(1250); out.despues = foto(); out.vuelo = !!document.querySelector("#board .fly, .fly-layer .piece, #board .piece.fly");
+    const G = "00000000-0000-4000-8000-000000000001";
+    liveGame.id = G; await pushOpenGame(G); out.aviso = foto(); await espera(1250); out.avisoFin = foto();
     exitLiveGame({ keepFrozen: true }); await abrir(["e4"], 3); out.miJugada = foto();
     exitLiveGame({ keepFrozen: true }); await abrir(["e4", "e5"], null); out.enVivo = foto();
     return out;
@@ -38,6 +40,10 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   ok(r.antes.cur === 1 && r.antes.e7 === "bp" && !r.antes.e5, "al abrir, el tablero arranca antes de la jugada del rival");
   ok(r.despues.cur === 2 && r.despues.e5 === "bp", "luego la jugada se hace a la vista");
   ok(r.vuelo, "la pieza vuela");
+  ok(r.aviso.cur === 1 && r.avisoFin.cur === 2, "tocar el aviso con la partida ya abierta repite la jugada");
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto("http://127.0.0.1:" + srv.address().port + "/index.html?partida=00000000-0000-4000-8000-000000000001", { waitUntil: "load" });
+  ok(await page.evaluate(() => !document.documentElement.classList.contains("intro-abierta")), "desde el aviso no sale la portada");
   ok(r.miJugada.cur === 1, "si la última jugada es tuya, no se repite nada");
   ok(r.enVivo.cur === 2, "en una partida con reloj no se retrocede");
   ok(errores.length === 0, "sin errores" + (errores.length ? ": " + errores[0] : ""));
