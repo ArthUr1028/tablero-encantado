@@ -60,3 +60,6 @@ Para cambiar un sonido: reemplaza el mp3 y corre `python3 tools/build-sfx.py` (l
 
 ## El Desvelo (2.439)
 - `desvelo/pacto.mp3` (3,8 s, fundido final): «Horror Sting (The Pact is Made)» de SilverIllusionist, https://freesound.org/s/653378, licencia CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Recortado. Incluye «Hells Bell Hit1.wav» de tosha73. **Exige crédito visible.**
+
+## La investidura de la Proscrita (2.449)
+- `investidura/humo.mp3` (4,6 s, con entrada y salida desvanecidas): recorte (5,9–10,5 s) de «ambient sorcery magic spell with high ambient sound pitch», aportado por Arthur. **Pendiente: anotar autor, enlace y licencia.**

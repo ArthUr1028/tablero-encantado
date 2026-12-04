@@ -34,6 +34,8 @@ ruta = os.path.join(RAIZ, "sonidos", "atomic", "energia.mp3")   # 2.401: carga d
 if os.path.exists(ruta): d["energia"] = b64(ruta)
 ruta = os.path.join(RAIZ, "sonidos", "desvelo", "pacto.mp3")   # 2.439: El Desvelo. «Horror Sting (The Pact is Made)», SilverIllusionist (freesound.org/s/653378), CC BY 4.0; recorte de 3,8 s
 if os.path.exists(ruta): d["desvelo"] = b64(ruta)
+ruta = os.path.join(RAIZ, "sonidos", "investidura", "humo.mp3")   # 2.449: investidura de la Proscrita (4,6 s), recorte de la pista que aportó Arthur
+if os.path.exists(ruta): d["investidura"] = b64(ruta)
 nuevas = sorted(f for f in os.listdir(os.path.join(RAIZ, "sonidos", "capturas")) if f.endswith(".mp3"))
 d["cap"] = d["cap"][:ORIGINALES] + [b64(os.path.join(RAIZ, "sonidos", "capturas", f)) for f in nuevas]
 nuevo = "window.SFX_AUDIO=" + json.dumps(d, separators=(",", ":")) + resto
