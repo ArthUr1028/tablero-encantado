@@ -20,13 +20,13 @@ async function abrir(browser) {
   await page.waitForTimeout(300);
   return { page, errores };
 }
-// The Throneless Queen (2.445): la voz de CLAUDIA. Uso: node tests/throneless_voz.smoke.js
+// The Throneless Queen (2.445; solo en el Reto desde 2.451): la voz de CLAUDIA. Uso: node tests/throneless_voz.smoke.js
 (async () => {
   await new Promise(r => srv.listen(0, r));
   const browser = await chromium.launch();
   const { page, errores } = await abrir(browser);
   await page.evaluate(() => { window.__dicho = []; window.showGlobalToast = (t, o) => { if(o && o.voice) __dicho.push(t); };
-    document.getElementById("mode-play").click(); switchVariant("throneless"); machineLevel = 0; tqPickAt(6, 4); matchStarted = true; matchPaused = false; render(); });
+    document.getElementById("mode-play").click(); switchVariant("throneless"); machineLevel = 0; retoActive = { variant: "throneless", color: "w", level: 0, duelo: false }; tqPickAt(6, 4); matchStarted = true; matchPaused = false; render(); });
   await page.waitForTimeout(4700);
   ok(await page.evaluate(() => TQ_VOZ.pick.includes(__dicho[0])), "comenta tu elección");
   await page.evaluate(() => commitMove(legalMoves(liveState()).find(m => m.reveal)));
@@ -38,6 +38,8 @@ async function abrir(browser) {
     tqVozUlt = -99; return tqVoz(rival, peon, "normal");
   });
   ok(r, "habla cuando captura un peón");
+  ok(await page.evaluate(() => { retoActive = null; tqVozUlt = -99; const pos = liveState();
+    return !tqVoz({ ...pos, turn: machineHumanColor === "w" ? "b" : "w" }, { from: [1, 0], to: [3, 0], capture: "wp" }, "normal"); }), "fuera del Reto no habla");
   ok(!errores.length, "sin errores " + errores.join("|"));
   await browser.close(); srv.close(); console.log(fallos ? "FALLOS " + fallos : "Todo en orden"); process.exit(fallos ? 1 : 0);
 })();
