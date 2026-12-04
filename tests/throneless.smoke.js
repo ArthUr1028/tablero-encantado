@@ -44,7 +44,7 @@ async function abrir(browser) {
   ok(await page.evaluate(() => document.querySelectorAll("#board .piece.tq-oculta").length === 1), "una sola capucha en el tablero");
   ok(await page.evaluate(() => !!document.querySelector('#board .cell[data-r="6"][data-c="4"] .piece.tq-oculta')), "la capucha está sobre tu peón de e2");
   ok(await page.evaluate(() => { const b = liveState().board.tq.b; return !document.querySelector('#board .cell[data-r="' + b[0] + '"][data-c="' + b[1] + '"] .tq-capucha'); }), "el peón escondido de CLAUDIA se ve normal");
-  ok(await page.evaluate(() => document.getElementById("tq-reveal").hidden), "el botón Desvelar aún no aparece (la partida no ha iniciado)");
+  ok(await page.evaluate(() => document.getElementById("tq-reveal").hidden), "el botón Revelar aún no aparece (la partida no ha iniciado)");
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "tq1_capucha.png") });
   // iniciar y jugar
   await page.evaluate(() => { matchStarted = true; matchPaused = false; render(); });

@@ -35,7 +35,7 @@ async function abrir(browser) {
   await page.evaluate(() => tryMove([6, 7], [5, 7])); await page.waitForTimeout(300);
   ok(await page.evaluate(() => !!branch), "jugar otra cosa abre una variante");
   await page.waitForFunction(() => liveState().turn === "w" && !machineThinking, null, { timeout: 30000 });
-  ok(await boton(), "dentro de la variante aparece «Desvelar»");
+  ok(await boton(), "dentro de la variante aparece «Revelar»");
   await page.evaluate(() => document.getElementById("tq-reveal").click()); await page.waitForTimeout(400);
   ok(await page.evaluate(() => !!branch && branch.sans.some(x => x.startsWith("Q*"))), "y desvela dentro de la variante");
   ok(!errores.length, "sin errores " + errores.join("|"));
