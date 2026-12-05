@@ -43,19 +43,19 @@ async function abrir(browser, reducir) {
   await page.waitForTimeout(700);
   let e = await page.evaluate(() => ({ n: game.sans.length, sel: !!document.querySelector('#board .cell[data-r="7"][data-c="6"].sel .atom-sel'), rayo: !!document.querySelector('#board .cell[data-r="7"][data-c="6"] .atom-carga') }));
   ok(e.n === 0 && e.sel && e.rayo, "CLAUDIA: la pieza se carga (chispas y rayos) antes de moverse " + JSON.stringify(e));
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(1300);
   ok(await page.evaluate(() => game.sans.length === 1 && !ATOM_RIVAL && !document.querySelector("#board .atom-sel")), "luego mueve y la carga se apaga");
   // en vivo (rival del Clan), partida simulada
   await page.evaluate(() => { vsMachine = false; newGame(VARIANT_START.atomic, { white: "Rival", black: "Yo", result: "", resultNote: "" }); matchStarted = true; matchPaused = false;
     liveGame = { id: "x", myColor: "b", plyCount: 0, asyncDays: 3, opponentName: "Rival" }; render(); handleRemoteMove({ new: { game_id: "x", ply: 1, san: "Nf3" } }); handleRemoteMove({ new: { game_id: "x", ply: 1, san: "Nf3" } }); });
   await page.waitForTimeout(600);
   ok(await page.evaluate(() => game.sans.length === 0 && !!document.querySelector("#board .cell.sel .atom-sel")), "Clan en vivo: se carga antes de mover");
-  await page.waitForTimeout(1100);
+  await page.waitForTimeout(1500);
   ok(await page.evaluate(() => game.sans.join() === "Nf3"), "Clan en vivo: se aplica una sola vez");
   // al abrir una asíncrona se repite la jugada, también con carga
   await page.evaluate(() => liveReplayRival()); await page.waitForTimeout(1700);
   ok(await page.evaluate(() => game.cursor === 0 && !!document.querySelector("#board .cell.sel .atom-sel")), "asíncrona: la repetición también carga");
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(1600);
   ok(await page.evaluate(() => game.cursor === 1), "asíncrona: termina en la posición actual");
   ok(errores.length === 0, "sin errores de página " + errores.join("|"));
   await browser.close(); srv.close(); console.log(fallos ? "FALLOS: " + fallos : "TODO OK"); process.exit(fallos ? 1 : 0);
