@@ -120,7 +120,10 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const rel = String((event.notification.data && event.notification.data.url) || "/").replace(/^\//, "");
+  let url = (event.notification.data && event.notification.data.url) || "";
+  const tag = String(event.notification.tag || "");
+  if (!url && tag.indexOf("turno-") === 0) url = "/?partida=" + tag.slice(6);   // 2.461: avisos sin enlace (página abierta con versión anterior)
+  const rel = String(url || "/").replace(/^\//, "");
   const target = new URL(rel, self.registration.scope).href;
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
