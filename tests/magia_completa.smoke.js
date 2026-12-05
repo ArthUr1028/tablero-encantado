@@ -36,6 +36,15 @@ async function abrir(browser, reducir) {
   ok(await page.evaluate(() => game.sans.length === 0), "a los 5 s (investidura y audio) aún no mueve");
   await page.waitForFunction(() => game.sans.length === 1, null, { timeout: 20000 }).catch(() => {});
   ok(await page.evaluate(() => game.sans.length === 1 && performance.now() - __t > 5500), "después sí abre " + await page.evaluate(() => ((performance.now() - __t) / 1000).toFixed(1) + " s"));
+  // 2.464: tras tu Desvelo, CLAUDIA espera
+  await page.waitForFunction(() => liveState().turn === "b" && !machineThinking);
+  await page.evaluate(() => tryMove([1, 3], [3, 3]));
+  await page.waitForFunction(() => game.sans.length === 3 && !machineThinking, null, { timeout: 20000 });
+  await page.evaluate(() => { window.__t = performance.now(); document.getElementById("tq-reveal").click(); });
+  await page.waitForTimeout(4500);
+  ok(await page.evaluate(() => game.sans.length === 4), "Desvelo: a los 4,5 s aún no responde");
+  await page.waitForFunction(() => game.sans.length === 5, null, { timeout: 20000 }).catch(() => {});
+  ok(await page.evaluate(() => game.sans.length === 5), "Desvelo: después sí responde");
   // Atomic contra CLAUDIA
   await page.evaluate(() => { switchVariant("atomic"); vsMachine = true; machineHumanColor = "b"; matchStarted = false; render(); });
   const jugada = () => page.evaluate(() => legalMoves(liveState()).find(m => m.from[0] === 7 && m.from[1] === 6));
