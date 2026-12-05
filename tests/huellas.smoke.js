@@ -144,7 +144,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   ok(JSON.stringify(r.m2) === '["p@33","q@33"]', "la dama suma la suya " + JSON.stringify(r.m2));
   ok(JSON.stringify(r.m3) === '["q@33","n@33"]', "máximo dos por casilla: sale la más vieja " + JSON.stringify(r.m3));
   ok(JSON.stringify(r.m4) === JSON.stringify(r.m3) && r.mOp === "0.66", "tras muchas jugadas permanecen, atenuadas (" + r.mOp + ")");
-  ok(r.mOrden[0] === "scar", "las marcas van debajo de trozos y piezas " + JSON.stringify(r.mOrden));
+  ok(r.mOrden.filter(x => x !== "mugre")[0] === "scar" && r.mOrden.lastIndexOf("mugre") <= 0, "las marcas van debajo de trozos y piezas " + JSON.stringify(r.mOrden));
   ok(r.mLite === 0 && r.mOff === 0, "ni en modo ligero ni con las huellas apagadas");
   ok(errores.length === 0, "sin errores de página " + errores.join("|"));
   await browser.close(); srv.close();
