@@ -35,7 +35,7 @@ select * from throneless_sobres(:'g');
 set request.jwt.claim.sub = :'w';
 \echo '--- blancas no ve d7; tras terminar sí'
 select * from throneless_sobres(:'g');
-update games set status='finalizada', result='0-1', winner_id=:'b' where id=:'g';
+update games set status='abandonada', result='0-1', winner_id=:'b' where id=:'g';
 select * from throneless_sobres(:'g');
 set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
 \echo '--- ERROR esperado: un tercero'
