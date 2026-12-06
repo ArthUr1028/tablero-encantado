@@ -22,24 +22,36 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   await page.waitForTimeout(1500);
   await page.evaluate(() => { document.documentElement.classList.remove("intro-abierta"); document.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
   let sobres = [{ color: "w", square: "d2" }];   // solo yo (blancas) he sellado
-  await page.exposeFunction("srvSobres", () => ({ data: sobres }));
+  await page.exposeFunction("srvSobres", (f, a) => f === "throneless_elegir" ? { data: { turn_started_at: null } } : { data: sobres });
   await page.evaluate(() => {
     accountProfile = { id: "w", display_name: "w" };
-    sb.rpc = (f) => srvSobres();
+    sb.rpc = (f, a) => srvSobres(f, a);
     vsMachine = false; currentMode = "play"; newGame(tqInicio({ w: "d2", b: null }), { white: "w", black: "b", result: "", resultNote: "" }); matchStarted = true; matchPaused = false;
     liveGame = { id: "g", myColor: "w", variant: "throneless", whiteId: "w", blackId: "b", opponentName: "Fernando", plyCount: 0, timeInitialSec: null, tq: { w: "d2", b: null, ready: false } };
     render();
   });
-  // Fila de games tal como queda en una asíncrona: turn_started_at ya puesto, pero Fernando aún no ha sellado.
-  await page.evaluate(() => applyGameRow({ id: "g", turn_started_at: new Date().toISOString(), status: "en_curso", async_days: 3 }));
+  // 1) EN VIVO (sin asyncDays): turn_started_at puesto pero un solo sobre -> no está listo, no se mueve.
+  await page.evaluate(() => applyGameRow({ id: "g", turn_started_at: new Date().toISOString(), status: "en_curso" }));
   await page.waitForTimeout(400);
-  ok(await page.evaluate(() => tqSinSobres()), "con turn_started_at puesto pero un solo sobre: NO está listo");
-  const antes = await page.evaluate(() => { tryMove([6, 4], [4, 4]); return game.sans.length; });
-  ok(antes === 0, "no deja mover mientras el rival no selle");
-  sobres = [{ color: "w", square: "d2" }, { color: "b", square: null }];   // Fernando sella
-  await page.evaluate(() => applyGameRow({ id: "g", turn_started_at: new Date().toISOString(), status: "en_curso", async_days: 3 }));
-  await page.waitForFunction(() => !tqSinSobres(), null, { timeout: 4000 }).catch(() => {});
-  ok(await page.evaluate(() => !tqSinSobres()), "con los dos sobres sellados queda listo");
+  ok(await page.evaluate(() => tqSinSobres()), "en vivo, un solo sobre: NO está listo");
+  ok(await page.evaluate(() => { tryMove([6, 4], [4, 4]); return game.sans.length === 0; }), "en vivo no deja mover");
+  // 2) ASÍNCRONA: las blancas con su sobre sellado mueven sin esperar a Fernando.
+  await page.evaluate(() => { liveGame.asyncDays = 3; render(); });
+  ok(await page.evaluate(() => !tqSinSobres() && !tqPickPending()), "asíncrona: blancas ya selladas, sin espera");
+  ok(await page.evaluate(() => { tryMove([6, 4], [4, 4]); return game.sans.length === 1; }), "asíncrona: las blancas mueven");
+  // 3) Las negras (asíncrona) sellan DESPUÉS de la primera jugada blanca.
+  await page.evaluate(() => {
+    accountProfile = { id: "b", display_name: "b" };
+    newGame(tqInicio({ w: null, b: null }), { white: "w", black: "b", result: "", resultNote: "" }); matchStarted = true; matchPaused = false;
+    liveGame = { id: "g", myColor: "b", variant: "throneless", whiteId: "w", blackId: "b", opponentName: "Arthur", plyCount: 1, timeInitialSec: null, asyncDays: 3, tq: { w: null, b: null, ready: false } };
+    applySanList(tqInicio({ w: null, b: null }), ["e4"], { white: "w", black: "b", result: "", resultNote: "" });
+    matchStarted = true; matchPaused = false; flipped = true; render();
+  });
+  ok(await page.evaluate(() => game.sans.length === 1 && tqPickPending()), "negras: tras e4 aún pueden elegir Proscrita");
+  ok(await page.evaluate(() => { tryMove([1, 4], [3, 4]); return game.sans.length === 1; }), "negras no mueven sin sellar");
+  await page.evaluate(() => tqPickAt(1, 3)); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => liveGame.tq.b === "d7" && !tqPickPending()), "negras selladas tras e4");
+  ok(await page.evaluate(() => { tryMove([1, 4], [3, 4]); return game.sans.length === 2; }), "negras mueven tras sellar");
   ok(errores.length === 0, "sin errores de página" + (errores.length ? ": " + errores[0] : ""));
   await browser.close(); srv.close();
   console.log(fallos ? "\n" + fallos + " fallo(s)" : "\ntodo bien");
