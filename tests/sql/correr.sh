@@ -47,5 +47,9 @@ for caso in $CASOS; do
   if [ "$caso" = "recordatorios" ]; then
     EJ "$P -f $RAIZ/29_convocatorias_recordatorios.sql" 2>&1 | grep -E "ERROR|denied|No such file" && echo "(error cargando 29_convocatorias_recordatorios.sql)"
   fi
+  if [ "$caso" = "throneless" ]; then   # el paso 1 (enum) va en su propia transacción
+    EJ "$P -f $RAIZ/37_throneless_clan.sql" 2>&1 | grep -E "ERROR|denied|No such file" && echo "(error cargando 37)"
+    EJ "$P -f $RAIZ/20_resultado.sql" 2>&1 | grep -E "ERROR" && echo "(error cargando 20)"
+  fi
   EJ "$P -f $RAIZ/tests/sql/$caso.sql" 2>&1
 done
