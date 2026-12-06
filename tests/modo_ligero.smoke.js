@@ -29,14 +29,36 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   console.log("Interruptor y persistencia");
   let p = await nueva(false);
   ok(await p.evaluate(() => !LITE.isOn() && !document.documentElement.classList.contains("lite")), "apagado de origen");
-  const r1 = await p.evaluate(() => { document.getElementById("lite-toggle").click(); return { on: LITE.isOn(), cls: document.documentElement.classList.contains("lite"), amb: document.body.classList.contains("amb-off"), pressed: document.getElementById("lite-toggle").getAttribute("aria-pressed"), sfxDis: document.getElementById("aj-lite-sfx").disabled, sfx: document.getElementById("aj-lite-sfx").checked, saved: localStorage.getItem("tablero-encantado.lite") }; });
+  const r1 = await p.evaluate(() => { document.getElementById("lite-toggle").click(); return { on: LITE.isOn(), cls: document.documentElement.classList.contains("lite"), amb: document.body.classList.contains("amb-off"), pressed: document.getElementById("lite-toggle").getAttribute("aria-pressed"), audioDis: document.getElementById("aj-lite-audio").disabled, audio: LITE.audio(), saved: localStorage.getItem("tablero-encantado.lite") }; });
   ok(r1.on && r1.cls && r1.amb && r1.pressed === "true" && r1.saved === "1", "el botón lo enciende: html.lite, ambiente apagado y se recuerda");
-  ok(!r1.sfxDis && r1.sfx, "«conservar el sonido de los efectos» queda disponible y activado de origen");
-  const r2 = await p.evaluate(() => { const c = document.getElementById("aj-lite-sfx"); c.checked = false; c.dispatchEvent(new Event("change")); return { sfx: LITE.sfx(), sonido: LITE.sonido(), saved: localStorage.getItem("tablero-encantado.lite.sfx") }; });
-  ok(!r2.sfx && !r2.sonido && r2.saved === "0", "sin conservar el sonido, los efectos suprimidos callan y se recuerda");
+  ok(r1.audioDis === false && r1.audio === "0", "los efectos de sonido arrancan en silencio total en modo ligero");
+  const r2 = await p.evaluate(() => { const out = {}; out.todo0 = LITE.sonido(); const c = document.getElementById("aj-lite-audio"); c.value = "dark"; c.dispatchEvent(new Event("change")); out.guardado = localStorage.getItem("tablero-encantado.lite.audio"); out.darkSinDark = LITE.sonido(); const st = liveState(); st.board.dark = true; out.darkEnDark = LITE.sonido(); delete st.board.dark; c.value = "1"; c.dispatchEvent(new Event("change")); out.todos = LITE.sonido(); c.value = "0"; c.dispatchEvent(new Event("change")); return out; });
+  ok(!r2.todo0 && r2.guardado === "dark" && !r2.darkSinDark && r2.darkEnDark && r2.todos, "«Solo en Dark Chess» suena solo en Dark Chess; «Todos» siempre; «Sin sonidos» nunca");
+  const r3 = await p.evaluate(() => { const h = document.documentElement; document.getElementById("lite-claro").click(); const a = { claro: h.classList.contains("lite-claro"), saved: localStorage.getItem("tablero-encantado.lite.tono"), fondo: getComputedStyle(document.body).backgroundColor }; document.getElementById("lite-oscuro").click(); a.oscuro = !h.classList.contains("lite-claro"); a.fondo2 = getComputedStyle(document.body).backgroundColor; return a; });
+  ok(r3.claro && r3.saved === "claro" && r3.oscuro && r3.fondo !== r3.fondo2, "el selector alterna entre modo ligero claro y oscuro y lo recuerda (" + r3.fondo + " / " + r3.fondo2 + ")");
+  const r4 = await p.evaluate(() => { LITE.setAudio("0"); return typeof SFX.isOn === "function"; });
+  ok(r4, "el silencio no rompe el SFX");
   await p.evaluate(() => document.getElementById("lite-toggle").click());
   ok(await p.evaluate(() => !LITE.isOn() && !document.documentElement.classList.contains("lite") && LITE.sonido()), "apagarlo devuelve todo (y el sonido de los efectos vuelve a valer)");
   ok(p.errs.length === 0, "sin errores de JS (" + p.errs.join("|") + ")"); await p.close();
+
+  console.log("Silencio total de los efectos");
+  {
+    const q = await b.newPage({ viewport: { width: 700, height: 900 } }); q.errs = [];
+    await q.route(/^(?!http:\/\/127\.0\.0\.1).*/, r => r.abort());
+    await q.addInitScript(() => { window.__noBattleIntro = true; localStorage.setItem("tablero-encantado.lite", "1"); window.__osc = 0; const AC = window.AudioContext; if (AC) { const co = AC.prototype.createOscillator, cb = AC.prototype.createBufferSource; AC.prototype.createOscillator = function () { window.__osc++; return co.apply(this, arguments); }; AC.prototype.createBufferSource = function () { window.__osc++; return cb.apply(this, arguments); }; } });
+    await q.goto(url); await q.waitForTimeout(1800);
+    const cuenta = async (f) => q.evaluate(async (fn) => { window.__osc = 0; try { document.dispatchEvent(new Event("pointerdown")); } catch (e) {} (new Function(fn))(); await new Promise(r => setTimeout(r, 400)); return window.__osc; }, f);
+    const mueve = "SFX.move({ piece:'n', variant:'clasico' }, null); SFX.mate && SFX.mate(); SFX.trueno && SFX.trueno(); SFX.slide && SFX.slide(true);";
+    ok(await cuenta(mueve) === 0, "en modo ligero (sin sonidos) no suena ningún efecto: paso, mate, trueno ni deslizamiento");
+    await q.evaluate(() => { LITE.setAudio("1"); });
+    ok(await cuenta(mueve) > 0, "con «Todos los efectos» los efectos vuelven a sonar");
+    await q.evaluate(() => { LITE.setAudio("dark"); });
+    ok(await cuenta("SFX.move({ piece:'n', variant:'clasico' }, null);") === 0, "«Solo en Dark Chess» sigue callado en una partida clásica");
+    await q.evaluate(() => { setMode("play"); newGame(DARK_START); render(); });
+    ok(await cuenta("SFX.move({ piece:'n', variant:'dark' }, null);") > 0, "y suena en cuanto la partida es Dark Chess");
+    ok(q.errs.length === 0, "sin errores de JS"); await q.close();
+  }
 
   console.log("Sin animaciones vivas en reposo");
   for (const tema of ["tierra", "fuego", "agua", "aire", "metal"]) {
@@ -80,11 +102,13 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   ok(h.lite === 0, "sin vibración en modo ligero");
   await p.evaluate(() => document.getElementById("lite-toggle").click());
   const s = await p.evaluate(() => { const cs = getComputedStyle(document.documentElement); const cell = document.querySelector("#board .cell.lgt"); return { claro: cs.getPropertyValue("--sq-light").trim(), oscuro: cs.getPropertyValue("--sq-dark").trim(), bg: cell ? getComputedStyle(cell).backgroundImage : "?" }; });
-  ok(s.claro === "#ebebeb" && s.oscuro === "#a2a2a2" && s.bg === "none", "tablero de dos grises planos (estilo tinta electrónica)");
+  ok(s.claro === "#858585" && s.oscuro === "#4f4f4f" && s.bg === "none", "tablero de dos grises planos, en oscuro (2.467)");
+  const sc = await p.evaluate(() => { LITE.setClaro(true); const cs = getComputedStyle(document.documentElement); const r = { claro: cs.getPropertyValue("--sq-light").trim(), oscuro: cs.getPropertyValue("--sq-dark").trim(), panel: getComputedStyle(document.querySelector(".panel")).backgroundColor }; LITE.setClaro(false); return r; });
+  ok(sc.claro === "#ebebeb" && sc.oscuro === "#a2a2a2" && sc.panel === "rgb(236, 236, 236)", "tablero y paneles de dos grises planos, en claro (estilo tinta electrónica)");
   const q = await p.evaluate(() => { window.__noBattleIntro = false; battleIntro({}); const intro = !!document.getElementById("battle-intro");
     const b = document.getElementById("lite-toggle"); return { intro, fondo: getComputedStyle(b).backgroundColor, reto: (document.getElementById("cl-vid") || {}).paused !== false }; });
   ok(!q.intro, "la intro de batalla (humo y frase) se omite");
-  ok(q.fondo === "rgb(74, 74, 74)", "el botón activado lleva relleno gris oscuro (" + q.fondo + ")");
+  ok(q.fondo === "rgb(94, 94, 94)", "el botón activado lleva relleno gris oscuro (" + q.fondo + ")");
   await p.close();
 
   console.log("Dark Chess: niebla estática");
