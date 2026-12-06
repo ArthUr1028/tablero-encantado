@@ -77,6 +77,14 @@ async function abrir(browser, reducir) {
     const pgn = await p.evaluate(() => toPGN());
     ok(pgn.includes("exd5 {(*)}"), n + ": (*) tras terminar");
   }
+  // ahogado dudoso: blancas no conoce el sobre negro y no declara tablas; negras (que sí) solo si de verdad no puede
+  const FEN = "k7/p7/P7/1Q6/8/8/8/7K b - - 0 1 tq:-.";
+  const dud = await a.evaluate(f => { game.result = ""; liveGame.tq.b = null; return outcome(parseFEN(f + "-")); }, FEN);
+  ok(dud === "normal", "blancas no declara el ahogado del rival " + dud);
+  const conRevelar = await b.evaluate(f => { game.result = ""; return outcome(parseFEN(f + "a7")); }, FEN);
+  ok(conRevelar === "normal", "negras con Proscrita puede revelar " + conRevelar);
+  const sin = await b.evaluate(f => outcome(parseFEN(f + "-")), FEN);
+  ok(sin === "stalemate", "negras sin Proscrita: ahogado de verdad " + sin);
   ok(A.errores.length + B.errores.length === 0, "sin errores " + A.errores.concat(B.errores).join("|"));
   await browser.close(); srv.close(); console.log(fallos ? "FALLOS: " + fallos : "TODO OK"); process.exit(fallos ? 1 : 0);
 })();
