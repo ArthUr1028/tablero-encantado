@@ -303,8 +303,8 @@ prueba("darkLocked no bloquea el ajedrez clásico", () => {
 prueba("el PGN y el guardado de partidas llaman a darkLocked() (que nadie quite el candado)", () => {
   const todo = src.join("\n");
   assert(/pgn-export"\)\.onclick[\s\S]{0,600}darkLocked\(\)/.test(todo), "exportar PGN");
-  assert(/async function saveCurrentGame\(name\)\{[\s\S]{0,300}darkLocked\(\)/.test(todo), "guardar en La Antología");
-  assert(/askReplaceGame\(darkLocked\(\)\)/.test(todo), "aviso al reemplazar sin ofrecer guardar");
+  assert(/async function saveCurrentGame\(name(, posFEN)?\)\{[\s\S]{0,300}darkLocked\(\)/.test(todo), "guardar en La Antología");
+  assert(/askReplaceGame\((!posLibre && )?darkLocked\(\)/.test(todo), "aviso al reemplazar sin ofrecer guardar");   // 2.473: tras la 2.206 la firma lleva posFEN / posLibre
 });
 
 console.log("\nCLAUDIA prudente con su rey (2.143)");
