@@ -55,7 +55,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
         document.getElementById("btn-flip").click(); await esperar(50);
         out.girar.tras = flipped; out.girar.filas = ranks();
         document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await esperar(1500); flipped = !flipped; flipped = !flipped; const antesF = flipped; document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "f", bubbles: true })); await esperar(50);
-        out.girar.conTecla = flipped; out.girar.antesF = antesF; out.girar.ov = { hof: document.getElementById("hof-ov").hidden, cd: document.getElementById("cd-ov").hidden, mus: document.getElementById("mus-ov").classList.contains("show"), shat: shatOv.classList.contains("show") };
+        out.girar.conTecla = flipped; out.girar.antesF = antesF; out.girar.ov = { hof: document.getElementById("hof-ov").hidden, cd: document.getElementById("cd-ov").hidden, mus: document.getElementById("mus-ov").classList.contains("show") };   // 2.473: la ventana de Shatranj («shat-ov») ya no existe, se elige sin ventana
         try{ exitLiveGame({}); }catch(e){}
       }
       // ---- local: contra CLAUDIA y Solitario
