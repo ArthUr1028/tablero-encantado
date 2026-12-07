@@ -351,7 +351,7 @@ const ok = (c, msg) => { console.log((c ? "  ok   " : "  FALLA ") + msg); if (!c
   ok(r10.guardaJugada === "sospecho de f6", "la nota de una jugada se guarda en su jugada");
   ok(!r10.vaciar.sigue && r10.vaciar.borrados >= 1, "vaciar una nota la borra del servidor");
   ok(/reintentando/.test(r10.fallo.estado) && r10.fallo.error && r10.fallo.guardadoLocal === "se va a fallar", "si falla el guardado avisa, reintenta y no pierde lo escrito");
-  ok(r10.noEnClasico, "en una variante no habilitada el cuaderno no aparece");
+  ok(r10.noEnClasico === false, "desde la 2.148 el cuaderno también aparece en las demás variantes en línea (clásico)");   // 2.473: antes era solo Dark
 
   // 15) Entrada a la batalla (2.136): humo, frase entera, la partida arranca al disiparse, se salta con un toque, rota y no se repite al reabrir
   const r15 = await page.evaluate(async () => {
@@ -463,8 +463,9 @@ const ok = (c, msg) => { console.log((c ? "  ok   " : "  FALLA ") + msg); if (!c
   const fin = await page.evaluate(() => ({ n: mk.marks.length, fila: window.__mkStore.fila, svg: document.querySelectorAll("#board > .mk-svg").length }));
   ok(aun === antes && /Seguro/.test(txt) && fin.n === 0 && fin.fila === null && fin.svg === 0, "limpiar pide confirmar con un segundo toque y borra todo, también en la cuenta");
   // solo Dark
-  const noDark = await page.evaluate(() => { const v = liveGame.variant; liveGame.variant = "clasico"; render(); const r = { barra: document.getElementById("nb-box").hidden, svg: document.querySelectorAll("#board > .mk-svg").length }; liveGame.variant = v; return r; });
-  ok(noDark.barra && noDark.svg === 0, "en una variante no habilitada no hay marcas");
+  const noDark = await page.evaluate(async () => { const v = liveGame.variant; liveGame.variant = "clasico"; render(); await new Promise(r => setTimeout(r, 300)); const r = { barra: document.getElementById("nb-box").hidden, activas: mkOn() }; liveGame.variant = v; return r; });
+  console.log("  noDark:", JSON.stringify(noDark));
+  ok(noDark.barra === false && noDark.activas === true, "desde la 2.148 la barra de marcas también está activa en las demás variantes en línea (clásico)");   // 2.473: antes era solo Dark
   await page.evaluate(() => { sb.from = window.__mkFromOrig; mk.id = null; render(); });
 
   // 14) Enroque propio en Dark en línea: la jugada llega al sonido con su lado
