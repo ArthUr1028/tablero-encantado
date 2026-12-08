@@ -46,10 +46,12 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   await toca("Menú de la batalla"); await toca("Abandonar sin guardar"); ok(await vista() === "inicio", "vuelve al inicio");
   for (const v of ["capablanca", "maharaja", "amazonas", "shatranj", "seirawan", "crazyhouse", "atomic", "dark", "throneless", "clasico"]) {
     await toca("A mí"); await sel("Piezas", v);
+    await page.waitForTimeout(1300); await page.screenshot({ path: "/tmp/pre-" + v + ".png" });
+    ok(await page.evaluate(() => document.body.classList.contains("sd-campo-on") && document.getElementById("fondo-campo").style.backgroundImage.startsWith("url")), v + ": su ilustración al fondo");
     await toca("Entrar a la batalla"); await page.waitForTimeout(900);
     const r = await page.evaluate(() => ({ v: variantOf(liveState().board), m: vsMachine, s: matchStarted }));
     if (v === "throneless") await page.evaluate(() => 0);
-    await page.screenshot({ path: "/tmp/var-" + v + ".png" });
+    await page.waitForTimeout(1300); await page.screenshot({ path: "/tmp/var-" + v + ".png" });
     ok(r.v === v && r.m && r.s && await vista() === "batalla" && (await visibles()).length === 0, v + ": batalla contra CLAUDIA " + JSON.stringify(r));
     await toca("Menú de la batalla"); await toca("Rendirme"); await page.waitForTimeout(700);
     ok(await vista() === "fin" && await page.evaluate(v => !!document.querySelector("#senda h2") , v), v + ": llega al final");
