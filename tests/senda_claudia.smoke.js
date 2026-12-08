@@ -29,8 +29,9 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   ok(await page.evaluate(() => currentMode === "free"), "sigue abriendo en tablero libre");
   await foto("1");
   await toca("A mí"); ok(await vista() === "preparar", "preparar");
-  await toca("Cambiar"); await toca("5 | 0"); ok(await page.evaluate(() => clockEnabled && clockBaseMin === 5), "reloj 5|0 elegido");
-  await toca("Cambiar"); await toca("Sin reloj"); await foto("2");
+  const sel = async (n, v) => { await page.selectOption('#senda select[aria-label="' + n + '"]', v); await page.waitForTimeout(500); };
+  await sel("Reloj", "5+0"); ok(await page.evaluate(() => clockEnabled && clockBaseMin === 5), "reloj 5|0 elegido");
+  await sel("Reloj", ""); await sel("Piezas", "clasico"); await foto("2");
   await toca("Entrar a la batalla"); await page.waitForTimeout(900);
   ok(await vista() === "batalla" && await page.evaluate(() => matchStarted && vsMachine && currentMode === "play"), "la batalla empieza contra CLAUDIA");
   await page.click('#board .cell >> nth=52'); await page.click('#board .cell >> nth=36'); await page.waitForFunction(() => game.sans.length >= 2, null, { timeout: 20000 }).catch(() => {});
@@ -43,6 +44,17 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   await toca("Revisar mis errores"); await page.waitForTimeout(2500); ok((await visibles()).join() === "panel-analysis", "abre El Judicium"); await foto("6");
   await toca("Revancha"); await page.waitForTimeout(900); ok(await vista() === "batalla" && await page.evaluate(() => game.sans.length === 0), "revancha");
   await toca("Menú de la batalla"); await toca("Abandonar sin guardar"); ok(await vista() === "inicio", "vuelve al inicio");
+  for (const v of ["capablanca", "maharaja", "amazonas", "shatranj", "seirawan", "crazyhouse", "atomic", "dark", "throneless", "clasico"]) {
+    await toca("A mí"); await sel("Piezas", v);
+    await toca("Entrar a la batalla"); await page.waitForTimeout(900);
+    const r = await page.evaluate(() => ({ v: variantOf(liveState().board), m: vsMachine, s: matchStarted }));
+    if (v === "throneless") await page.evaluate(() => 0);
+    await page.screenshot({ path: "/tmp/var-" + v + ".png" });
+    ok(r.v === v && r.m && r.s && await vista() === "batalla" && (await visibles()).length === 0, v + ": batalla contra CLAUDIA " + JSON.stringify(r));
+    await toca("Menú de la batalla"); await toca("Rendirme"); await page.waitForTimeout(700);
+    ok(await vista() === "fin" && await page.evaluate(v => !!document.querySelector("#senda h2") , v), v + ": llega al final");
+    await toca("Nueva batalla");
+  }
   await toca("Ver el Tablero completo"); ok(await vista() === "fuera" && (await visibles()).length > 4, "tablero completo disponible");
   await page.click("#sd-volver"); await page.waitForTimeout(600); ok(await vista() === "inicio", "regresa a la senda");
   await page.evaluate(() => setLang("en")); await page.waitForTimeout(500); ok((await page.textContent("#senda h2")) === "Whom do you face?", "inglés");
