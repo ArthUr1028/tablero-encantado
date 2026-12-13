@@ -11502,10 +11502,10 @@ const HUELLAS = (function(){
   try{ on = localStorage.getItem(K) !== "0"; }catch(e){}
   return { isOn: () => on, toggle(){ on = !on; try{ localStorage.setItem(K, on ? "1" : "0"); }catch(e){} return on; } };
 })();
-/* Por captura: esquirlas (duran de 4 a 10 medias jugadas), medianos (de 12 a 30) y reliquias (toda la partida: la parte alta y reconocible de la figura). */
+/* Por captura: esquirlas (duran de 24 a 44 medias jugadas), medianos (de 70 a 110) y reliquias (toda la partida: la parte alta y reconocible de la figura). */
 const RB_KIND = {
-  s:{ talla:[.40,.54], alcance:[.35,1.45], dur:[.95,1.2],  saltos:[.46,.17,.05], giro:[360,720], abre:1.35, vida:[4,10] },
-  m:{ talla:[.60,.74], alcance:[.28,.95],  dur:[.82,.98],  saltos:[.30,.09],     giro:[120,300], abre:.9,  vida:[12,30] },
+  s:{ talla:[.40,.54], alcance:[.35,1.45], dur:[.95,1.2],  saltos:[.46,.17,.05], giro:[360,720], abre:1.35, vida:[24,44] },
+  m:{ talla:[.60,.74], alcance:[.28,.95],  dur:[.82,.98],  saltos:[.30,.09],     giro:[120,300], abre:.9,  vida:[70,110] },
   x:{ talla:[.68,.78], alcance:[.22,.7],   dur:[.72,.86],  saltos:[.24,.05],     giro:[50,140],  abre:.65, vida:null }
 };
 const RB_MAX_CASILLA = 7, RB_SALIDA = .08;   // tope de trozos por casilla; espera antes de salir despedidos
@@ -13124,7 +13124,7 @@ function render(){
   const sfxAnim = !!animFrom;
   animFrom = null; slideSkipFly = false;
   const mateMarco = rubble && mateSq && !vis && oc === "checkmate" ? { ri:rows.indexOf(mateSq[0]), ci:cols.indexOf(mateSq[1]) } : null;
-  try{ MARCO.update(rubble ? { rows, cols, fogV, seen, mate:mateMarco, anim:sfxAnim } : null); }catch(e){ console.error(e); }
+  try{ MARCO.update(rubble ? { rows, cols, mate:mateMarco, anim:sfxAnim } : null); }catch(e){ console.error(e); }
   if(sfxAnim && mateSq && !vis){
     try{ MATE.start(pos, liveGame ? liveGame.myColor : finView ? finView.color : vsMachine ? machineHumanColor : null, mateMarco ? 1000 : 0); }catch(e){ console.error(e); }
   } else if(MATE.active() && !mateSq) MATE.end(true);
@@ -18188,7 +18188,7 @@ function updateLiveBanner(){
 // en el banner de la partida en vivo, para poder confirmar de un vistazo que
 // AMBAS laptops corren el mismo código (GitHub Pages cachea 10 minutos y una
 // pestaña ya abierta sigue con el JS viejo hasta recargar).
-const BUILD_ID = "2.489 · 13-dic-2026 · Huellas de batalla: el marco del tablero se astilla y se agrieta con los combates";
+const BUILD_ID = "2.490 · 13-dic-2026 · Huellas de batalla: las fracturas del marco crecen con las sacudidas y los restos duran más";
 (function(){ const el = document.getElementById("build-stamp"); if(el) el.textContent = "Versión del Tablero: " + BUILD_ID; })();
 /* 2.87 · El rostro de CLAUDIA (ilustración de Arthur): recorte chico para el avatar y mayor para su tarjeta del Reto. */
 window.CLAUDIA_AV = "data:image/webp;base64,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";
@@ -27005,98 +27005,122 @@ initPanelIcons();
   poner(on);
   b.addEventListener("click", () => { on = !on; poner(on); try{ localStorage.setItem(KEY, on ? "1" : "0"); }catch(e){} render(); });
 })();
-/* 2.489 · Daño del marco. Sale solo del historial (retroceder lo muestra igual): cada captura castiga el canto más cercano; cuanto más al borde y más pesada la pieza,
-   más hondo, y desde cierta fuerza abre una grieta que corre ENTRE casillas (nunca pisa una letra ni un número). Con tope, para que una partida larga no sea ruido.
-   En Dark, mientras hay niebla, solo cuentan las capturas propias, las de piezas tuyas y las que ves. El mate deja la última herida junto al rey vencido. */
+/* 2.490 · Daño del marco. Lo causan las SACUDIDAS del tablero (cada captura, más fuerte cuanto más pesada la pieza, y el pisotón del Elefante), y es acumulativo:
+   nada de lo ya roto se borra ni cambia de forma al seguir jugando. Cada sacudida salta una esquirla del canto; al acumular deterioro nacen hasta cuatro fracturas,
+   en el canto más cercano al golpe que las abrió, y CRECEN con las sacudidas siguientes. La forma de cada una sale solo de su sitio; lo que se ve de ella, del deterioro.
+   Todo se deriva del historial, así que retroceder lo muestra igual. El mate deja la última herida junto al rey vencido. */
 const MARCO = (function(){
   const PESO = { p:1, n:2.4, b:2.4, e:2.4, l:2.4, f:2.4, h:2.4, r:3.6, a:4.5, c:4.8, q:6, m:7, k:6, s:6 };
-  const CERCA = [1, .6, .25], TOPE_TRAMO = 8, TOPE_TOTAL = 48, NS = "http://www.w3.org/2000/svg";
+  const NACEN = [5, 16, 30, 46], CRECE = 28, MAX_ESQUIRLAS = 40, NS = "http://www.w3.org/2000/svg";
   let svg = null, firma = "", ultimo = null;
   const borrar = () => { if(svg) svg.remove(); svg = null; firma = ""; };
-  function danos(rows, cols, fogV, seen){
-    const mvs = capturedMoves(), seg = new Map(); let total = 0;
-    mvs.forEach((m, i) => {
-      if(!m || !m.capture || !m.from || !m.to || total >= TOPE_TOTAL) return;
-      const r = m.ep ? m.from[0] : m.to[0], c = m.to[1];
-      if(fogV){
-        const st = branch && i >= branch.diverge ? branch.states[i - branch.diverge] : game.states[i];
-        if(m.capture[0] !== fogV && !(st && st.turn === fogV) && !seen(r, c)) return;
-      }
-      const ri = rows.indexOf(r), ci = cols.indexOf(c); if(ri < 0 || ci < 0) return;
-      const d = { T:ri, B:rows.length - 1 - ri, L:ci, R:cols.length - 1 - ci };
-      for(const l in d){
-        const f = (PESO[m.capture[1]] || 2.4) * (CERCA[d[l]] || 0); if(!f) continue;
-        const k = l + (l === "T" || l === "B" ? ci : ri), antes = seg.get(k) || { f:0, nuevo:false };
-        const suma = Math.min(TOPE_TRAMO - antes.f, f, TOPE_TOTAL - total); if(suma <= 0) continue;
-        total += suma; seg.set(k, { f:antes.f + suma, nuevo:antes.nuevo || i === mvs.length - 1 });
+  function sacudidas(rows, cols){
+    const lista = [];
+    capturedMoves().forEach((m, i) => {
+      if(!m || !m.to) return;
+      const ri = rows.indexOf(m.ep && m.from ? m.from[0] : m.to[0]), ci = cols.indexOf(m.to[1]); if(ri < 0 || ci < 0) return;
+      let f = m.capture ? (PESO[m.capture[1]] || 2.4) : 0;
+      if(f && liveState().board.atom) f += 3;
+      if(m.gate === "c") f += 5;   // el Elefante entra pisando fuerte
+      if(f) lista.push({ i, f, ri, ci });
+    });
+    return lista;
+  }
+  // de la lista de sacudidas salen el deterioro total y el sitio de cada fractura; lo anterior nunca depende de lo posterior
+  function danos(rows, cols){
+    const lista = sacudidas(rows, cols), ultimoPly = capturedMoves().length - 1, fracturas = [], usados = new Set();
+    let D = 0, antes = 0;
+    lista.forEach(q => {
+      D += q.f; if(q.i < ultimoPly) antes = D;
+      while(fracturas.length < NACEN.length && D >= NACEN[fracturas.length]){
+        const nC = cols.length, nR = rows.length;
+        const cantos = [["T", q.ri, q.ci, nC], ["B", nR - 1 - q.ri, q.ci, nC], ["L", q.ci, q.ri, nR], ["R", nC - 1 - q.ci, q.ri, nR]].sort((a, b) => a[1] - b[1]);
+        let sitio = null;
+        for(const [l, , pos, n] of cantos){
+          const borde = [pos + (pos < n / 2 ? 1 : 0), pos + (pos < n / 2 ? 0 : 1), pos].find(b => b > 0 && b < n && !usados.has(l + b));
+          if(borde !== undefined){ sitio = { l, b:borde }; break; }
+        }
+        if(!sitio) break;
+        usados.add(sitio.l + sitio.b); fracturas.push(Object.assign(sitio, { nace:NACEN[fracturas.length] }));
       }
     });
-    return seg;
+    return { lista, fracturas, D, antes, ultimoPly };
   }
   function pinta(a){
     const frame = document.getElementById("board-frame"); if(!frame || !boardEl.offsetWidth){ borrar(); return; }
     let bx = 0, by = 0; for(let e = boardEl; e && e !== frame; e = e.offsetParent){ bx += e.offsetLeft; by += e.offsetTop; }
     const W = frame.offsetWidth, H = frame.offsetHeight, bw = boardEl.offsetWidth, bh = boardEl.offsetHeight, nC = a.cols.length, nR = a.rows.length;
     const pad = parseFloat(getComputedStyle(frame).paddingLeft) || 10, fondo = getComputedStyle(frame).getPropertyValue("--ground").trim() || "#0b0908";
-    const lista = [...a.seg].map(([k, v]) => k + ":" + v.f.toFixed(1)).join(",");
+    const d0 = a.d, lista = d0.lista.map(q => q.i + ":" + q.f + ":" + q.ri + q.ci).join(",");
     const sig = [W, H, bx, by, bw, bh, pad, fondo, lista, a.mate ? a.mate.ri + "." + a.mate.ci : ""].join("|");
     if(sig === firma && svg && svg.isConnected) return;
-    borrar(); firma = sig; if(!a.seg.size && !a.mate) return;
+    borrar(); firma = sig; if(!d0.lista.length && !a.mate) return;
     svg = document.createElementNS(NS, "svg"); svg.id = "marco-batalla"; svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     const P = (l, t, h) => l === "T" ? [t, h] : l === "B" ? [t, H - h] : l === "L" ? [h, t] : [W - h, t];
     const hondo = l => l === "T" ? by : l === "B" ? H - (by + bh) : l === "L" ? bx : W - (bx + bw);
     const d = pts => "M" + pts.map(q => q[0].toFixed(1) + " " + q[1].toFixed(1)).join("L");
-    const trazo = (g, pts, ancho, color, abre, relleno) => {
+    const trazo = (g, pts, ancho, color, clase, relleno) => {
       const e = document.createElementNS(NS, "path"); e.setAttribute("d", d(pts) + (relleno ? "Z" : ""));
       if(relleno) e.setAttribute("fill", relleno);
       else { e.setAttribute("stroke", color); e.setAttribute("stroke-width", ancho.toFixed(2)); }
-      if(abre){ e.setAttribute("pathLength", "1"); e.setAttribute("class", "mb-abre"); }
+      if(clase){ e.setAttribute("class", clase); if(clase === "mb-abre") e.setAttribute("pathLength", "1"); }
       g.appendChild(e); return e;
     };
-    const grupo = (k, nuevo) => { const g = document.createElementNS(NS, "g"); g.dataset.k = k; if(nuevo) g.setAttribute("class", "mb-nace"); svg.appendChild(g); return g; };
-    const mordida = (g, l, t, f, rnd) => {
-      const an = 9 + f * 4, pr = Math.min(pad, 3.5 + f * 1.1), pts = [P(l, t - an / 2, -1)];
+    const grupo = k => { const g = document.createElementNS(NS, "g"); g.dataset.k = k; svg.appendChild(g); return g; };
+    const mordida = (g, l, t, f, rnd, clase) => {
+      const an = 6 + f * 2.6, pr = Math.min(pad, 2.4 + f * .9), pts = [P(l, t - an / 2, -1)];
       for(let j = 1; j < 7; j++) pts.push(P(l, t - an / 2 + an * j / 7 + (rnd() - .5) * 2, pr * Math.sin(Math.PI * j / 7) * (.55 + rnd() * .6)));
       pts.push(P(l, t + an / 2, -1));
-      trazo(g, pts, 0, null, false, fondo);
+      trazo(g, pts, 0, null, clase, fondo);
       const dx = l === "L" ? .9 : l === "R" ? -.9 : 0, dy = l === "T" ? .9 : l === "B" ? -.9 : 0;
-      trazo(g, pts.map(q => [q[0] + dx, q[1] + dy]), .9, "rgba(255,228,180,.55)");
-      for(let j = 0; j < Math.round(f); j++){   // esquirlas junto a la mordida
-        const q = P(l, t + (rnd() - .5) * an * 1.8, pr + rnd() * 4), m = document.createElementNS(NS, "rect");
-        m.setAttribute("x", q[0].toFixed(1)); m.setAttribute("y", q[1].toFixed(1)); m.setAttribute("width", "1.2"); m.setAttribute("height", "1.2");
-        m.setAttribute("fill", rnd() < .5 ? "#060403" : "rgba(214,190,145,.6)"); g.appendChild(m);
-      }
+      trazo(g, pts.map(q => [q[0] + dx, q[1] + dy]), .9, "rgba(255,228,180,.55)", clase);
     };
-    const grieta = (g, l, t, f, rnd) => {
-      const n = 7, largo = hondo(l), pts = []; let tt = t;
-      for(let j = 0; j <= n; j++){ pts.push(P(l, tt, largo * j / n)); tt += (rnd() - .5) * 3.2; }
-      const w = 1.3 + f * .25;
-      for(let j = 0; j < n; j++){ const gr = w * (1 - j / n * .7), tramo = [pts[j], pts[j + 1]]; trazo(g, tramo.map(q => [q[0] + .8, q[1] + .8]), gr * .7, "rgba(255,232,190,.45)"); trazo(g, tramo, gr, "#050302"); }
-      if(f > 3){ const m = pts[3]; trazo(g, [m, [m[0] + (rnd() - .5) * 9, m[1] + (rnd() - .5) * 9]], .8, "#050302"); }
-    };
-    a.seg.forEach((v, k) => {
-      const l = k[0], i = +k.slice(1), h = l === "T" || l === "B", rnd = seededRandom(i * 977 + l.charCodeAt(0));
-      const tam = h ? bw / nC : bh / nR, ini = (h ? bx : by) + tam * i, g = grupo(k, v.nuevo && a.anim);
-      mordida(g, l, ini + tam * (.3 + rnd() * .4), v.f, rnd);
-      if(v.f >= 2.4) grieta(g, l, ini + (rnd() < .5 ? 0 : tam), v.f, rnd);
+    const nace = i => a.anim && i === d0.ultimoPly ? "mb-nace" : null;
+    // esquirlas: una por sacudida, en un punto del canto que solo depende de la jugada
+    d0.lista.slice(0, MAX_ESQUIRLAS).forEach(q => {
+      const rnd = seededRandom((q.i + 1) * 7433), l = "TBLR"[Math.floor(rnd() * 4)], largo = l === "T" || l === "B" ? W : H;
+      mordida(grupo("e" + q.i), l, 8 + rnd() * (largo - 16), Math.min(4, q.f * .6), rnd, nace(q.i));
+    });
+    // fracturas: la forma completa se calcula siempre igual y se descubre según el deterioro
+    d0.fracturas.forEach((fr, n) => {
+      const l = fr.l, h = l === "T" || l === "B", rnd = seededRandom(9001 + n * 131 + l.charCodeAt(0) * 17 + fr.b);
+      const tam = h ? bw / nC : bh / nR, t0 = (h ? bx : by) + tam * fr.b, fin = h ? W : H, segs = [];
+      const rama = (desde, avanza, pasos, dist) => {
+        let p = desde, dd = dist;
+        for(let j = 0; j < pasos; j++){ const q = avanza(p, j); segs.push({ a:p, b:q, dist:dd }); dd += Math.hypot(P(l, q[0], q[1])[0] - P(l, p[0], p[1])[0], P(l, q[0], q[1])[1] - P(l, p[0], p[1])[1]); p = q; }
+      };
+      const prof = hondo(l), raso = v => Math.max(1.5, Math.min(pad * .8, v)), dentro = v => Math.max(6, Math.min(fin - 6, v));
+      rama([t0, 0], (p, j) => [p[0] + (rnd() - .5) * 3.4, prof * (j + 1) / 6], 6, 0);   // tronco: del canto al tablero, entre casillas
+      for(const sentido of [1, -1]) rama([t0, raso(pad * .45)], p => [dentro(p[0] + sentido * (6 + rnd() * 9)), raso(p[1] + (rnd() - .5) * pad * .7)], 10, pad * .45);   // ramas: corren por el canto
+      const total = Math.max(...segs.map(x => x.dist)) + 1;
+      const visto = D => D < fr.nace ? 0 : total * (.22 + .78 * Math.min(1, (D - fr.nace) / CRECE));
+      const L = visto(d0.D), L0 = a.anim ? visto(d0.antes) : L, grueso = 1.1 + 1.5 * Math.min(1, (d0.D - fr.nace) / CRECE);
+      const g = grupo("f" + n);
+      // la boca de la fractura se ensancha por etapas, sumando mordidas sin mover las anteriores
+      [0, .4, .8].forEach((etapa, e) => { if(d0.D >= fr.nace + CRECE * etapa) mordida(g, l, t0 + [0, -3, 3.5][e], 2.5 + e * 1.2, seededRandom(311 + n * 37 + e), a.anim && d0.antes < fr.nace + CRECE * etapa ? "mb-nace" : null); });
+      segs.filter(x => x.dist < L).forEach(x => {
+        const A = P(l, x.a[0], x.a[1]), B = P(l, x.b[0], x.b[1]), w = grueso * (1 - x.dist / total * .65), c = x.dist >= L0 ? "mb-nace" : null;
+        trazo(g, [[A[0] + .8, A[1] + .8], [B[0] + .8, B[1] + .8]], w * .7, "rgba(255,232,190,.45)", c);
+        trazo(g, [A, B], w, "#050302", c);
+      });
     });
     if(a.mate){
       const l = a.mate.ri < nR / 2 ? "T" : "B", t = bx + bw / nC * (a.mate.ci + (a.mate.ci < nC / 2 ? 1 : 0)), rnd = seededRandom(77 + a.mate.ci * 13);
-      const g = grupo("mate", false), largo = hondo(l) + 1;
+      const g = grupo("mate"), largo = hondo(l) + 1;
       for(const [dx, f] of [[0, 8], [-3, 4]]){
         const n = 9, pts = []; let tt = t + dx;
         for(let j = 0; j <= n; j++){ pts.push(P(l, tt, largo * j / n)); tt += (rnd() - .5) * 8; }
-        trazo(g, pts.map(q => [q[0] + 1.4, q[1] + .6]), f * .22, "rgba(255,226,170,.6)", a.anim);
-        trazo(g, pts, f * .45, "#030201", a.anim);
+        trazo(g, pts.map(q => [q[0] + 1.4, q[1] + .6]), f * .22, "rgba(255,226,170,.6)", a.anim ? "mb-abre" : null);
+        trazo(g, pts, f * .45, "#030201", a.anim ? "mb-abre" : null);
       }
-      mordida(g, l, t, 9, rnd);
+      mordida(g, l, t, 9, rnd, a.anim ? "mb-nace" : null);
     }
     frame.appendChild(svg);
   }
   function update(o){
     if(!o){ ultimo = null; borrar(); return; }
-    ultimo = { rows:o.rows.slice(), cols:o.cols.slice(), seg:danos(o.rows, o.cols, o.fogV, o.seen), mate:o.mate, anim:o.anim };
+    ultimo = { rows:o.rows.slice(), cols:o.cols.slice(), d:danos(o.rows, o.cols), mate:o.mate, anim:o.anim };
     pinta(ultimo);
   }
   // el marco cambia de tamaño (bandejas que se llenan, giro del celular): se vuelve a medir

@@ -19,9 +19,13 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   const marco = () => page.evaluate(() => { const s = document.getElementById("marco-batalla"); return s ? [...s.querySelectorAll("g")].map(g => g.dataset.k).sort() : null; });
   await page.evaluate(() => { currentMode = "play"; render(); });
   ok(await marco() === null, "al empezar el marco está entero");
-  for (const u of G) { await jug(sq(u.slice(0, 2)), sq(u.slice(2, 4))); }
+  // 2.490: nada de lo roto se borra ni cambia de forma al seguir jugando
+  const trazos = () => page.evaluate(() => [...document.querySelectorAll("#marco-batalla g:not([data-k=mate]) path")].map(p => p.getAttribute("d")));
+  let previos = [], perdidos = 0;
+  for (const u of G) { await jug(sq(u.slice(0, 2)), sq(u.slice(2, 4))); const t = await trazos(), s = new Set(t); perdidos += previos.filter(x => !s.has(x)).length; previos = t; }
+  ok(perdidos === 0 && previos.length > 0, "jugada a jugada el daño solo crece: " + previos.length + " trazos, " + perdidos + " perdidos");
   const fin = await marco();
-  ok(fin && fin.length > 3 && fin.includes("mate"), "tras la partida de la Ópera hay daño y la herida del mate " + JSON.stringify(fin));
+  ok(fin && fin.includes("f0") && fin.includes("f1") && fin.includes("mate"), "tras la partida de la Ópera hay esquirlas, fracturas y la herida del mate " + JSON.stringify(fin));
   ok(await page.evaluate(() => { const s = document.getElementById("marco-batalla"), z = getComputedStyle(s).zIndex; return z === "-1" && s.parentElement.id === "board-frame"; }), "la capa queda bajo bandejas, coordenadas y tablero");
   await page.waitForTimeout(400);
   ok(await page.evaluate(() => !!document.getElementById("mate-fx")), "la escena de mate sigue apareciendo");

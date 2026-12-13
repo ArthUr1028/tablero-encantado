@@ -123,8 +123,8 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   ok(r.centro === 0, "ningún trozo grande descansa en el centro de una casilla");
   ok(r.estable && r.sinDuplicar === 1 && r.atras === 0 && r.adelante && r.girado === 8, "mismos trozos al redibujar, retroceder, avanzar y girar " + [r.estable, r.sinDuplicar, r.atras, r.adelante, r.girado]);
   ok(r.g4 === "1", "a las 4 medias jugadas ya no tienen color (" + r.g4 + ")");
-  ok(r.tras12.s === 0 && r.tras12.x === 1, "tras 12 medias jugadas no quedan esquirlas y sigue la reliquia " + JSON.stringify(r.tras12));
-  ok(r.tras32.s === 0 && r.tras32.m === 0 && r.tras32.x === 1, "partida larga sin capturas: queda la reliquia " + JSON.stringify(r.tras32));
+  ok(r.tras12.s === 5 && r.tras12.m === 2 && r.tras12.x === 1, "tras 12 medias jugadas siguen todos los trozos " + JSON.stringify(r.tras12));
+  ok(r.tras32.s < 5 && r.tras32.m === 2 && r.tras32.x === 1, "partida larga sin capturas: las esquirlas empiezan a irse; medianos y reliquia siguen " + JSON.stringify(r.tras32));
   ok(r.maxCasilla <= 7, "tope por casilla");
   ok(r.apagado === 0 && r.encendido >= 1, "el interruptor de La Armería los apaga y enciende");
   ok(r.lite === 0, "modo ligero: sin restos");
