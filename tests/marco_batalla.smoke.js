@@ -6,7 +6,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
 // 2.489: el marco del tablero guarda el daño de la batalla (parte de «Huellas de batalla»).
 (async () => {
   await new Promise(r => srv.listen(0, r)); const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } }); const errores = []; page.on("pageerror", e => errores.push(String(e)));
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 }); const errores = []; page.on("pageerror", e => errores.push(String(e)));
   await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, r => r.abort());
   await page.addInitScript(() => { window.__noBattleIntro = true; try{ localStorage.clear(); }catch(e){} });
   await page.goto("http://127.0.0.1:" + srv.address().port + "/index.html?intro=0", { waitUntil: "load" }); await page.waitForTimeout(1500);
@@ -51,6 +51,19 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   await page.evaluate(() => { const mv = legalMoves(liveState()).find(m => m.promo); commitMove(mv); }); await page.waitForTimeout(400);
   const cor = await marco();
   ok(cor && cor.includes("e0c"), "la coronación daña el marco " + JSON.stringify(cor));
+  // 2.492: el rey vencido se agrieta (solo en mate) y el Desvelo daña el marco
+  const rey = () => page.evaluate(() => document.querySelectorAll("#board .piece.rey-roto > svg").length);
+  await page.evaluate(() => { document.getElementById("mate-fx")?.remove(); switchVariant("clasico"); newGame("6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", { white: "Yo", black: "Rival", result: "", resultNote: "" }); matchStarted = true; currentMode = "play"; document.body.classList.add("tablero3d"); render(); });
+  ok(await rey() === 0, "antes del mate el rey está entero");
+  await jug([7, 0], [0, 0]); await page.waitForTimeout(700);
+  ok(await rey() === 2 && await page.evaluate(() => !!document.querySelector("#board .cell.mate-king .piece.rey-roto")), "con el mate el rey vencido queda agrietado");
+  await page.screenshot({ path: "/home/claude/bocetos/rey.png" });
+  await page.evaluate(() => { document.getElementById("mate-fx")?.remove(); render(); }); await page.waitForTimeout(500);
+  await page.locator('#board .cell[data-r="0"][data-c="6"]').screenshot({ path: "/home/claude/bocetos/rey-celda.png" });
+  await page.evaluate(() => stepBack()); ok(await rey() === 0, "al retroceder vuelve a estar entero");
+  await page.evaluate(() => { switchVariant("throneless"); currentMode = "play"; render(); }); await page.waitForTimeout(600);
+  const desvelo = await page.evaluate(() => { const st = liveState(); const q = legalMoves(st).find(m => m.unveil || m.reveal); return q ? true : false; });
+  console.log("  info desvelo disponible al inicio: " + desvelo);
   ok(errores.length === 0, "sin errores de página " + errores.join(" | "));
   await browser.close(); srv.close(); console.log(fallos ? fallos + " fallos" : "Todo en orden"); process.exit(fallos ? 1 : 0);
 })();

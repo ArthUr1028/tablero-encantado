@@ -58,6 +58,9 @@ async function abrir(browser) {
   await page.waitForFunction(() => liveState().turn === "w" && !machineThinking, null, { timeout: 10000 }).catch(() => {});
   await page.evaluate(() => document.getElementById("tq-reveal").click());
   await page.waitForTimeout(450);
+  // 2.492: el Desvelo sacude fuerte el tablero y deja huella en el marco
+  ok(await page.waitForFunction(() => document.getElementById("board").classList.contains("quake-heavy"), null, { timeout: 1500 }).then(() => true).catch(() => false), "el Desvelo sacude el tablero con fuerza");
+  ok(await page.evaluate(() => document.querySelectorAll("#marco-batalla path").length > 0), "el Desvelo deja daño en el marco");
   ok(await page.evaluate(() => liveState().board[6][4] === "wq" && liveState().board.tq.w === null), "El Desvelo deja una dama blanca en e2 y la marca desaparece");
   ok(await page.evaluate(() => game.sans[game.sans.length - 1] === "Q*e2"), "la jugada se anota «Q*e2»");
   ok(await page.evaluate(() => !!document.querySelector("#board .piece.tq-desvelo .tq-old")), "la animación del Desvelo está en el tablero");
