@@ -45,6 +45,12 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
     await page.evaluate(v => { switchVariant(v); currentMode = "play"; render(); }, v); await page.waitForTimeout(500);
     ok(await marco() === null, v + ": partida nueva, marco entero");
   }
+  // 2.491: coronar sacude y deja su golpe en el canto, también sin captura
+  await page.evaluate(() => { switchVariant("clasico"); newGame("8/P6k/8/8/8/8/7K/8 w - - 0 1", { white: "Yo", black: "Rival", result: "", resultNote: "" }); matchStarted = true; currentMode = "play"; render(); });
+  ok(await marco() === null, "antes de coronar, marco entero");
+  await page.evaluate(() => { const mv = legalMoves(liveState()).find(m => m.promo); commitMove(mv); }); await page.waitForTimeout(400);
+  const cor = await marco();
+  ok(cor && cor.includes("e0c"), "la coronación daña el marco " + JSON.stringify(cor));
   ok(errores.length === 0, "sin errores de página " + errores.join(" | "));
   await browser.close(); srv.close(); console.log(fallos ? fallos + " fallos" : "Todo en orden"); process.exit(fallos ? 1 : 0);
 })();
