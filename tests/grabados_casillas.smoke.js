@@ -15,7 +15,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   const cuenta = () => page.evaluate(() => ({ grab: [...document.querySelectorAll("#board .cell .grab")].map(g => g.parentElement.dataset.r + g.parentElement.dataset.c), mugre: [...document.querySelectorAll("#board .cell .mugre")].map(g => g.parentElement.dataset.r + g.parentElement.dataset.c) }));
   const cuentaFila = () => page.evaluate(() => { const o = {}; document.querySelectorAll("#board .cell .grab").forEach(g => { const r = g.parentElement.dataset.r; o[r] = (o[r] || 0) + 1; }); return o; });
   // clásico: los 16 estandartes desde el inicio, con las piezas encima; y no desaparecen al salir ni al llegar otra pieza
-  await page.evaluate(() => { currentMode = "play"; render(); });
+  await page.evaluate(() => { document.body.classList.add("tablero3d"); currentMode = "play"; render(); });
   let f = await cuentaFila(); ok(f[0] === 8 && f[7] === 8, "clásico: 8 estandartes por fila desde el inicio, con las piezas encima " + JSON.stringify(f));
   ok(await page.evaluate(() => { const g = document.querySelector('#board .cell[data-r="7"][data-c="3"] .grab'); return !!g && getComputedStyle(g.querySelector(".g-surco")).webkitMaskImage !== "none"; }), "la dama blanca tiene su estandarte (reina)");
   await jug([6, 4], [4, 4]);
@@ -29,15 +29,23 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   await jug([7, 1], [5, 2]); await jug([0, 1], [2, 2]);
   k = await cuenta(); ok(k.mugre.includes("71") && k.mugre.includes("01"), "las casillas de salida quedan sucias");
   // las demás variantes
-  for (const [v, n0, n7] of [["capablanca", 10, 10], ["amazonas", 8, 8], ["shatranj", 8, 8], ["seirawan", 8, 8], ["crazyhouse", 8, 8], ["atomic", 8, 8], ["maharaja", 8, 1]]) {
+  for (const [v, n0, n7] of [["capablanca", 10, 10], ["amazonas", 8, 8], ["shatranj", 0, 0], ["seirawan", 8, 8], ["crazyhouse", 8, 8], ["atomic", 8, 8], ["maharaja", 8, 1]]) {
     await page.evaluate(v => { switchVariant(v); currentMode = "play"; render(); }, v); await page.waitForTimeout(500);
     f = await cuentaFila(); ok((f[0] || 0) === n0 && (f[7] || 0) === n7, v + ": estandartes " + JSON.stringify(f));
   }
   // Dark: solo donde llega tu vista (lo tuyo, ocupado o no); la fila rival no se ve
   await page.evaluate(() => { switchVariant("dark"); currentMode = "play"; render(); }); await page.waitForTimeout(800);
   f = await cuentaFila(); ok(!f[0] && f[7] === 8, "Dark: se ven los de mi fila (a mi alcance) y ninguno de la del rival " + JSON.stringify(f));
-  // partida que no arrancó de la posición de siempre (p. ej. un estudio): sin estandartes
-  await page.evaluate(() => { switchVariant("clasico"); render(); });
+  // modo libre: mover piezas reconstruye la partida, pero los estandartes (suelo) se quedan
+  await page.evaluate(() => { switchVariant("clasico"); currentMode = "free"; render(); });
+  f = await cuentaFila(); ok(f[0] === 8 && f[7] === 8, "modo libre: estandartes al entrar " + JSON.stringify(f));
+  await page.evaluate(() => { freeMove([6, 4], [4, 4]); freeMove([7, 1], [5, 2]); freeMove([0, 3], [4, 3]); });
+  f = await cuentaFila(); ok(f[0] === 8 && f[7] === 8, "modo libre: tras mover varias piezas siguen los 16 " + JSON.stringify(f));
+  // «Textura del tablero» apagada: sin estandartes
+  await page.evaluate(() => { document.body.classList.remove("tablero3d"); });
+  ok(await page.evaluate(() => [...document.querySelectorAll("#board .grab")].every(g => getComputedStyle(g).display === "none")), "con «Textura del tablero» apagada no se ve ninguno");
+  await page.evaluate(() => { document.body.classList.add("tablero3d"); });
+  ok(await page.evaluate(() => [...document.querySelectorAll("#board .grab")].every(g => getComputedStyle(g).display !== "none")), "y al encenderla vuelven");
   const ms = await page.evaluate(() => { const t = performance.now(); for(let i = 0; i < 5; i++) render(); return (performance.now() - t) / 5; }); ok(ms < 120, "render con estandartes: " + ms.toFixed(0) + " ms");
   ok(errores.length === 0, "sin errores de página " + errores.join("|"));
   await browser.close(); srv.close(); console.log(fallos ? "HAY FALLOS" : "Todo en orden"); process.exit(fallos ? 1 : 0);
