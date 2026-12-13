@@ -22,10 +22,10 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   let k = await cuenta(); ok(k.mugre.includes("64"), "el peón que sale de e2 deja su casilla pisada en el primer movimiento " + JSON.stringify(k.mugre));
   await jug([7, 6], [5, 5]); await jug([1, 4], [3, 4]); await jug([5, 5], [3, 4]); await jug([0, 6], [2, 5]);
   f = await cuentaFila(); ok(f[0] === 8 && f[7] === 8, "al salir los caballos y llegar otras piezas los estandartes siguen " + JSON.stringify(f));
-  // Throneless: los 14 (los tronos de d1/d8 se quedan)
+  // Throneless: los 16; en d1/d8 el estandarte de la reina sustituye al trono
   await page.evaluate(() => { switchVariant("throneless"); currentMode = "play"; render(); }); await page.waitForTimeout(800);
-  f = await cuentaFila(); ok(f[0] === 7 && f[7] === 7, "Throneless: 7 por fila (la dama es el trono) " + JSON.stringify(f));
-  ok(await page.evaluate(() => document.querySelectorAll("#board .trono").length === 2), "y los dos tronos siguen");
+  f = await cuentaFila(); ok(f[0] === 8 && f[7] === 8, "Throneless: 8 por fila, con el estandarte de la reina en d1/d8 " + JSON.stringify(f));
+  ok(await page.evaluate(() => document.querySelectorAll("#board .trono").length === 0 && !!document.querySelector('#board .cell[data-r="7"][data-c="3"] .grab.gm-reina-73') && !!document.querySelector('#board .cell[data-r="0"][data-c="3"] .grab.gm-reina-03')), "ya no hay trono: d1 y d8 llevan el estandarte de la reina");
   await jug([7, 1], [5, 2]); await jug([0, 1], [2, 2]);
   k = await cuenta(); ok(k.mugre.includes("71") && k.mugre.includes("01"), "las casillas de salida quedan sucias");
   // las demás variantes
