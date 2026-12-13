@@ -1,0 +1,46 @@
+const http = require("http"), fs = require("fs"), path = require("path");
+let chromium; try { ({ chromium } = require("playwright-core")); } catch (e) { ({ chromium } = require("/opt/node-tools/node_modules/playwright-core")); }
+const RAIZ = path.resolve(__dirname, "..");
+const srv = http.createServer((q, s) => { const f = path.join(RAIZ, q.url.split("?")[0] === "/" ? "index.html" : q.url.split("?")[0]); if (!f.startsWith(RAIZ) || !fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { "Content-Type": f.endsWith(".html") ? "text/html; charset=utf-8" : "application/octet-stream" }); s.end(fs.readFileSync(f)); });
+let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") + m); if (!c) fallos++; };
+// 2.489: el marco del tablero guarda el daño de la batalla (parte de «Huellas de batalla»).
+(async () => {
+  await new Promise(r => srv.listen(0, r)); const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } }); const errores = []; page.on("pageerror", e => errores.push(String(e)));
+  await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, r => r.abort());
+  await page.addInitScript(() => { window.__noBattleIntro = true; try{ localStorage.clear(); }catch(e){} });
+  await page.goto("http://127.0.0.1:" + srv.address().port + "/index.html?intro=0", { waitUntil: "load" }); await page.waitForTimeout(1500);
+  await page.evaluate(() => { document.documentElement.classList.remove("intro-abierta"); document.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  const jug = async (f, t) => { await page.evaluate(([f, t]) => { const mv = legalMoves(liveState()).find(m => m.from && m.from[0] === f[0] && m.from[1] === f[1] && m.to[0] === t[0] && m.to[1] === t[1]); if(mv) commitMove(mv); }, [f, t]); await page.waitForTimeout(250); };
+  const cuenta = () => page.evaluate(() => ({ grab: [...document.querySelectorAll("#board .cell .grab")].map(g => g.parentElement.dataset.r + g.parentElement.dataset.c), mugre: [...document.querySelectorAll("#board .cell .mugre")].map(g => g.parentElement.dataset.r + g.parentElement.dataset.c) }));
+  const cuentaFila = () => page.evaluate(() => { const o = {}; document.querySelectorAll("#board .cell .grab").forEach(g => { const r = g.parentElement.dataset.r; o[r] = (o[r] || 0) + 1; }); return o; });
+  const G = "e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8".split(" ");
+  const sq = a => [8 - +a[1], a.charCodeAt(0) - 97];
+  const marco = () => page.evaluate(() => { const s = document.getElementById("marco-batalla"); return s ? [...s.querySelectorAll("g")].map(g => g.dataset.k).sort() : null; });
+  await page.evaluate(() => { currentMode = "play"; render(); });
+  ok(await marco() === null, "al empezar el marco está entero");
+  for (const u of G) { await jug(sq(u.slice(0, 2)), sq(u.slice(2, 4))); }
+  const fin = await marco();
+  ok(fin && fin.length > 3 && fin.includes("mate"), "tras la partida de la Ópera hay daño y la herida del mate " + JSON.stringify(fin));
+  ok(await page.evaluate(() => { const s = document.getElementById("marco-batalla"), z = getComputedStyle(s).zIndex; return z === "-1" && s.parentElement.id === "board-frame"; }), "la capa queda bajo bandejas, coordenadas y tablero");
+  await page.waitForTimeout(400);
+  ok(await page.evaluate(() => !!document.getElementById("mate-fx")), "la escena de mate sigue apareciendo");
+  await page.evaluate(() => { const e = document.getElementById("mate-fx"); if(e) e.remove(); });
+  await page.evaluate(() => { while(L().cursor > 0) stepBack(); }); await page.waitForTimeout(300);
+  ok(await marco() === null, "al retroceder al inicio el marco vuelve a estar entero");
+  await page.evaluate(() => { while(!atLive()) stepForward(); }); await page.waitForTimeout(300);
+  ok(JSON.stringify(await marco()) === JSON.stringify(fin), "al volver al final reaparece igual");
+  await page.click("#huellas-toggle", { force: true }).catch(() => page.evaluate(() => document.getElementById("huellas-toggle").click()));
+  await page.waitForTimeout(300);
+  ok(await marco() === null, "con «Huellas de batalla» apagadas no hay daño");
+  await page.evaluate(() => document.getElementById("huellas-toggle").click()); await page.waitForTimeout(300);
+  ok((await marco() || []).length === fin.length, "y al encenderlas vuelve");
+  await page.evaluate(() => { document.body.classList.remove("tablero3d"); render(); });
+  ok((await marco() || []).length === fin.length, "no depende de «Textura del tablero»");
+  for (const v of ["capablanca", "dark", "atomic", "shatranj"]) {
+    await page.evaluate(v => { switchVariant(v); currentMode = "play"; render(); }, v); await page.waitForTimeout(500);
+    ok(await marco() === null, v + ": partida nueva, marco entero");
+  }
+  ok(errores.length === 0, "sin errores de página " + errores.join(" | "));
+  await browser.close(); srv.close(); console.log(fallos ? fallos + " fallos" : "Todo en orden"); process.exit(fallos ? 1 : 0);
+})();
