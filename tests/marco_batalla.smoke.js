@@ -64,6 +64,16 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   await page.evaluate(() => { switchVariant("throneless"); currentMode = "play"; render(); }); await page.waitForTimeout(600);
   const desvelo = await page.evaluate(() => { const st = liveState(); const q = legalMoves(st).find(m => m.unveil || m.reveal); return q ? true : false; });
   console.log("  info desvelo disponible al inicio: " + desvelo);
+  // 2.493: el rey solo se agrieta si no tiene escapatoria; no si lo capturan (Dark) ni si estalla (Atomic)
+  const caso = async (nombre, fen, de, a, roto) => {
+    await page.evaluate(f => { document.getElementById("mate-fx")?.remove(); switchVariant("clasico"); newGame(f, { white: "Yo", black: "Rival", result: "", resultNote: "" }); matchStarted = true; currentMode = "play"; render(); }, fen);
+    await jug(de, a); await page.waitForTimeout(700);
+    const r = await page.evaluate(() => ({ oc: outcome(liveState()), roto: !!document.querySelector("#board .piece.rey-roto") }));
+    ok(r.oc === "checkmate" && r.roto === roto, nombre + " " + JSON.stringify(r));
+  };
+  await caso("Dark: rey capturado, sin grieta", "6k1/8/8/8/8/8/8/6RK w - - 0 1 dark", [7, 6], [0, 6], false);
+  await caso("Atomic: rey que estalla, sin grieta", "6k1/5ppp/8/8/8/8/8/5QK1 w - - 0 1 atomic", [7, 5], [1, 5], false);
+  await caso("Atomic: mate sin escapatoria, con grieta", "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1 atomic", [7, 0], [0, 0], true);
   ok(errores.length === 0, "sin errores de página " + errores.join(" | "));
   await browser.close(); srv.close(); console.log(fallos ? fallos + " fallos" : "Todo en orden"); process.exit(fallos ? 1 : 0);
 })();
