@@ -57,7 +57,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
       const b = SFX.musicPreview(); await esperar(200); o.pruebaFin = SFX.musicState().sonando; o.pruebaRet = [a, b];
       return o;
     });
-    const LISTA = ["steel-against-the-sky", "beneath-the-siege-wall", "before-the-shield-wall", "iron-beneath-the-shield", "before-the-siege", "where-steel-meets-mud", "the-iron-toll-remains", "drama-strings", "niebla-i", "niebla-ii"];
+    const LISTA = ["steel-against-the-sky", "beneath-the-siege-wall", "before-the-shield-wall", "iron-beneath-the-shield", "before-the-siege", "where-steel-meets-mud", "the-iron-toll-remains", "drama-strings", "a-field-of-lost-banners", "where-the-banners-fell"];
     const enLista = n => LISTA.indexOf(n) >= 0;
     ok(r.defecto.on === true && Math.abs(r.defecto.vol - 0.45) < 1e-9, "por defecto: música encendida al 45 %");
     ok(r.sinNada === null, "sin música pedida no suena nada");
@@ -80,7 +80,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
       $("aj-mus").checked = true; $("aj-mus").dispatchEvent(new Event("change")); await esperar(50);
       $("aj-mus-vol").value = "20"; $("aj-mus-vol").dispatchEvent(new Event("input")); await esperar(50);
       o.vol = SFX.musicVolume();
-      $("aj-mus-pista").value = "niebla-i";
+      $("aj-mus-pista").value = "where-the-banners-fell";
       $("aj-mus-test").click(); await esperar(1200); o.testTxt = $("aj-mus-test").textContent; o.testSuena = SFX.musicState().sonando;
       $("aj-mus-test").click(); await esperar(100); o.testTxt2 = $("aj-mus-test").textContent;
       return o;
@@ -89,7 +89,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
     ok(ui.estado.chk === true && ui.estado.vol === "60" && ui.estado.volDis === false, "los controles reflejan el estado guardado");
     ok(ui.apagada.on === false && ui.apagada.volDis === true && ui.apagada.testDis === true, "al apagar la música se bloquean su volumen y «Escuchar»");
     ok(Math.abs(ui.vol - 0.2) < 1e-9, "el deslizador cambia el volumen de la música");
-    ok(ui.testTxt === "Detener" && ui.testSuena === "niebla-i" && ui.testTxt2 === "Escuchar", "«Escuchar» cambia a «Detener» mientras suena y vuelve");
+    ok(ui.testTxt === "Detener" && ui.testSuena === "where-the-banners-fell" && ui.testTxt2 === "Escuchar", "«Escuchar» cambia a «Detener» mientras suena y vuelve");
     // Banda sonora: todas las variantes comparten la lista; el selector ofrece las diez pistas y «Escuchar» toca la elegida
     const c = await page.evaluate(async () => {
       const $ = id => document.getElementById(id), esperar = ms => new Promise(r => setTimeout(r, ms)), o = {};
@@ -102,17 +102,17 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
       setMode("play"); newGame(START); render();
       o.opciones = [...$("aj-mus-pista").options].map(x => x.value);
       $("aj-mus-pista").value = "steel-against-the-sky"; $("aj-mus-test").click(); o.pruebaArch = (await tocando(2500)).sonando;
-      $("aj-mus-pista").value = "niebla-i"; $("aj-mus-pista").dispatchEvent(new Event("change")); o.cambiaANiebla = (await tocando(1500)).sonando;
+      $("aj-mus-pista").value = "where-the-banners-fell"; $("aj-mus-pista").dispatchEvent(new Event("change")); o.cambiaAOtra = (await tocando(1500)).sonando;
       $("aj-mus-test").click(); await esperar(300); o.corta = SFX.musicState().sonando;
       return o;
     });
     ok(c.clasico === "lista" && c.dark === "lista" && c.capablanca === "lista" && c.libre === "lista", "todas las variantes y el Tablero libre piden la misma banda sonora");
     ok(c.opciones[0] === "lista" && c.opciones.slice(1).sort().join() === LISTA.slice().sort().join(), "el selector de La Armería ofrece el orden aleatorio y las diez pistas");
-    ok(c.pruebaArch === "steel-against-the-sky" && c.cambiaANiebla === "niebla-i", "«Escuchar» toca la pista elegida (grabada o La Niebla) y cambia al elegir otra");
+    ok(c.pruebaArch === "steel-against-the-sky" && c.cambiaAOtra === "where-the-banners-fell", "«Escuchar» toca la pista elegida (las nuevas incluidas) y cambia al elegir otra");
     ok(c.corta !== undefined, "se puede cortar la prueba sin errores");
     // Orden aleatorio: la baraja por rondas no repite una pista hasta haberlas oído todas
     const sorteo = await page.evaluate(() => {
-      const ids = ["steel-against-the-sky", "beneath-the-siege-wall", "before-the-shield-wall", "iron-beneath-the-shield", "before-the-siege", "where-steel-meets-mud", "the-iron-toll-remains", "drama-strings", "niebla-i", "niebla-ii"];
+      const ids = ["steel-against-the-sky", "beneath-the-siege-wall", "before-the-shield-wall", "iron-beneath-the-shield", "before-the-siege", "where-steel-meets-mud", "the-iron-toll-remains", "drama-strings", "a-field-of-lost-banners", "where-the-banners-fell"];
       let cola = [], ultima = null; const seq = [];
       const sorteo = () => { if(!cola.length){ const a = ids.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } if(a[a.length - 1] === ultima){ const t = a[0]; a[0] = a[a.length - 1]; a[a.length - 1] = t; } cola = a; } ultima = cola.pop(); return ultima; };
       for(let i = 0; i < 80; i++) seq.push(sorteo());

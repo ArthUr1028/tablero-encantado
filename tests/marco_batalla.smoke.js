@@ -56,6 +56,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   await page.evaluate(() => { document.getElementById("mate-fx")?.remove(); switchVariant("clasico"); newGame("6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", { white: "Yo", black: "Rival", result: "", resultNote: "" }); matchStarted = true; currentMode = "play"; document.body.classList.add("tablero3d"); render(); });
   ok(await rey() === 0, "antes del mate el rey está entero");
   await jug([7, 0], [0, 0]); await page.waitForTimeout(700);
+  ok(await page.evaluate(() => !document.querySelector("#board .cell.mate-king").classList.contains("check")), "el rey agrietado queda sin brillo rojo");
   ok(await rey() === 2 && await page.evaluate(() => !!document.querySelector("#board .cell.mate-king .piece.rey-roto")), "con el mate el rey vencido queda agrietado");
   await page.screenshot({ path: "/home/claude/bocetos/rey.png" });
   await page.evaluate(() => { document.getElementById("mate-fx")?.remove(); render(); }); await page.waitForTimeout(500);
