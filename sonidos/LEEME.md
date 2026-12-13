@@ -77,12 +77,12 @@ Método: etiquetas internas de cada archivo (título original) y comparación de
 
 **Freesound**: El Desvelo (CC BY 4.0, con crédito en la app), golpes de captura `cap` 7-10 (Artninja #816366, CC BY 4.0, con crédito), `cap` 5-6 (ultraaxvii #591155, CC0), Drama Strings (CC0), despertar de la Gárgola (CC0). Los tajos de newlocknew (CC BY-NC) NO están en el juego.
 
-**Sin confirmar** (recortes identificados, falta saber de dónde se bajaron):
-- `jaque` ← `jaque.wav`
-- `mate` ← `jaque mate.wav`
-- `santuario` ← `santuario.wav`
-- `intro` ← `intro.wav`
-- `cap` 0-4 ← `captura.mp3` (etiquetas: «55 cockroach battle», Halloween Horrors). El más dudoso.
+**Confirmados el 13-dic-2026** (dirección de descarga guardada por Windows; licencia leída en la página de cada sonido):
+- `jaque` ← «(Distant)rumbling battle1», Jim-Bretherick, freesound.org/s/823852, CC0.
+- `mate` ← «Tubular Bell of Death», ani_music, freesound.org/s/165331, CC0.
+- `santuario` ← «Short eerie chorus», ThomEvans, freesound.org/s/437475, CC0.
+- `intro` ← «Dark Cave Horns…», szegvari, freesound.org/s/609422, CC0.
+- `cap` 0-4 ← «Sword Fight», 890troller, freesound.org/s/188030, CC BY 3.0. **Pendiente**: exige crédito y aún no está en la app; además las etiquetas del archivo dicen «55 cockroach battle», álbum Halloween Horrors (hay un disco comercial con ese nombre), así que es dudoso que quien lo subió pudiera licenciarlo.
 
 **Música**: creada por Arthur con IA, salvo Drama Strings.
 
