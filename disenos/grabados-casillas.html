@@ -17,7 +17,7 @@ h1{font-size:17px;margin:0 0 4px}p{margin:0 0 14px;opacity:.75}
 .cel.os .filo{opacity:.7}.cel.os .ffino{opacity:.5}.cel.os .fino,.cel.os .aro{opacity:.65}
 </style>
 <h1>Grabados de las casillas de las piezas mayores (filas 1 y 8) · v3 · estandartes</h1>
-<p>Estandartes colgantes con la insignia de cada casa: barra, tela, flecos y emblema grabado (surco + filo de luz).</p>
+<p>Estandartes colgantes con la insignia de cada casa (la Reina solo en variantes con dama; en Throneless queda el trono): barra, tela, flecos y emblema grabado (surco + filo de luz).</p>
 <div id="o"></div>
 <script>
 const c=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`;
@@ -28,7 +28,8 @@ const BORDE={
  recto:"M22 12V84H78V12 M22 84H78",
  cola:"M22 12V82L36 73L50 91L64 73L78 82V12",
  punta:"M22 12V70Q22 83 50 94Q78 83 78 70V12",
- dientes:"M22 12V80L31 88L40 80L50 88L60 80L69 88L78 80V12"};
+ dientes:"M22 12V80L31 88L40 80L50 88L60 80L69 88L78 80V12",
+ festón:"M22 12V80Q29 92 36 80Q43 92 50 80Q57 92 64 80Q71 92 78 80V12"};
 const FLECOS=(()=>{let d="";for(let x=26;x<=74;x+=6)d+=`M${x} 84V90`;return d})();
 const BORLA=(x,y)=>`M${x} ${y}V${y+3}${c(x,y+5,2)}M${x} ${y+7}V${y+10}`;
 const D={
@@ -44,6 +45,10 @@ const D={
  hondo:"M38 66L40 40Q50 18 60 40L62 66Z M50 33V54 M43 42H57 M38 66H62 M42 66L38 75 M58 66L62 75 M45 25Q50 17 55 25",
  fino:"M41 60H59 M44 36Q50 28 56 36 M50 56V62",
  ffino:est(31,34,2.2)+est(69,34,2.2)+est(31,58,2)+est(69,58,2)},
+"Reina (d)":{borde:"festón",extra:"",s:1.08,cy:48,
+ hondo:"M35 42L33 32L41 38L50 30L59 38L67 32L65 42Z M35 42H65 M35 46H65 M33 32Q40 22 50 24Q60 22 67 32 "+c(50,20.5,2.2)+" M50 18.3V15 "+c(33,29.5,1.6)+c(67,29.5,1.6)+" M50 50Q44 58 50 70Q56 58 50 50 M48 64Q38 62 38 54Q38 50 42 52Q43 58 49 60 M52 64Q62 62 62 54Q62 50 58 52Q57 58 51 60 M42 66H58 M44 69H56",
+ fino:"M37 44H63 M44 40L46 43 M56 40L54 43 M50 33V38 M50 54V64 M40 55Q40 58 44 60 M60 55Q60 58 56 60",
+ ffino:est(30,40,2.2)+est(70,40,2.2)+est(31,60,2)+est(69,60,2)},
 "Rey (e)":{borde:"dientes",extra:"",s:1.12,cy:46,
  hondo:"M36 42L37 28L44 34L50 22L56 34L63 28L64 42Z M36 42H64 M36 46H64 M37 68L63 52 M63 68L37 52 M34 63L40 69 M66 63L60 69 "+c(50,31,1.6)+c(37,27,1.5)+c(63,27,1.5),
  fino:"M38 44H62 M42 36L44 40 M58 36L56 40 M50 26V32",
