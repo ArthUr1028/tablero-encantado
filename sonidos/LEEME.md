@@ -1,6 +1,6 @@
 # Sonidos del Tablero Encantado
 
-Origen: pistas largas que aportó Arthur (zip «efectos de sonido», 24-oct-2026). Según Arthur, son de NCS (NoCopyrightSounds).
+Origen: pistas largas que aportó Arthur (zip «efectos de sonido», 24-oct-2026). Se anotó que eran de NCS, pero la revisión del 13-dic-2026 muestra que son de SoundDino (ver «Licencias y procedencia», al final).
 
 - `piezas/<tipo>.mp3`: un recorte por tipo de pieza (p peón, n caballo, b alfil, r torre, q dama, k rey, a arzobispo, c canciller, f ferz, m maharajá). Mismas duraciones siempre (0,5–0,7 s) para que el oído no delate la distancia. Entrada de 6 ms y salida con coseno de 140 ms; volumen común (-21 dBFS RMS).
 - `capturas/nuevoN.mp3`: los tres golpes separados de `capturas.mp3`; se suman a las 11 capturas originales.
@@ -20,7 +20,7 @@ Para cambiar un sonido: reemplaza el mp3 y corre `python3 tools/build-sfx.py` (l
 ## Enroques (2.128)
 - `enroques/corto.mp3` (0,96 s, 2 golpes de tambor) y `enroques/largo.mp3` (1,81 s, 3 golpes): recortes de la pista `enroques.mp3` de Arthur, desde el segundo 0,24 (los tres primeros golpes, separados medio segundo; el corto es el largo sin su tercer golpe). Pico a −3 dB y fundido de salida para que no corten en seco.
 - Se usan en TODAS las variantes: enroque corto (`K`) = 2 golpes, largo (`Q`) = 3. Sin las muestras, el juego vuelve a los golpes de piedra de antes. En un enroque no suena el paso del rey: lo sustituyen los tambores.
-- Origen de la pista original: NCS (NoCopyrightSounds), según Arthur.
+- Origen de la pista original: SoundDino («The sound of the war drum, the melody before the attack»).
 
 ## Banda sonora (2.218)
 - `musica/*.mp3`: siete pistas que aportó Arthur (`banda_sonora.zip` y «The Iron Toll Remains», 4-nov-2026; creadas por él con IA, sin licencias de terceros), de ≈2 min y ≈2,9 MB cada una (192 kbps). Con «La Niebla» (generativa, sin archivo) son las ocho pistas que suenan en orden aleatorio en TODAS las variantes y en el Tablero libre. Se quitaron «La Marcha» y «La Crónica».
@@ -68,3 +68,21 @@ Para cambiar un sonido: reemplaza el mp3 y corre `python3 tools/build-sfx.py` (l
 
 ## La Gárgola (2.501)
 - `gargola/despertar.mp3` (1,36 s, mono, 112 kbps): primer rugido (desde el segundo 0,73) de «monster active 5» (pack «Monstruos»), iozonic / Ricardo Moreno, freesound.org/s/401976, licencia CC0 (no exige atribución; se anota por cortesía). Aportado por Arthur.
+- `gargola/vuelo.mp3` (2,1 s): dos aletazos (segundo 10,2 a 12,3) de «The sound of a dragon flying (wing flap)», SoundDino.
+
+## Licencias y procedencia (revisión del 13-dic-2026)
+Método: etiquetas internas de cada archivo (título original) y comparación del audio contra la carpeta de descargas de Arthur.
+
+**SoundDino** (sounddino.com; su portada dice que no exige atribución y permite uso comercial y modificaciones; no dice nada de redistribuir los archivos sueltos). Identificados por llevar el título original de SoundDino en las etiquetas: pasos de las piezas, halcón, elefante, enroques, entrada a la batalla, trueno («Thunder (single hit)»), cadenas, explosión («Big Bang»), carga de Atomic, Maharajá y Amazona, investidura («Ambient sorcery magic spell…»), capturas nuevas («Armor Impact…») y el vuelo de la Gárgola.
+
+**Freesound**: El Desvelo (CC BY 4.0, con crédito en la app), golpes de captura `cap` 7-10 (Artninja #816366, CC BY 4.0, con crédito), `cap` 5-6 (ultraaxvii #591155, CC0), Drama Strings (CC0), despertar de la Gárgola (CC0). Los tajos de newlocknew (CC BY-NC) NO están en el juego.
+
+**Sin confirmar** (recortes identificados, falta saber de dónde se bajaron):
+- `jaque` ← `jaque.wav`
+- `mate` ← `jaque mate.wav`
+- `santuario` ← `santuario.wav`
+- `intro` ← `intro.wav`
+- `cap` 0-4 ← `captura.mp3` (etiquetas: «55 cockroach battle», Halloween Horrors). El más dudoso.
+
+**Música**: creada por Arthur con IA, salvo Drama Strings.
+

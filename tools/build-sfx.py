@@ -38,6 +38,8 @@ ruta = os.path.join(RAIZ, "sonidos", "investidura", "humo.mp3")   # 2.449: inves
 if os.path.exists(ruta): d["investidura"] = b64(ruta)
 ruta = os.path.join(RAIZ, "sonidos", "gargola", "despertar.mp3")   # 2.501: rugido al despertar la Gárgola. «monster active 5», iozonic (freesound.org/s/401976), CC0; primer rugido
 if os.path.exists(ruta): d["gg_despertar"] = b64(ruta)
+ruta = os.path.join(RAIZ, "sonidos", "gargola", "vuelo.mp3")   # 2.503: aleteo de la Gárgola, recorte de «The sound of a dragon flying (wing flap)», SoundDino
+if os.path.exists(ruta): d["gg_vuelo"] = b64(ruta)
 nuevas = sorted(f for f in os.listdir(os.path.join(RAIZ, "sonidos", "capturas")) if f.endswith(".mp3"))
 d["cap"] = d["cap"][:ORIGINALES] + [b64(os.path.join(RAIZ, "sonidos", "capturas", f)) for f in nuevas]
 nuevo = "window.SFX_AUDIO=" + json.dumps(d, separators=(",", ":")) + resto

@@ -75,9 +75,12 @@ async function abrir(browser) {
     let c; for(let r = 2; r < 6 && !c; r++) for(let k = 0; k < 8; k++) if(!b[r][k] && !(g && g[0] === r && g[1] === k)){ c = [r, k]; break; }
     commitMove(Object.assign({}, m, { gg:c })); render(); return { n: document.querySelectorAll("#board .gg-volando").length, oculta: document.querySelector("#board .gargola:not(.gg-volando)").style.visibility }; });
   ok(vuela.n === 1 && vuela.oculta === "hidden", "un repintado no corta el vuelo " + JSON.stringify(vuela));
-  await page.waitForTimeout(4600);
+  await page.waitForTimeout(5200);
   ok(await page.evaluate(() => !document.querySelector(".gg-volando, .gg-polvo, .gg-sombra") && document.querySelector("#board .gargola").style.visibility === ""), "al terminar queda la piedra quieta, sin restos");
   ok(await page.evaluate(async () => { const b = window.SFX_AUDIO.gg_despertar; if(!b) return false; const bin = atob(b), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const d = await new AudioContext().decodeAudioData(u.buffer); return d.duration > 1.2 && d.duration < 1.6; }), "el rugido del despertar está incrustado y se decodifica");
+  ok(await page.evaluate(() => !!window.SFX_AUDIO.gg_vuelo), "el aleteo está incrustado");
+  ok(await page.evaluate(() => { const m = legalMoves(liveState()).find(x => !x.capture), b = applyMove(liveState(), m).board, g = liveState().board.gg.sq; let c; for(let r = 2; r < 6 && !c; r++) for(let k = 0; k < 8; k++) if(!b[r][k] && !(g && g[0] === r && g[1] === k)){ c = [r, k]; break; }
+    commitMove(Object.assign({}, m, { gg:c })); ggCancela(); return !document.querySelector(".gg-volando, .gg-polvo") && document.querySelector("#board .gargola").style.visibility === ""; }), "saltar el vuelo lo limpia todo");
   ok(errores.length === 0, "sin errores de página " + errores.slice(0, 2).join(" | "));
   await browser.close(); srv.close();
   console.log(fallos ? "FALLAS: " + fallos : "Todo en orden"); process.exit(fallos ? 1 : 0);
