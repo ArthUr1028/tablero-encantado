@@ -45,7 +45,7 @@ async function abrir(browser) {
   await page.evaluate(() => tryMove([6, 4], [4, 4])); await toca(2, 4);
   ok(await page.evaluate(() => game.sans[0] === "e4^e6" && game.ucis[0] === "e2e4^e6"), "jugada anotada e4^e6");
   await page.waitForFunction(() => game.sans.length >= 2, null, { timeout: 25000 }).catch(() => {});
-  const r = await page.evaluate(() => ({ sans: game.sans.slice(), g: liveState().board.gg, fen: toFEN(liveState()), n: document.querySelectorAll("#board .gargola").length }));
+  const r = await page.evaluate(() => ({ sans: game.sans.slice(), g: liveState().board.gg, fen: toFEN(liveState()), n: document.querySelectorAll("#board .gargola:not(.gg-volando)").length }));
   ok(r.sans.length === 2 && /\^/.test(r.sans[1]), "CLAUDIA mueve y coloca la gárgola: " + r.sans.join(" "));
   ok(r.g.by === "b" && r.n === 1, "la gárgola es ahora de negras (ojos) y está en el tablero: " + r.fen);
   await page.waitForTimeout(900); await shot("gg3_respuesta.png");
@@ -69,6 +69,14 @@ async function abrir(browser) {
   const despues = await page.evaluate(() => { restoreLocalGame(); return toFEN(liveState()); });
   ok(antes === despues, "se guarda y se recupera igual");
   ok(await page.evaluate(() => { const n = applySanList(game.startFEN, game.sans, {}); return true; }), "la lista de jugadas se vuelve a leer");
+  // animación: un repintado no corta el vuelo y al terminar no quedan restos
+  await page.evaluate(() => { vsMachine = false; matchStarted = true; matchPaused = false; render(); });
+  const vuela = await page.evaluate(() => { const L0 = legalMoves(liveState()), m = L0.find(x => !x.capture), b = applyMove(liveState(), m).board, g = liveState().board.gg.sq;
+    let c; for(let r = 2; r < 6 && !c; r++) for(let k = 0; k < 8; k++) if(!b[r][k] && !(g && g[0] === r && g[1] === k)){ c = [r, k]; break; }
+    commitMove(Object.assign({}, m, { gg:c })); render(); return { n: document.querySelectorAll("#board .gg-volando").length, oculta: document.querySelector("#board .gargola:not(.gg-volando)").style.visibility }; });
+  ok(vuela.n === 1 && vuela.oculta === "hidden", "un repintado no corta el vuelo " + JSON.stringify(vuela));
+  await page.waitForTimeout(3200);
+  ok(await page.evaluate(() => !document.querySelector(".gg-volando, .gg-polvo, .gg-sombra") && document.querySelector("#board .gargola").style.visibility === ""), "al terminar queda la piedra quieta, sin restos");
   ok(errores.length === 0, "sin errores de página " + errores.slice(0, 2).join(" | "));
   await browser.close(); srv.close();
   console.log(fallos ? "FALLAS: " + fallos : "Todo en orden"); process.exit(fallos ? 1 : 0);
