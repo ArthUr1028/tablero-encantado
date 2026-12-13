@@ -95,6 +95,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
     const v6 = darkMira(); out.dkLejos = [...v6.estado.marcas.values()].flat().map(x => x.by); out.dkFuera += v6.fuera;
     const velo = +getComputedStyle(document.querySelector("#board .fog-haze")).zIndex, sd = [...document.querySelectorAll("#board .scar")];
     out.dkSobreVelo = sd.length > 0 && sd.every(x => +getComputedStyle(x).zIndex >= velo);
+    { const hs = [...document.querySelectorAll("#crumble-layer .huella")]; out.dkMascara = hs.length + ":" + hs.every(g => (g.style.maskImage || g.style.webkitMaskImage || "").indexOf("svg") > 0); }   // 2.487: los trozos en vuelo solo se ven sobre casillas a tu alcance
     // 2.408 · cicatrices: según la pieza atacante, permanentes, bajo trozos y piezas, máximo 2 por casilla
     const marcas = () => [...document.querySelectorAll("#board .scar")].map(x => x.dataset.by + "@" + x.parentNode.dataset.r + x.parentNode.dataset.c);
     empieza(); out.sinMarcas = marcas().length;
@@ -136,6 +137,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   ok(JSON.stringify(r.atCrater) === '["12"]' && r.atTizne === 8, "Atomic: un cráter y tizne en las 8 vecinas " + [r.atCrater, r.atTizne]);
   ok(r.dkFuera === 0, "Dark: ni trozos ni marcas fuera de tu alcance (" + r.dkFuera + ")");
   ok(r.dkSobreVelo, "Dark: las marcas a tu alcance se perciben a través del velo");
+  ok(/^[1-9]\d*:true$/.test(r.dkMascara), "Dark: los trozos en vuelo llevan máscara de casillas a tu alcance (" + r.dkMascara + ")");
   ok(r.dkOculta === "?", "Dark en línea: la jugada oculta no delata atacante");
   console.log("  info Dark", r.dkVisor, r.dkBy, r.dkLejos);
   ok(JSON.stringify(r.paso) === '["3,3"]', "al paso: restos donde estaba el peón " + JSON.stringify(r.paso));
