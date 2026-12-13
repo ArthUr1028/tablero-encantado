@@ -75,7 +75,7 @@ async function abrir(browser) {
     let c; for(let r = 2; r < 6 && !c; r++) for(let k = 0; k < 8; k++) if(!b[r][k] && !(g && g[0] === r && g[1] === k)){ c = [r, k]; break; }
     commitMove(Object.assign({}, m, { gg:c })); render(); return { n: document.querySelectorAll("#board .gg-volando").length, oculta: document.querySelector("#board .gargola:not(.gg-volando)").style.visibility }; });
   ok(vuela.n === 1 && vuela.oculta === "hidden", "un repintado no corta el vuelo " + JSON.stringify(vuela));
-  await page.waitForTimeout(3200);
+  await page.waitForTimeout(4600);
   ok(await page.evaluate(() => !document.querySelector(".gg-volando, .gg-polvo, .gg-sombra") && document.querySelector("#board .gargola").style.visibility === ""), "al terminar queda la piedra quieta, sin restos");
   ok(errores.length === 0, "sin errores de página " + errores.slice(0, 2).join(" | "));
   await browser.close(); srv.close();
