@@ -65,3 +65,6 @@ Para cambiar un sonido: reemplaza el mp3 y corre `python3 tools/build-sfx.py` (l
 
 ## La investidura de la Proscrita (2.449)
 - `investidura/humo.mp3` (5,4 s, con entrada y salida desvanecidas): recorte (5,9–11,3 s) de «ambient sorcery magic spell with high ambient sound pitch», aportado por Arthur. **Pendiente: anotar autor, enlace y licencia.**
+
+## La Gárgola (2.501)
+- `gargola/despertar.mp3` (1,36 s, mono, 112 kbps): primer rugido (desde el segundo 0,73) de «monster active 5» (pack «Monstruos»), iozonic / Ricardo Moreno, freesound.org/s/401976, licencia CC0 (no exige atribución; se anota por cortesía). Aportado por Arthur.
