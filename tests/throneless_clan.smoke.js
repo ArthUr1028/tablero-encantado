@@ -56,7 +56,11 @@ async function abrir(browser, reducir) {
     const san = await de.evaluate(async src => { const L = legalMoves(liveState()); const mv = L.find(eval(src)); commitMove(mv); await new Promise(r => setTimeout(r, 150)); return game.sans[game.sans.length - 1]; }, buscar);
     ply++;
     await otro.evaluate(([san, ply]) => handleRemoteMove({ new: { game_id: "g", ply, san } }), [san, ply]);
-    await otro.waitForFunction(n => game.sans.length === n, ply, { timeout: 5000 }).catch(() => {});
+    if (ply <= 2) {   // 2.478: la primera jugada de cada bando llega precedida del humo del rival sobre sus 8 peones (sin mover aún)
+      const h = await otro.evaluate(([ply]) => { const c = ply === 1 ? "w" : "b"; return { humo: document.querySelectorAll("#board .piece." + c + ".tq-forjando").length, sans: game.sans.length, capuchas: document.querySelectorAll("#board .piece." + c + " .tq-capucha, #board .piece." + c + " .tq-f-estrella, #board .piece." + c + " .tq-f-peon").length }; }, [ply]);
+      ok(h.humo === 8 && h.sans === ply - 1 && h.capuchas === 0, "antes de la jugada " + ply + " del rival: humo en sus 8 peones, sin rastro de cuál es, y aún no mueve " + JSON.stringify(h));
+    }
+    await otro.waitForFunction(n => game.sans.length === n, ply, { timeout: 9000 }).catch(() => {});
     ok(await otro.evaluate(n => game.sans.length === n, ply), "llega al rival " + san);
     return san;
   };
