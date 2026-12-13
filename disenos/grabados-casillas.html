@@ -1,0 +1,34 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Grabados de las casillas mayores · diseño</title>
+<style>
+body{margin:0;background:#1a1612;color:#d9c9a4;font:14px/1.4 Georgia,serif;padding:18px}
+h1{font-size:17px;margin:0 0 4px}p{margin:0 0 14px;opacity:.75}
+.fila{display:flex;gap:10px;align-items:flex-start;margin-bottom:14px}
+.nom{width:110px;padding-top:6px;font-size:13px}
+.cel{width:150px;height:150px;position:relative;flex:none}
+.cel svg{position:absolute;inset:4%;width:92%;height:92%;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cel.cl{background:#d8c9a0;--h:#6b5430;--f:#fff6dc}
+.cel.os{background:#4a3a2a;--h:#150e08;--f:#a98a5a}
+.cel.fu.cl{background:#d9b38a;--h:#6a2e12;--f:#ffe6cc}.cel.fu.os{background:#3a1c10;--h:#120603;--f:#c8683a}
+.cel.ag.cl{background:#bcd3e3;--h:#2d5878;--f:#eef8ff}.cel.ag.os{background:#1c3347;--h:#06101a;--f:#5aa6cf}
+.hondo{stroke:var(--h);stroke-width:2.1;opacity:.72}.filo{stroke:var(--f);stroke-width:1.6;opacity:.5}
+.cel.os .filo{opacity:.7}
+</style>
+<h1>Grabados de las casillas de las piezas mayores (filas 1 y 8)</h1>
+<p>Mismo trazo que el trono: surco + filo de luz. Torre, Caballo, Alfil y Rey; el trono ya existe. Se ven igual en ambos bandos.</p>
+<div id="o"></div>
+<script>
+const G={
+ "Torre (a, h)":"M26 24V12H36V24H44V12H56V24H64V12H74V24Z M29 24V34H71V24 M33 34V80 M67 34V80 M50 38V46 M42 80V62Q42 52 50 52Q58 52 58 62V80 M46 56V80 M54 56V80 M42 64H58 M42 72H58 M24 80H76V86H24Z M18 90H82",
+ "Caballo (b, g)":"M20 84C10 58 22 16 50 16C78 16 90 58 80 84 M38 84C32 64 38 34 50 34C62 34 68 64 62 84 M20 84H38 M62 84H80 M24 70a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0 M72.4 70a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0 M23 55a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0 M73.4 55a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0 M28 40a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0 M68.4 40a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0 M42 25a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0 M54.4 25a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0 M18 90H82",
+ "Alfil (c, f)":"M28 84V42Q28 22 50 8Q72 22 72 42V84 M36 84V44Q36 30 50 18Q64 30 64 44V84 M50 34V70 M40 46H60 M44 76H56 M22 84H78V90H22Z",
+ "Rey (e)":"M50 88L54 80V42H46V80Z M50 46V76 M32 42H68V36H32Z M50 36V22 M46 18a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M30 90Q40 82 50 84Q60 82 70 90 M18 90H82"
+};
+const o=document.getElementById("o");
+for(const [n,d] of Object.entries(G)){
+ const f=document.createElement("div");f.className="fila";f.innerHTML='<div class="nom">'+n+'</div>';
+ for(const c of ["cl","os","fu cl","fu os","ag cl","ag os"]){
+  f.insertAdjacentHTML("beforeend",'<div class="cel '+c+'"><svg viewBox="0 0 100 100"><path class="filo" transform="translate(1.3 1.3)" d="'+d+'"/><path class="hondo" d="'+d+'"/></svg></div>');
+ }
+ o.appendChild(f);
+}
+</script>
