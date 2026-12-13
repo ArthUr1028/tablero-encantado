@@ -13,39 +13,49 @@ h1{font-size:17px;margin:0 0 4px}p{margin:0 0 14px;opacity:.75}
 .hondo{stroke:var(--h);stroke-width:2.1;opacity:.72}.filo{stroke:var(--f);stroke-width:1.6;opacity:.5}
 .fino{stroke:var(--h);stroke-width:1;opacity:.5}.ffino{stroke:var(--f);stroke-width:.9;opacity:.35}
 .aro{stroke:var(--h);stroke-width:.9;opacity:.4}.aro.pt{stroke-dasharray:.6 3.1;stroke-width:1.6}
+.hondo.em{stroke-width:1.8}.filo.em{stroke-width:1.4}.fino.em{stroke-width:.9}
 .cel.os .filo{opacity:.7}.cel.os .ffino{opacity:.5}.cel.os .fino,.cel.os .aro{opacity:.65}
 </style>
-<h1>Grabados de las casillas de las piezas mayores (filas 1 y 8) · v2</h1>
-<p>Sello arcano de fondo + emblema grabado con surco, filo de luz y líneas finas. Mismo lenguaje que el trono.</p>
+<h1>Grabados de las casillas de las piezas mayores (filas 1 y 8) · v3 · estandartes</h1>
+<p>Estandartes colgantes con la insignia de cada casa: barra, tela, flecos y emblema grabado (surco + filo de luz).</p>
 <div id="o"></div>
 <script>
 const c=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`;
-const estrella=(x,y,r)=>`M${x} ${y-r}V${y+r}M${x-r} ${y}H${x+r}`;
-const rayos=(cx,cy,r1,r2,a0,a1,n)=>{let d="";for(let i=0;i<n;i++){const a=(a0+(a1-a0)*i/(n-1))*Math.PI/180;d+=`M${(cx+r1*Math.cos(a)).toFixed(1)} ${(cy+r1*Math.sin(a)).toFixed(1)}L${(cx+r2*Math.cos(a)).toFixed(1)} ${(cy+r2*Math.sin(a)).toFixed(1)}`}return d};
-const ARO={aro:c(50,50,47.5)+c(50,50,45),pt:c(50,50,43)};
+const est=(x,y,r)=>`M${x} ${y-r}V${y+r}M${x-r} ${y}H${x+r}`;
+// Marco común: barra con remates, tabs de cuelgue, tela con borde, flecos y borlas
+const BAR="M14 7H86 "+c(12,7,2.6)+c(88,7,2.6)+" M30 7V12 M50 7V12 M70 7V12";
+const BORDE={
+ recto:"M22 12V84H78V12 M22 84H78",
+ cola:"M22 12V82L36 73L50 91L64 73L78 82V12",
+ punta:"M22 12V70Q22 83 50 94Q78 83 78 70V12",
+ dientes:"M22 12V80L31 88L40 80L50 88L60 80L69 88L78 80V12"};
+const FLECOS=(()=>{let d="";for(let x=26;x<=74;x+=6)d+=`M${x} 84V90`;return d})();
+const BORLA=(x,y)=>`M${x} ${y}V${y+3}${c(x,y+5,2)}M${x} ${y+7}V${y+10}`;
 const D={
-"Torre (a, h)":{
- hondo:"M32 33V23H39V29H45V23H55V29H61V23H68V33 M30 33H70V38H30Z M34 38V82 M66 38V82 M17 50H31L24 35Z M69 50H83L76 35Z M20 50V82 M28 50V82 M72 50V82 M80 50V82 M43 82V67Q43 57 50 51Q57 57 57 67V82 M50 23V8L63 12L50 16 M12 82H88",
- fino:"M47 59V82 M50 55V82 M53 59V82 M43 69H57 M43 76H57 M38 46H62 M38 54H43 M57 54H62 M38 62H42 M58 62H62 M38 70H41 M59 70H62 M24 56V66 M76 56V66 M50 41V46 M20 62H28 M72 62H80 M8 88H92 M17 50V54 M31 50V54 M69 50V54 M83 50V54",
- ffino:estrella(22,22,3)+estrella(78,22,3)+estrella(36,12,2)+estrella(64,12,2)},
-"Caballo (b, g)":{
- hondo:"M28 28H72V54Q72 75 50 90Q28 75 28 54Z M40 72V58C40 46 44 40 50 40C56 40 60 46 60 58V72 M40 72H45 M55 72H60 M42 24Q42 12 50 12Q58 12 58 24H42 M50 12Q60 4 68 9Q61 9 58 15 M18 92V16 M82 92V16 M15 14L18 4L21 14 M79 14L82 4L85 14 M18 20H6L10 24L6 28H18 M82 20H94L90 24L94 28H82",
- fino:"M33 33H67V54Q67 70 50 83Q33 70 33 54Z M45 72V59C45 51 47 46 50 46C53 46 55 51 55 59V72 M50 33V38 M34 46H40 M60 46H66 M42 18H58 M46 40V43 M54 40V43",
- ffino:estrella(30,16,2)+estrella(70,16,2)+c(50,31,2)},
-"Alfil (c, f)":{
- hondo:"M24 88V44Q24 24 50 8Q76 24 76 44V88 M31 88V45Q31 30 50 16Q69 30 69 45V88 "+c(50,48,14)+c(50,48,6)+" M38 84V75Q38 69 42 66Q46 69 46 75V84 M54 84V75Q54 69 58 66Q62 69 62 75V84 M50 8V-2 M45.5 2.5H54.5 M16 88V52L20 44L24 52 M84 88V52L80 44L76 52 M12 90H88",
- fino:"M56 48H64M54.2 52.2L59.9 57.9M50 54V62M45.8 52.2L40.1 57.9M44 48H36M45.8 43.8L40.1 38.1M50 42V34M54.2 43.8L59.9 38.1 M47 5H53 M20 44V38 M80 44V38 M27 80H31 M69 80H73 M27 70H31 M69 70H73 M50 66V68",
- ffino:estrella(30,28,2.4)+estrella(70,28,2.4)+c(50,48,10)},
-"Rey (e)":{
- hondo:"M50 84L54 76V39H46V76Z M31 35H69V39H31Z M31 35Q25 35 25 41Q25 45 30 45 M69 35Q75 35 75 41Q75 45 70 45 M50 35V26 "+c(50,22,3.5)+" M37 15L39 7L44 11L50 4L56 11L61 7L63 15Z M37 15H63 M22 92L28 80L38 84L44 76H56L62 84L72 80L78 92Z M12 92H88",
- fino:"M50 43V74 M44 76L48 86 M56 76L53 85 M47.5 31H52.5 M47.5 28H52.5 M45 11V14 M55 11V14",
- ffino:rayos(50,56,30,41,-168,-12,9)+estrella(18,40,2.4)+estrella(82,40,2.4)}
+"Torre (a, h)":{borde:"recto",extra:FLECOS,s:1.12,cy:43,
+ hondo:"M39 31V24H44V28H48V24H52V28H56V24H61V31 M37 31H63V35H37Z M41 35V63 M59 35V63 M45 63V54Q45 47 50 44Q55 47 55 54V63 M34 63H66 M31 68H69 M50 24V16 M50 16L58 19L50 22",
+ fino:"M47 51V63 M50 47V63 M53 51V63 M45 56H55 M45 60H55 M44 40V44 M56 40V44 M33 72H67",
+ ffino:est(30,28,2.2)+est(70,28,2.2)+est(30,52,2)+est(70,52,2)},
+"Caballo (b, g)":{borde:"cola",extra:"",s:1.22,cy:50,
+ hondo:"M37 66V49C37 35 43 28 50 28C57 28 63 35 63 49V66 M37 66H44 M56 66H63 M44 66V50C44 42 46 37 50 37C54 37 56 42 56 50V66 M31 62Q26 46 33 31 M69 62Q74 46 67 31",
+ fino:"M29 55l-3 -1 M28 47l-3 -2 M29 39l-3 -3 M71 55l3 -1 M72 47l3 -2 M71 39l3 -3 M40.5 46h.1M40.5 55h.1M59.5 46h.1M59.5 55h.1M43 38h.1M57 38h.1 M50 22V26 M46 24H54",
+ ffino:est(30,40,2.2)+est(70,40,2.2)+est(30,60,2)+est(70,60,2)},
+"Alfil (c, f)":{borde:"punta",extra:"",s:1.12,cy:47,
+ hondo:"M38 66L40 40Q50 18 60 40L62 66Z M50 33V54 M43 42H57 M38 66H62 M42 66L38 75 M58 66L62 75 M45 25Q50 17 55 25",
+ fino:"M41 60H59 M44 36Q50 28 56 36 M50 56V62",
+ ffino:est(31,34,2.2)+est(69,34,2.2)+est(31,58,2)+est(69,58,2)},
+"Rey (e)":{borde:"dientes",extra:"",s:1.12,cy:46,
+ hondo:"M36 42L37 28L44 34L50 22L56 34L63 28L64 42Z M36 42H64 M36 46H64 M37 68L63 52 M63 68L37 52 M34 63L40 69 M66 63L60 69 "+c(50,31,1.6)+c(37,27,1.5)+c(63,27,1.5),
+ fino:"M38 44H62 M42 36L44 40 M58 36L56 40 M50 26V32",
+ ffino:est(29,40,2)+est(71,40,2)+est(50,62,2.4)}
 };
 const o=document.getElementById("o");
 for(const [n,d] of Object.entries(D)){
  const f=document.createElement("div");f.className="fila";f.innerHTML='<div class="nom">'+n+'</div>';
  for(const k of ["cl","os","fu cl","fu os","ag cl","ag os"]){
-  const t='<path class="aro" d="'+ARO.aro+'"/><path class="aro pt" d="'+ARO.pt+'"/><path class="ffino" transform="translate(1.1 1.1)" d="'+d.ffino+'"/><path class="fino" d="'+d.fino+'"/><path class="filo" transform="translate(1.3 1.3)" d="'+d.hondo+'"/><path class="hondo" d="'+d.hondo+'"/>';
+  const TE='transform="translate(50 46) scale('+d.s+') translate(-50 -'+d.cy+')"', TF='transform="translate(50 46) scale('+d.s+') translate(-50 -'+d.cy+') translate(1.1 1.1)"';
+  const marco=BAR+" "+BORDE[d.borde]+" "+d.extra, T='transform="translate(50 50) scale(.88) translate(-50 -50)" vector-effect="non-scaling-stroke"';
+  const t='<path class="ffino em" '+TF+' d="'+d.ffino+'"/><path class="fino" '+T+' d="'+BORDE[d.borde].split(" M22 84H78")[0]+'"/><path class="fino em" '+TE+' d="'+d.fino+'"/><path class="filo" transform="translate(1.3 1.3)" d="'+marco+'"/><path class="hondo" d="'+marco+'"/><path class="filo em" '+TF.replace("translate(1.1 1.1)","translate(1.2 1.2)")+' d="'+d.hondo+'"/><path class="hondo em" '+TE+' d="'+d.hondo+'"/>';
   f.insertAdjacentHTML("beforeend",'<div class="cel '+k+'"><svg viewBox="0 0 100 100">'+t+'</svg></div>');
  }
  o.appendChild(f);
