@@ -14,11 +14,13 @@ const srv = http.createServer((req, res) => {
 let fallos = 0;
 const ok = (c, msg) => { console.log((c ? "  ok   " : "  FALLA ") + msg); if (!c) fallos++; };
 
-const KEYS = ["clasico", "capablanca", "maharaja", "amazonas", "seirawan", "shatranj", "dark", "crazyhouse", "atomic", "throneless"];   // mismo orden que RETO_TABLE
+const KEYS = ["clasico", "capablanca", "maharaja", "amazonas", "seirawan", "shatranj", "dark", "crazyhouse", "atomic", "gargola", "throneless"];   // mismo orden que RETO_TABLE
 const CASOS = [
   { variante: "dark", color: "b", nivel: 15 },
   { variante: "dark", color: "w", nivel: 15 },
   { variante: "shatranj", color: "b", nivel: 15 },
+  { variante: "gargola", color: "w", nivel: 15 },
+  { variante: "gargola", color: "b", nivel: 15 },
   { variante: "crazyhouse", color: "w", nivel: 10 },   // 2.339: Asara, nivel Amateur sin medir
   { variante: "crazyhouse", color: "b", nivel: 10 },
   { variante: "atomic", color: "w", nivel: 15 },   // 2.388: Atomic en el Reto
@@ -54,7 +56,7 @@ const CASOS = [
     ok(arranco && r && r.v === c.variante && r.color === c.color, nombre + ": el reto arrancó con la modalidad y el color sorteados");
     ok(r && r.nivel === c.nivel && r.machineLevel === c.nivel && r.vs && r.hum === c.color, nombre + ": CLAUDIA al nivel " + c.nivel + " (reto " + (r && r.nivel) + ", motor " + (r && r.machineLevel) + ")");
     if (c.color === "w") {   // el humano abre: se juega una jugada legal y se espera la respuesta de CLAUDIA
-      await page.evaluate(() => { const lm = legalMoves(liveState()); commitMove(lm[Math.floor(lm.length / 2)]); });
+      await page.evaluate(() => { const lm = legalMoves(liveState()), mv = lm[Math.floor(lm.length / 2)]; commitMove(liveState().board.gg ? Object.assign({}, mv, { gg: ggSq("h5") }) : mv); });
     }
     const objetivo = c.color === "w" ? 2 : 1;
     let movio = true;
