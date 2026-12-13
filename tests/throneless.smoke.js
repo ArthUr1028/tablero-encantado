@@ -39,11 +39,10 @@ async function abrir(browser) {
   await page.waitForTimeout(300);
   const st = await page.evaluate(() => { const t = game.states[0].board.tq; return { w: t.w, b: t.b, fen: game.startFEN }; });
   ok(st.w && st.w[0] === 6 && st.w[1] === 4, "tu Proscrita quedó en e2");
-  ok(st.b && st.b[0] === 1, "la de CLAUDIA quedó en un peón negro");
-  ok(/ tq:e2\.[a-h]7$/.test(st.fen), "el FEN de la partida guarda los dos secretos: " + st.fen);
+  ok(st.b === null && / tq:e2\.-$/.test(st.fen), "2.477: CLAUDIA aún no elige; lo hace en su turno: " + st.fen);
   ok(await page.evaluate(() => document.querySelectorAll("#board .piece.tq-oculta").length === 1), "una sola capucha en el tablero");
   ok(await page.evaluate(() => !!document.querySelector('#board .cell[data-r="6"][data-c="4"] .piece.tq-oculta')), "la capucha está sobre tu peón de e2");
-  ok(await page.evaluate(() => { const b = liveState().board.tq.b; return !document.querySelector('#board .cell[data-r="' + b[0] + '"][data-c="' + b[1] + '"] .tq-capucha'); }), "el peón escondido de CLAUDIA se ve normal");
+  ok(await page.evaluate(() => !document.querySelector("#board .piece.b .tq-capucha")), "ningún peón de CLAUDIA lleva capucha visible");
   ok(await page.evaluate(() => document.getElementById("tq-reveal").hidden), "el botón Revelar aún no aparece (la partida no ha iniciado)");
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "tq1_capucha.png") });
   // iniciar y jugar
@@ -54,6 +53,7 @@ async function abrir(browser) {
   await page.waitForFunction(() => game.sans.length >= 2, null, { timeout: 25000 }).catch(() => {});
   const resp = await page.evaluate(() => ({ n: game.sans.length, sans: game.sans.slice() }));
   ok(resp.n >= 2, "CLAUDIA respondió con el motor: " + resp.sans.join(" "));
+  ok(await page.evaluate(() => / tq:e2\.[a-h]7$/.test(game.startFEN)), "2.477: al jugar, el FEN de la partida guarda los dos secretos: " + await page.evaluate(() => game.startFEN));
   // desvelar
   await page.waitForFunction(() => liveState().turn === "w" && !machineThinking, null, { timeout: 10000 }).catch(() => {});
   await page.evaluate(() => document.getElementById("tq-reveal").click());

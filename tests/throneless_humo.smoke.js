@@ -14,49 +14,71 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   await new Promise(r => srv.listen(0, r));
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
-  const page = await ctx.newPage(); const errores = []; page.on("pageerror", e => errores.push(String(e)));
+  let page = await ctx.newPage(); const errores = []; page.on("pageerror", e => errores.push(String(e)));
   await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, r => r.abort());
   await page.addInitScript(() => { window.__noBattleIntro = true; try{ localStorage.clear(); }catch(e){} });
   await page.goto("http://127.0.0.1:" + srv.address().port + "/index.html?intro=0", { waitUntil: "load" });
   await page.waitForTimeout(1500);
   await page.evaluate(() => { document.documentElement.classList.remove("intro-abierta"); document.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
   await page.waitForTimeout(300);
-  // 1) contra claudIA: elijo e2 (fila 6, columna 4)
-  await page.evaluate(() => { document.getElementById("mode-play").click(); switchVariant("throneless"); machineLevel = 0; tqPickAt(6, 4); matchStarted = true; matchPaused = false; render(); });
-  await page.waitForTimeout(700);
-  const r = await page.evaluate(() => {
+  const firma = el => [...el.children].map(c => c.className).join("|").replace(/ tq-h\d/g, "").replace(/\s+/g, " ");
+  // lee el humo de una fila de peones: fila 6 = blancas, fila 1 = negras (con la vista de las blancas)
+  const leer = (fila, col) => page.evaluate(([fila, col]) => {
     const firma = el => [...el.children].map(c => c.className).join("|").replace(/ tq-h\d/g, "").replace(/\s+/g, " ");
-    const celdas = [...document.querySelectorAll("#board .cell")].map(c => ({ r: +c.dataset.r, c: +c.dataset.c, p: c.querySelector(".piece") })).filter(x => x.p);
-    const mias = celdas.filter(x => x.r === 6), rival = celdas.filter(x => x.r === 1);
-    const f = x => x.p.classList.contains("tq-forjando");
-    return {
-      miasHumo: mias.filter(f).length, rivalHumo: rival.filter(f).length,
-      miasEstrella: mias.filter(x => x.p.querySelector(".tq-f-estrella")).map(x => x.c),
-      miasPeon: mias.filter(x => x.p.querySelector(".tq-f-peon")).map(x => x.c),
-      miasCapucha: mias.filter(x => x.p.querySelector(".tq-capucha")).map(x => x.c),
-      rivalEstrella: rival.filter(x => x.p.querySelector(".tq-f-estrella, .tq-f-peon, .tq-capucha")).length,
-      firmasRival: [...new Set(rival.map(x => firma(x.p).replace(/^[^|]*\|/, "")))].length,
-      firmasMiasNoElegidas: [...new Set(mias.filter(x => x.c !== 4).map(x => firma(x.p).replace(/^[^|]*\|/, "")))].length,
-      volutasPorPeon: [...new Set(rival.map(x => x.p.querySelectorAll(".tq-f-humo").length))],
-      vars: !!document.getElementById("tq-humo-css") && (document.getElementById("tq-humo-css").textContent.match(/data:image/g) || []).length === 3,
-      htmlKB: Math.round(document.getElementById("board").outerHTML.length / 1024)
-    };
-  });
-  ok(r.miasHumo === 8, "el humo envuelve mis 8 peones (" + r.miasHumo + ")");
-  ok(r.rivalHumo === 8, "el humo envuelve los 8 peones de claudIA (" + r.rivalHumo + ")");
-  ok(r.miasEstrella.join() === "4" && r.miasPeon.join() === "4", "solo en mi peón elegido (e2) están la copia del peón y la estrella");
-  ok(r.miasCapucha.join() === "4", "la capucha solo está en mi peón elegido");
-  ok(r.rivalEstrella === 0, "el rival no tiene capucha, estrella ni copia de peón en ninguno");
-  ok(r.firmasRival === 1 && r.firmasMiasNoElegidas === 1, "los 8 peones del rival tienen exactamente el mismo humo (" + r.firmasRival + " firma)");
-  ok(r.volutasPorPeon.length === 1 && r.volutasPorPeon[0] === 8, "8 volutas por peón: " + r.volutasPorPeon);
-  ok(r.vars, "las 3 texturas del humo se declaran una sola vez en una hoja de estilos");
-  console.log("  (tablero: " + r.htmlKB + " KB de HTML durante el humo)");
-  // 2) el efecto termina y deja solo la capucha
-  await page.waitForTimeout(4600);
-  await page.evaluate(() => render());
-  const fin = await page.evaluate(() => ({ humo: document.querySelectorAll("#board .piece.tq-forjando").length, capuchas: document.querySelectorAll("#board .piece .tq-capucha").length, rival: document.querySelectorAll("#board .piece.b .tq-capucha, #board .piece.b .tq-f").length }));
-  ok(fin.humo === 0, "al terminar no queda humo en ningún peón");
-  ok(fin.capuchas === 1 && fin.rival === 0, "queda solo mi capucha; el rival no deja rastro");
+    const ps = [...document.querySelectorAll("#board .cell")].filter(c => +c.dataset.r === fila).map(c => ({ c: +c.dataset.c, p: c.querySelector(".piece") })).filter(x => x.p);
+    return { humo: ps.filter(x => x.p.classList.contains("tq-forjando")).length,
+      especial: ps.filter(x => x.p.querySelector(".tq-f-estrella, .tq-f-peon, .tq-capucha")).map(x => x.c),
+      firmas: [...new Set(ps.filter(x => x.c !== col).map(x => firma(x.p).replace(/^[^|]*\|/, "")))].length,
+      volutas: [...new Set(ps.map(x => x.p.querySelectorAll(".tq-f-humo").length))] };
+  }, [fila, col]);
+  // ===== A) yo con blancas: elijo (humo en mis 8 peones) -> muevo -> humo en los 8 negros -> CLAUDIA mueve =====
+  await page.evaluate(() => { document.getElementById("mode-play").click(); switchVariant("throneless"); machineLevel = 0; matchStarted = true; matchPaused = false; tqPickAt(6, 4); });
+  await page.waitForTimeout(700);
+  let m = await leer(6, 4), n = await leer(1, -1);
+  ok(m.humo === 8, "A: el humo envuelve mis 8 peones (" + m.humo + ")");
+  ok(m.especial.join() === "4", "A: solo mi peón elegido (e2) lleva copia del peón, estrella y capucha: " + m.especial);
+  ok(m.firmas === 1 && m.volutas.join() === "8", "A: los 7 peones no elegidos llevan el mismo humo");
+  ok(n.humo === 0, "A: los negros NO se envuelven todavía (CLAUDIA elige en su turno) (" + n.humo + ")");
+  ok(await page.evaluate(() => / tq:e2\.-$/.test(game.startFEN) && game.sans.length === 0), "A: aún no hay secreto de CLAUDIA ni jugadas");
+  await page.evaluate(() => tryMove([6, 3], [4, 3]));   // yo juego d4
+  await page.waitForFunction(() => document.querySelectorAll("#board .piece.b.tq-forjando").length === 8, null, { timeout: 20000 }).catch(() => {});
+  m = await leer(6, -1); n = await leer(1, -1);
+  ok(n.humo === 8, "A: antes de su jugada, el humo envuelve los 8 peones de CLAUDIA (" + n.humo + ")");
+  ok(n.especial.length === 0 && n.firmas === 1 && n.volutas.join() === "8", "A: idénticos en las 8 casillas, sin capucha, estrella ni copia de peón (firmas " + n.firmas + ")");
+  ok(await page.evaluate(() => game.sans.length === 1 && / tq:e2\.[a-h]7$/.test(game.startFEN)), "A: CLAUDIA ya sellada, y todavía no mueve");
+  ok(m.humo === 0, "A: mi humo ya terminó (no se pisan) (" + m.humo + ")");
+  await page.waitForFunction(() => game.sans.length >= 2, null, { timeout: 25000 }).catch(() => {});
+  ok(await page.evaluate(() => game.sans.length >= 2), "A: y después CLAUDIA hace su jugada: " + await page.evaluate(() => game.sans.join(" ")));
+  await page.waitForTimeout(500); await page.evaluate(() => render());
+  ok(await page.evaluate(() => document.querySelectorAll("#board .piece.tq-forjando").length === 0 && document.querySelectorAll("#board .piece.b .tq-capucha, #board .piece.b .tq-f").length === 0), "A: sin humo ni rastro en los negros al terminar");
+  // ===== B) yo con negras: CLAUDIA (blancas) nombra a la suya con humo y mueve -> luego elijo yo (humo en mis 8) =====
+  await page.close();
+  const page2 = await ctx.newPage(); page2.on("pageerror", e => errores.push(String(e)));
+  await page2.route(/^(?!http:\/\/127\.0\.0\.1).*/, r => r.abort());
+  await page2.addInitScript(() => { window.__noBattleIntro = true; try{ localStorage.clear(); }catch(e){} });
+  await page2.goto("http://127.0.0.1:" + srv.address().port + "/index.html?intro=0", { waitUntil: "load" });
+  await page2.waitForTimeout(1500);
+  await page2.evaluate(() => { document.documentElement.classList.remove("intro-abierta"); document.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  await page2.waitForTimeout(300);
+  page = page2;
+  await page.evaluate(() => { document.getElementById("mode-play").click(); switchVariant("throneless"); machineHumanColor = "b"; machineLevel = 0; matchStarted = true; matchPaused = false; render(); });
+  await page.waitForFunction(() => document.querySelectorAll("#board .piece.w.tq-forjando").length === 8, null, { timeout: 20000 }).catch(() => {});
+  let bl = await leer(6, -1), ng = await leer(1, -1);
+  ok(bl.humo === 8 && ng.humo === 0, "B: primero el humo de CLAUDIA en sus 8 peones blancos; los míos aún no (" + bl.humo + "/" + ng.humo + ")");
+  ok(bl.especial.length === 0 && bl.firmas === 1, "B: su humo es idéntico en las 8 casillas (no delata cuál es)");
+  ok(await page.evaluate(() => game.sans.length === 0 && / tq:[a-h]2\.-$/.test(game.startFEN)), "B: sellada, y todavía no mueve");
+  await page.waitForFunction(() => game.sans.length === 1 && tqPickPending(), null, { timeout: 25000 }).catch(() => {});
+  ok(await page.evaluate(() => game.sans.length === 1 && tqPickPending()), "B: tras su primera jugada se me pide elegir mi Proscrita");
+  await page.evaluate(() => { tqPickAt(1, 4); });
+  await page.waitForTimeout(700);
+  bl = await leer(6, -1); ng = await leer(1, 4);
+  ok(ng.humo === 8 && ng.especial.join() === "4", "B: mi humo envuelve mis 8 peones y la capucha queda en e7 (" + ng.humo + ", " + ng.especial + ")");
+  ok(bl.humo === 0, "B: ahora los de CLAUDIA ya no (" + bl.humo + ")");
+  ok(await page.evaluate(() => / tq:[a-h]2\.e7$/.test(game.startFEN) && !tqPickPending()), "B: mi Proscrita sellada en e7 tras su jugada: " + await page.evaluate(() => game.startFEN));
+  await page.evaluate(() => { const m = legalMoves(liveState()).find(x => !x.reveal); commitMove(m); });
+  await page.waitForTimeout(400);
+  ok(await page.evaluate(() => game.sans.length >= 2), "B: y ya puedo mover");
+  ok(await page.evaluate(() => { const n = game.sans.length, fen = toFEN(game.states[n]), sans = game.sans.slice(), st = game.startFEN; applySanList(st, sans, { white: "a", black: "b", result: "", resultNote: "" }); return game.sans.length === n && toFEN(game.states[n]) === fen; }), "B: elegir tras la 1ª jugada blanca se reconstruye igual desde el startFEN (recargar no pierde los secretos)");
   // 3) el rival en línea: se muestra una sola vez por partida y dispositivo, sin dibujar nada distinto en ninguna casilla
   const on = await page.evaluate(() => {
     const prev = liveGame;

@@ -33,9 +33,15 @@ async function abrir(browser) {
       const t0 = clockMs.w + clockMs.b; await new Promise(r => setTimeout(r, 1500));
       return { antes, pick: tqPickPending(), quieto: clockMs.w + clockMs.b === t0, jugadas: game.sans.length };
     }, color);
-    ok(a.pick && a.quieto && a.jugadas === 0, color + ": pide elegir y ni el reloj ni claudIA avanzan " + JSON.stringify(a));
+    if (color === "w") ok(a.pick && a.quieto && a.jugadas === 0, color + ": pide elegir y ni el reloj ni claudIA avanzan " + JSON.stringify(a));
+    else {   // 2.477: con negras, CLAUDIA (blancas) nombra a la suya y mueve primero; tú eliges tras su primera jugada
+      ok(!a.pick, color + ": al empezar no se pide elegir (CLAUDIA abre) " + JSON.stringify(a));
+      await page.waitForFunction(() => game.sans.length >= 1 && tqPickPending(), null, { timeout: 25000 }).catch(() => {});
+      const c2 = await page.evaluate(async () => { const t0 = clockMs.w + clockMs.b; await new Promise(r => setTimeout(r, 1200)); return { pick: tqPickPending(), quieto: clockMs.w + clockMs.b === t0, jugadas: game.sans.length, ella: tqSellado("w") }; });
+      ok(c2.pick && c2.quieto && c2.jugadas === 1 && c2.ella, color + ": tras su primera jugada pides elegir, el reloj espera y su Proscrita ya está sellada " + JSON.stringify(c2));
+    }
     await page.evaluate(c => { tqPickAt(c === "w" ? 6 : 1, 4); retoSave(); }, color);
-    if (color === "b") await page.waitForFunction(() => game.sans.length >= 1, null, { timeout: 25000 }).catch(() => {});
+    if (color === "b") await page.evaluate(() => { const m = legalMoves(liveState()).find(x => !x.reveal); if (m) commitMove(m); });
     else await page.evaluate(() => commitMove(legalMoves(liveState()).find(m => m.reveal)));
     const b = await page.evaluate(() => {
       retoSave(); const guardado = retoActive; retoActive = null; retoRestore(); const restaurado = !!retoActive;
