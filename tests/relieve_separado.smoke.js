@@ -14,7 +14,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 700, height: 1000 } });
   const errores = []; page.on("pageerror", e => errores.push(String(e)));
   await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, r => r.abort());
-  await page.addInitScript(() => { window.__noBattleIntro = true; try { localStorage.clear(); } catch (e) {} });
+  await page.addInitScript(() => { window.__noBattleIntro = true; try { if (!sessionStorage.getItem("__ini")) { localStorage.clear(); sessionStorage.setItem("__ini", "1"); } } catch (e) {} });
   await page.goto("http://127.0.0.1:" + srv.address().port + "/index.html?intro=0", { waitUntil: "load" }); await page.waitForTimeout(1500);
   await page.evaluate(() => { document.documentElement.classList.remove("intro-abierta"); document.dispatchEvent(new MouseEvent("click", { bubbles: true })); }); await page.waitForTimeout(300);
   const S = () => page.evaluate(() => {
@@ -24,7 +24,11 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
       tex: /url\(/.test(getComputedStyle(c, "::before").backgroundImage), pie: /relieve-pieza/.test(getComputedStyle(n).filter),
       bp: document.getElementById("relieve-toggle").getAttribute("aria-pressed"), bt: document.getElementById("tablero3d-toggle").getAttribute("aria-pressed") };
   });
-  let r = await S(); ok(r.ui && r.pnl, "paneles en 3D con ambos interruptores apagados"); ok(!r.pie && !r.tex, "piezas y tablero planos por defecto");
+  let r = await S(); ok(r.ui && r.pnl, "paneles en 3D"); ok(r.pie && r.tex, "2.486: piezas y tablero con relieve y textura por defecto");
+  await page.evaluate(() => { document.getElementById("relieve-toggle").click(); document.getElementById("tablero3d-toggle").click(); }); r = await S();
+  ok(!r.pie && !r.tex && r.pnl, "apagados los dos: piezas y tablero planos");
+  await page.reload(); await page.waitForTimeout(500); r = await S();
+  ok(!r.pie && !r.tex, "la elección de apagar se recuerda al volver a entrar");
   await page.evaluate(() => document.getElementById("relieve-toggle").click()); r = await S();
   ok(r.pie && !r.tex && r.pnl && r.bp === "true" && r.bt === "false", "relieve: solo las piezas");
   await page.evaluate(() => document.getElementById("relieve-toggle").click()); await page.evaluate(() => document.getElementById("tablero3d-toggle").click()); r = await S();
