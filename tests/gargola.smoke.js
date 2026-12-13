@@ -30,12 +30,16 @@ async function abrir(browser) {
   await page.evaluate(() => { document.getElementById("mode-play").click(); });
   await page.evaluate(() => document.getElementById("variant-gargola").click()); await page.waitForTimeout(400);
   ok(await page.evaluate(() => variantOf(liveState().board) === "gargola" && / gg:-$/.test(toFEN(liveState()))), "el selector deja la posición de la Gárgola");
-  ok(await page.evaluate(() => document.querySelectorAll(".gargola.perchada").length === 1), "empieza posada en el marco");
+  ok(await page.evaluate(() => { const g = document.querySelector(".gargola.perchada").getBoundingClientRect(), b = boardEl.getBoundingClientRect(); return Math.abs(g.x + g.width / 2 - b.x - b.width / 2) < 3 && Math.abs(g.y + g.height / 2 - b.y - b.height / 2) < 3; }), "empieza en el centro del tablero");
   await shot("gg1_marco.png");
   await page.evaluate(() => { machineLevel = 3; vsMachine = true; machineHumanColor = "w"; matchStarted = true; matchPaused = false; render(); });
   await page.evaluate(() => tryMove([6, 4], [4, 4]));
   ok(await page.evaluate(() => game.sans.length === 0 && document.querySelectorAll("#board .cell.gg-libre").length === 32 && /gárgola/.test(statusEl.textContent)), "tras mover pide colocar la gárgola en una de 32 casillas");
   await shot("gg2_elige.png");
+  await page.evaluate(() => { showLegalMoves = false; render(); });
+  ok(await page.evaluate(() => !!ggPend && !document.querySelector(".gg-aro")), "sin «Mostrar jugadas legales» no hay aros");
+  await page.evaluate(() => { showLegalMoves = true; render(); });
+  ok(await page.evaluate(() => document.querySelectorAll(".gg-aro").length === 32), "con el botón activado vuelven los aros");
   await toca(4, 4);
   ok(await page.evaluate(() => game.sans.length === 0 && !document.querySelector(".cell.gg-libre") && liveState().board[6][4] === "wp"), "tocar tu pieza deshace");
   await page.evaluate(() => tryMove([6, 4], [4, 4])); await toca(2, 4);
