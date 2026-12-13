@@ -33,6 +33,10 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
     await page.evaluate(v => { switchVariant(v); currentMode = "play"; render(); }, v); await page.waitForTimeout(500);
     f = await cuentaFila(); ok((f[0] || 0) === n0 && (f[7] || 0) === n7, v + ": estandartes " + JSON.stringify(f));
   }
+  // 2.488: Arzobispo y Canciller con estandarte propio
+  await page.evaluate(() => { switchVariant("capablanca"); currentMode = "play"; render(); }); await page.waitForTimeout(500);
+  const propios = await page.evaluate(() => [0, 7].flatMap(r => [...document.querySelectorAll(`#board .cell[data-r="${r}"] .grab`)].map(g => (g.className.match(/gm-(arzobispo|canciller)-/) || [])[1]).filter(Boolean)));
+  ok(propios.filter(t => t === "arzobispo").length === 2 && propios.filter(t => t === "canciller").length === 2, "Capablanca: estandartes propios de Arzobispo y Canciller en ambos bandos " + JSON.stringify(propios));
   // Dark: solo donde llega tu vista (lo tuyo, ocupado o no); la fila rival no se ve
   await page.evaluate(() => { switchVariant("dark"); currentMode = "play"; render(); }); await page.waitForTimeout(800);
   f = await cuentaFila(); ok(!f[0] && f[7] === 8, "Dark: se ven los de mi fila (a mi alcance) y ninguno de la del rival " + JSON.stringify(f));
