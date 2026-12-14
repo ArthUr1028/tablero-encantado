@@ -32,3 +32,4 @@ select public.registrar_victoria_reto('00000000-0000-0000-0000-0000000000b1', 'g
 select public.registrar_victoria_reto('00000000-0000-0000-0000-0000000000b2', 'gargola', 'w', (select array_agg('e4^e6'::text) from generate_series(1,10)));
 select variant, level, plies from reto_victorias where variant = 'gargola';
 select push_variant('gargola','es'), push_variant('gargola','en');
+\i 40_gargola_nombre.sql

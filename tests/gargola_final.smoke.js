@@ -34,11 +34,11 @@ async function abrir(browser, reducir) {
       commitMove(gg ? Object.assign({}, mv, { gg: ggSq(gg) }) : mv);
     }, [fen, String(from), String(to), gg, contraClaudia || null]);
     const lee = () => page.evaluate(() => { const fx = document.getElementById("mate-fx"), rey = document.querySelector("#board .cell.mate-king .piece");
-      return fx ? { titulo: fx.querySelector("strong").textContent, sub: fx.querySelector("em").textContent, voz: (fx.querySelector(".mfx-voz p") || {}).textContent || "", rey: rey ? rey.className : "" } : { rey: rey ? rey.className : "" }; });
+      return fx ? { titulo: fx.querySelector("strong").textContent, sub: fx.querySelector("em").textContent, regla: (fx.querySelector(".mfx-regla") || {}).textContent, voz: (fx.querySelector(".mfx-voz p") || {}).textContent || "", rey: rey ? rey.className : "" } : { rey: rey ? rey.className : "" }; });
     await juega("kb6/p1p5/P1P5/8/8/8/8/7K w - - 0 1 gg:h8", [7, 7], [7, 6], "b7", "b");   // claudIA (blancas) encierra a la persona (negras)
     await page.waitForTimeout(reducir ? 2500 : 6000);
     const v = await lee();
-    ok(v.titulo === "La Vigilia" && v.sub === "La victoria es tuya", "Vigilia: escena para quien se quedó sin jugadas " + JSON.stringify(v));
+    ok(v.titulo === "La Vigilia" && v.sub === "La victoria es tuya" && v.regla === "Quien no puede moverse, gana", "Vigilia: escena para quien se quedó sin jugadas " + JSON.stringify(v));
     ok(/rey-roto/.test(v.rey) && /\bw\b/.test(v.rey), "Vigilia: se parte el rey blanco, el que encerró (" + v.rey + ")");
     ok(/coron|paso|puertas/.test(v.voz), "Vigilia: claudIA dice su frase");
     if (process.env.SHOTS && !reducir) await page.screenshot({ path: process.env.SHOTS + "/vigilia.png" });
