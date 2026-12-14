@@ -9,7 +9,7 @@ const find = re => { const i = src.findIndex(l => re.test(l)); if(i < 0) throw n
 const a = find(/^const FILES = /), z = find(/Sonidos \(V218\)/);
 const grab = name => { const f0 = find(new RegExp("^function " + name + "\\b")); let f1 = f0; while(!/^}/.test(src[f1])) f1++; return src.slice(f0, f1 + 1).join("\n"); };
 const code = "var game=null,liveGame=null,currentMode='play',darkReveal=false,branch=null,vsMachine=false,machineHumanColor='w';\n" +
-  src.slice(a, z).join("\n") + "\n" + ["applySanList", "moveUci", "matchUci"].filter(n => { try{ grab(n); return true; }catch(e){ return false; } }).map(grab).join("\n") +
+  src.slice(a, z).join("\n") + "\n" + ["sanMove", "applySanList", "moveUci", "matchUci"].filter(n => { try{ grab(n); return true; }catch(e){ return false; } }).map(grab).join("\n") +
   "\nconst normSAN = " + src[find(/^const normSAN = /)].replace(/^const normSAN = /, "") + "\nfunction newGame(fen, meta){ game = { states: [parseFEN(fen)], sans: [], ucis: [], moves: [], startFEN: fen, cursor: 0 }; }\nthis.__api = { parseFEN, toFEN, legalMoves, applyMove, outcome, moveWithSAN, toSAN, uciOf, matchUci, variantOf, ZH_START, cloneState, get game(){ return game; }, applySanList: typeof applySanList === 'function' ? applySanList : null };";
 const ctx = vm.createContext({ document: { getElementById: () => null }, window: {}, console, Math, localStorage: { getItem: () => null, setItem(){} }, setTimeout, clearTimeout });
 try{ vm.runInContext(code, ctx); }catch(e){ console.log("No se pudo cargar:", e.message); process.exit(2); }
