@@ -7716,8 +7716,9 @@ function applyMotion(span, t, dx, dy, dropped, dark){
   if(dark) span.classList.add("slide");   // Dark Chess: sigue el movimiento por CSS (la pieza real se anima); fuera de Dark la pieza real NO se desliza: la lleva flyPieces()
   else span.setAttribute("data-fly", m.cls);
 }
-// 2.507 · La curva del vuelo de la Gárgola (ggVolar) para todas las piezas: cubic-bezier(.45,.05,.35,1) aplicada al recorrido ENTERO, no por tramos.
-const VUELO_EASE = [.45, .05, .35, 1], VUELO_EASE_CSS = "cubic-bezier(" + VUELO_EASE.join(",") + ")";
+// 2.507 · Curva continua del vuelo (como la de la Gárgola, ggVolar, pero con menos arranque y frenada: la de ella, cubic-bezier(.45,.05,.35,1), en 0,5 s deja la pieza casi quieta la mitad del tiempo) aplicada al recorrido ENTERO, no por tramos.
+const VUELO_RITMO = 1.6, VUELO_MAX = 900;   // las piezas necesitan más tiempo que la Gárgola (1,9 s): ×1,6 sobre su duración de antes, sin pasar de 0,9 s
+const VUELO_EASE = [.3, .2, .4, 1], VUELO_EASE_CSS = "cubic-bezier(" + VUELO_EASE.join(",") + ")";
 function vueloEase(x){   // progreso eficaz (0..1) de la curva para el tiempo x (0..1); bisección sobre la x de la bézier
   const [x1, y1, x2, y2] = VUELO_EASE, bez = (a, b, t) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t;
   let lo = 0, hi = 1, t = x; for(let i = 0; i < 24; i++){ if(bez(x1, x2, t) < x) lo = t; else hi = t; t = (lo + hi) / 2; }
@@ -7747,7 +7748,7 @@ function flyPieces(){
       const fdx = parseFloat(real.style.getPropertyValue("--fdx")) || 0, fdy = parseFloat(real.style.getPropertyValue("--fdy")) || 0;
       if(!sr.width || !(fdx || fdy)) return;
       const bw = cr.width, dx = fdx * bw, dy = fdy * cr.height, len = Math.hypot(fdx, fdy), inc = (dx === 0 ? 0 : (dx > 0 ? -1 : 1));
-      const dt = kind === "leap" ? 480 : (parseFloat(real.style.getPropertyValue("--fdur")) || .3) * 1000;
+      const dt = Math.min(VUELO_MAX, Math.round((kind === "leap" ? 480 : (parseFloat(real.style.getPropertyValue("--fdur")) || .3) * 1000) * VUELO_RITMO));
       const fly = real.cloneNode(true);
       fly.className = real.className.replace(/\b(slide|mv-\w+)\b/g, "").replace(/\s+/g, " ").trim() + " fly"; fly.removeAttribute("style"); fly.removeAttribute("data-fly");
       const left = sr.left - br.left - boardEl.clientLeft, top = sr.top - br.top - boardEl.clientTop;
@@ -18294,7 +18295,7 @@ function updateLiveBanner(){
 // Ronda "verificar versión" (2026-09-25): sello visible en el panel Cuenta y
 // en el banner de la partida en vivo, para poder confirmar de un vistazo que
 // AMBAS laptops corren el mismo código (GitHub Pages cachea 10 minutos y una
-// pestaña ya abierta sigue con el JS viejo hasta recargar).
+const BUILD_ID = "2.508 · 19-dic-2026 · Vuelo fluido de las piezas, más largo y repartido";
 const BUILD_ID = "2.507 · 19-dic-2026 · Todas las piezas se mueven con el vuelo fluido de la Gárgola";
 (function(){ const el = document.getElementById("build-stamp"); if(el) el.textContent = "Versión del Tablero: " + BUILD_ID; })();
 /* 2.87 · El rostro de CLAUDIA (ilustración de Arthur): recorte chico para el avatar y mayor para su tarjeta del Reto. */
