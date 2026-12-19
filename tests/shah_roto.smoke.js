@@ -20,7 +20,8 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   await page.goto("http://127.0.0.1:" + srv.address().port + "/index.html?intro=0", { waitUntil: "load" }); await page.waitForTimeout(1500);
   await page.evaluate(() => { document.documentElement.classList.remove("intro-abierta"); document.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
   // mate en a8 (mitad izquierda) y en h8 (mitad derecha): [fen, desde, hasta]
-  const casos = [["s7/8/1R6/8/8/8/8/2R1S3 w - - 0 1", [7, 2], [7, 0], "a8"], ["7s/8/6R1/8/8/8/8/4SR2 w - - 0 1", [7, 5], [7, 7], "h8"]];
+  const casos = [["s7/8/1R6/8/8/8/8/2R1S3 w - - 0 1", [7, 2], [7, 0], "a8"], ["7s/8/6R1/8/8/8/8/4SR2 w - - 0 1", [7, 5], [7, 7], "h8"],
+    ["s7/2S5/8/8/8/4L2p/7P/8 w - - 0 1", [5, 4], [3, 2], "a8 (rey ahogado: en Shatranj también pierde)"]];
   for (const [fen, de, a, nombre] of casos) {
     const r = await page.evaluate(async ([fen, de, a]) => {
       document.getElementById("mate-fx")?.remove(); switchVariant("shatranj");
@@ -49,6 +50,14 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
     return { a: parseFloat(getComputedStyle(p.querySelector(":scope > .rr-a")).translate), b: parseFloat(getComputedStyle(p.querySelector(":scope > .rr-b")).translate), volteado: p.classList.contains("n-face-r") };
   });
   ok(rc && !rc.volteado && rc.a < 0 && rc.b > 0, "ajedrez clásico: el rey se parte como antes (" + JSON.stringify(rc) + ")");
+  // el ahogado del ajedrez de siempre son tablas: nada se parte
+  const ah = await page.evaluate(async () => {
+    document.getElementById("mate-fx")?.remove(); switchVariant("clasico");
+    newGame("7k/8/6K1/8/8/8/8/5Q2 w - - 0 1", { white: "Yo", black: "Rival", result: "", resultNote: "" }); matchStarted = true; currentMode = "play"; render();
+    commitMove(legalMoves(liveState()).find(m => m.from[0] === 7 && m.from[1] === 5 && m.to[0] === 1 && m.to[1] === 5)); await new Promise(r => setTimeout(r, 1300));
+    return { oc: outcome(liveState()), roto: !!document.querySelector("#board .piece.rey-roto") };
+  });
+  ok(ah.oc === "stalemate" && !ah.roto, "ajedrez clásico: el rey ahogado (tablas) no se parte " + JSON.stringify(ah));
   ok(errores.length === 0, "sin errores de la página " + errores.slice(0, 2));
   await browser.close(); srv.close();
   console.log(fallos ? "\nHAY " + fallos + " FALLO(S)" : "\nTodo bien"); process.exit(fallos ? 1 : 0);
