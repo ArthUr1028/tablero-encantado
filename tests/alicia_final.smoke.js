@@ -32,6 +32,18 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
   r = await page.evaluate(() => { const s = parseFEN("4r2k/8/8/8/8/8/8/4K3 b - - 0 1 al:-"); liveGame = null; vsMachine = false; currentMode = "play"; newGame("4r2k/8/8/8/8/8/8/4K3 b - - 0 1 al:-", { white: "w", black: "b", result: "", resultNote: "" }); render();
     const m = legalMoves(liveState()).find(m => m.capture === "wk"); commitMove(m); render(); return { oc: outcome(liveState()), rotos: document.querySelectorAll("#board .rey-roto").length }; });
   ok(r.oc === "checkmate" && r.rotos === 0, "rey capturado: escena sin rey partido (" + r.oc + ", rotos=" + r.rotos + ")");
+  // 2.533 · La voz de claudIA en el final de Avalon (mate declarado y rey capturado), contra claudIA
+  const escena = (fen, de, a, humano) => page.evaluate(([fen, de, a, humano]) => { liveGame = null; vsMachine = false; currentMode = "play"; newGame(fen, { white: "w", black: "b", result: "", resultNote: "" }); render();
+    vsMachine = true; machineHumanColor = humano; const mv = legalMoves(liveState()).find(m => String(m.from) === de && String(m.to) === a); commitMove(mv); return !!mv; }, [fen, de, a, humano]);
+  const lee = () => page.evaluate(() => { const fx = document.getElementById("mate-fx"); return fx ? { t: fx.querySelector("strong").textContent, v: (fx.querySelector(".mfx-voz p") || {}).textContent || "", rey: !!document.querySelector("#board .rey-roto") } : null; });
+  await page.evaluate(() => { const fx = document.getElementById("mate-fx"); if (fx) fx.remove(); });
+  await escena("5nkn/5ppp/8/8/8/8/8/R3K3 w - - 0 1 al:a1.f8.h8", "7,0", "0,0", "b"); await page.waitForTimeout(6000);
+  let e = await lee();
+  ok(e && e.t === "Jaque mate" && /Cruzó la bruma|Tu rey no tuvo mundo|Los espectros no mienten/.test(e.v) && e.rey, "mate de claudIA: escena con su voz de Avalon y rey partido " + JSON.stringify(e));
+  await page.evaluate(() => { const fx = document.getElementById("mate-fx"); if (fx) fx.remove(); });
+  await escena("4r2k/8/8/8/8/8/8/4K3 b - - 0 1 al:-", "0,4", "7,4", "w"); await page.waitForTimeout(4500);
+  e = await lee();
+  ok(e && e.t === "Rey capturado" && /Tu rey se quedó|Caíste donde creías|Sin jaque ni aviso/.test(e.v) && !e.rey, "rey capturado por claudIA: escena «Rey capturado», frase de Avalon, sin rey partido " + JSON.stringify(e));
   ok(errores.length === 0, "sin errores de página" + (errores.length ? ": " + errores[0] : ""));
   await browser.close(); srv.close();
   console.log(fallos ? "FALLAS: " + fallos : "Todo en orden"); process.exit(fallos ? 1 : 0);
