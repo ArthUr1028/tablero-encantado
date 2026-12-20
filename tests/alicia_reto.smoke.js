@@ -46,6 +46,23 @@ async function abrir(browser) {
     ok(a.igual && a.largo <= 16, color + ": la partida guardada se reproduce y cada jugada cabe en 16 caracteres " + JSON.stringify(a.sans));
     await page.evaluate(() => { retoActive = null; try{ localStorage.removeItem(RETO_KEY); }catch(e){} restoreMachinePrefs && restoreMachinePrefs(); });
   }
+  // 2.535: frases propias de Avalon en el desenlace del Reto (sin «jaque», sin «a tiro»)
+  const v = await page.evaluate(async () => {
+    const oyo = []; const orig = showGlobalToast; window.showGlobalToast = function (t, o) { if (o && o.voice) oyo.push(String(t)); return orig.apply(this, arguments); };
+    const r = { lost: [], won: [] };
+    for (let i = 0; i < 6; i++) for (const k of ["lost", "won"]) {
+      document.getElementById("mode-play").click(); retoActive = { variant: "alicia", level: 10, color: "w", ended: false };
+      switchVariant("alicia"); retoApplyRuntime(retoActive); resetClock(); matchStarted = true; matchPaused = false; render(); rvReset();
+      oyo.length = 0; retoFinish(k); await new Promise(x => setTimeout(x, 250)); r[k].push(oyo.slice());
+    }
+    window.showGlobalToast = orig;
+    const d = JSON.parse(document.getElementById("i18n-en-src").textContent).d; const todas = RV_LINES.lostA.concat(RV_LINES.aliciaV);
+    return { lost: r.lost, won: r.won, propias: r.lost.every(a => a.filter(t => RV_LINES.lostA.includes(t)).length === 1), sinJaque: !RV_LINES.lostA.some(t => /jaque/i.test(t)) && !todas.some(t => /a tiro/i.test(t)), enEn: todas.every(t => !!d[t]) };
+  });
+    ok(v.propias, "derrota: exactamente una frase, tomada de las propias de Avalon");
+  ok(v.sinJaque, "las frases de Avalon no hablan de jaque ni de «a tiro»");
+  ok(v.enEn, "todas las frases propias de Avalon tienen traducción al inglés");
+  ok(v.won.every(a => a.length === 1 && /bruma/.test(a[0])), "victoria: una sola frase, propia de Avalon");
   ok(!errores.length, "sin errores " + errores.join("|"));
   await browser.close(); srv.close(); console.log(fallos ? "FALLOS " + fallos : "Todo en orden"); process.exit(fallos ? 1 : 0);
 })();
