@@ -8014,7 +8014,7 @@ const SHATRANJ_START = "rnlsflnr/pppppppp/8/8/8/8/PPPPPPPP/RNLSFLNR w - - 0 1";
    que debe estar libre allí. Como ninguna casilla está nunca ocupada en los dos tableros a la vez, se guarda UN solo tablero de piezas
    y, aparte, board.al = { "fila,col": 1 } con las casillas cuya pieza está en el espejo (B). Cada pieza solo ve (bloquea, ataca, es
    capturada por) las de su mismo mundo. Se juega con este esquema: sin captura al paso; enroque con rey y torre pasando al espejo
-   (casillas intermedias libres en A, de llegada libres en B, rey sin jaque en ninguno de los dos mundos por su camino). */
+   (casillas intermedias libres en A; el rey cruza al espejo y la torre se queda en A). Sin jaque ni mate: gana quien captura al rey y pierde quien se queda sin jugadas. */
 const ALICIA_START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1 al:-";
 function alParse(str){ const o = {}; if(!str || str === "-") return o; for(const t of str.split(".")){ const c = FILES.indexOf(t[0]), r = 8 - (+t.slice(1)); if(c >= 0 && r >= 0 && r < 8) o[r + "," + c] = 1; } return o; }
 function alStr(al){ const k = Object.keys(al).sort(); return k.length ? k.map(x => { const [r, c] = x.split(",").map(Number); return FILES[c] + (8 - r); }).join(".") : "-"; }
@@ -8025,22 +8025,24 @@ function alProj(b, w){   // el tablero visto desde un mundo: solo las piezas de 
 function alAttacked(b, tr, tc, by, w){ return attacked(alProj(b, w), tr, tc, by); }
 function alPseudo(s, R, C){
   const b = s.board, p = b[R][C]; if(!p) return [];
-  const w = b.al[R + "," + C] ? 1 : 0, proj = alProj(b, w), me = p[0], opp = me === "w" ? "b" : "w";
+  const w = b.al[R + "," + C] ? 1 : 0, proj = alProj(b, w), me = p[0];
   const base = pseudoMoves({ board: proj, castle: { K: false, Q: false, k: false, q: false }, ep: null, turn: s.turn }, R, C);
   const out = base.filter(m => m.capture || !b[m.to[0]][m.to[1]]);   // la casilla de llegada del espejo debe estar libre (al capturar lo está siempre)
   const rank = me === "w" ? 7 : 0, g = castleGeom(8);
-  if(p[1] === "k" && R === rank && C === g.kingCol && !alAttacked(b, rank, C, opp, w) && !alAttacked(b, rank, C, opp, 1 - w)){
-    const kr = me === "w" ? "K" : "k", qr = me === "w" ? "Q" : "q";
-    const libre = (...cols) => cols.every(c => !b[rank][c]);
-    const seguro = (...cols) => cols.every(c => !alAttacked(b, rank, c, opp, w) && !alAttacked(b, rank, c, opp, 1 - w));
-    const mundoT = c => b.al[rank + "," + c] ? 1 : 0;
-    if(s.castle[kr] && b[rank][g.ksRook] === me + "r" && mundoT(g.ksRook) === w && betweenEmpty(proj, rank, g.kingCol, g.ksRook)
-       && libre(g.ksKingTo, g.ksRookTo) && seguro(g.kingCol + 1, g.ksKingTo))
+  if(p[1] === "k" && R === rank && C === g.kingCol){
+    // Enroque de Alicia (reglas del Tablero): no hay jaque, así que solo cuenta el camino en A, donde el rey camina. El rey cruza al espejo (su casilla de llegada
+    // debe estar libre allí) y la torre se queda en A.
+    const kr = me === "w" ? "K" : "k", qr = me === "w" ? "Q" : "q", mundoT = c => b.al[rank + "," + c] ? 1 : 0;
+    if(s.castle[kr] && b[rank][g.ksRook] === me + "r" && mundoT(g.ksRook) === w && betweenEmpty(proj, rank, g.kingCol, g.ksRook) && !b[rank][g.ksKingTo])
       out.push({ from: [R, C], to: [rank, g.ksKingTo], capture: null, castle: "K" });
-    if(s.castle[qr] && b[rank][g.qsRook] === me + "r" && mundoT(g.qsRook) === w && betweenEmpty(proj, rank, g.qsRook, g.kingCol)
-       && libre(g.qsKingTo, g.qsRookTo) && seguro(g.qsRookTo, g.qsKingTo))
+    if(s.castle[qr] && b[rank][g.qsRook] === me + "r" && mundoT(g.qsRook) === w && betweenEmpty(proj, rank, g.qsRook, g.kingCol) && !b[rank][g.qsKingTo])
       out.push({ from: [R, C], to: [rank, g.qsKingTo], capture: null, castle: "Q" });
   }
+  return out;
+}
+function alMoves(s){   // sin jaque: toda jugada pseudolegal vale (se gana capturando al rey; quien no tiene jugadas, pierde)
+  const out = [];
+  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){ const p = s.board[r][c]; if(p && p[0] === s.turn) for(const m of alPseudo(s, r, c)) out.push(m); }
   return out;
 }
 function alApply(s, mv){
@@ -8048,10 +8050,9 @@ function alApply(s, mv){
   const n = applyMoveBase(s, mv), al = n.board.al;
   delete al[fr + "," + fc]; delete al[tr + "," + tc];
   if(w === 0) al[tr + "," + tc] = 1;   // pasa al otro mundo
-  if(mv.castle){
+  if(mv.castle){   // la torre salta en A y se queda en A
     const rf = mv.castle === "K" ? g.ksRook : g.qsRook, rt = mv.castle === "K" ? g.ksRookTo : g.qsRookTo;
     delete al[fr + "," + rf]; delete al[fr + "," + rt];
-    if(w === 0) al[fr + "," + rt] = 1;
   }
   n.ep = null;
   return n;
@@ -8299,6 +8300,7 @@ function kingPos(b, color){
   return fallback;
 }
 function inCheck(s, color){
+  if(s.board.al) return false;   // 2.516: Alicia no tiene jaque; se gana capturando al rey
   if(s.board.gg) return false;   // 2.496: con la Gárgola tampoco hay jaque
   if(s.board.dark) return false;   // 2.103: en Dark Chess no hay jaque; se pierde al perder el rey
   const k = kingPos(s.board, color);
@@ -8527,6 +8529,7 @@ function uciOf(mv, seir){
 }
 const moveUci = (mv, board) => uciOf(mv, !!(board && board.seir)) + (mv.unveil ? "!" : "") + (mv.gg ? "^" + sqName(mv.gg) : "");   // 2.441: «d4e5!» = captura y desvelo
 function legalMoves(s){
+  if(s.board.al) return alMoves(s);   // 2.516
   if(s.board.gg) return ggMoves(s);   // 2.496
   const out = [];
   const cols = s.board[0].length, seir = !!s.board.seir;
@@ -8598,7 +8601,7 @@ function insufficient(b){
     return minors <= 1;
   }
   if(b.gg) return false;   // 2.496: hasta dos reyes solos pueden capturarse
-  if(b.al){ for(const row of b) for(const p of row) if(p && p[1] !== "k") return false; return true; }   // 2.513: Alicia, solo rey contra rey (un alfil o un caballo sí pueden dar mate)
+  if(b.al) return false;   // 2.516: Alicia, sin jaque: hasta dos reyes solos pueden capturarse
   if(b.atom){ for(const row of b) for(const p of row) if(p && p[1] !== "k") return false; return true; }   // 2.367 · Atomic: los reyes no capturan; solo con reyes desnudos es tablas (con cualquier otra pieza una explosión aún puede decidir)
   if(isShat(b)){ const m = shatMaterial(b); return m.w === 0 && m.b === 0; }   // V233: shatranj, solo shah contra shah
   const ps = [];
@@ -8670,6 +8673,13 @@ function repCount(s, prev){
 }
 function outcome(s, prev){
   if(s.darkLit) return "normal";   // 2.109: posición dibujada desde las observaciones de una partida oscura en línea: el cliente no conoce al rival, no hay nada que juzgar
+  if(s.board.al){   // 2.516 · Alicia: gana quien captura al rey; quien se queda sin jugadas pierde (se codifica como «checkmate»: pierde quien tiene el turno)
+    if(!kingPos(s.board, s.turn)) return "checkmate";
+    if(!kingPos(s.board, s.turn === "w" ? "b" : "w")) return "nokings";
+    if(!legalMoves(s).length) return "checkmate";
+    if(s.half >= 100) return "draw50";
+    return repCount(s, prev) >= 3 ? "draw3" : "normal";
+  }
   if(s.board.gg){   // 2.496 · Gárgola: gana quien captura al rey («checkmate» = pierde quien tiene el turno)
     if(!kingPos(s.board, s.turn)) return "checkmate";
     if(!kingPos(s.board, s.turn === "w" ? "b" : "w")) return "nokings";
@@ -15238,8 +15248,8 @@ const VARIANT_INFO = {
     "Dos tableros, A y B. Empiezas en A; B (el espejo) está vacío.",
     "Mueves una pieza con sus reglas de siempre, en su tablero. Al terminar, pasa a la misma casilla del otro, que debe estar libre.",
     "Cada pieza solo ve a las de su tablero: ataca, bloquea y es capturada allí. Las del espejo se ven de cristal.",
-    "El jaque se mira en el tablero del rey: un rey puede huir de él cruzando al espejo, y se puede tapar con una pieza que llegue desde el otro.",
-    "No hay captura al paso. El enroque sí, con rey y torre pasando al espejo.",
+    "No hay jaque ni mate: gana quien captura al rey, y nadie te avisa si lo dejas a tiro. Quien se queda sin jugadas pierde.",
+    "No hay captura al paso. El enroque solo mira el tablero A: el rey cruza al espejo y la torre se queda en A.",
     "Basada en Alice Chess, de V. R. Parton (1953), inspirada en «A través del espejo», de Lewis Carroll." ], note:"Por ahora, de dos jugadores en el mismo aparato. CLAUDIA, el Clan y el Oraculum todavía no la juegan." },
   gargola: { art:"gargola", hof:"gargola", rules:[
     "El ajedrez de siempre, más una gárgola de piedra que no es de nadie.",
@@ -18376,7 +18386,7 @@ function updateLiveBanner(){
 // en el banner de la partida en vivo, para poder confirmar de un vistazo que
 // AMBAS laptops corren el mismo código (GitHub Pages cachea 10 minutos y una
 // pestaña ya abierta sigue con el JS viejo hasta recargar).
-const BUILD_ID = "2.515 · 19-dic-2026 · Alicia: el espejo se ve inconfundible (piezas azuladas y casilla con brillo de cristal)";
+const BUILD_ID = "2.516 · 19-dic-2026 · Alicia: sin jaque (gana quien captura al rey, pierde quien no tiene jugadas), enroque solo en A con el rey al espejo";
 (function(){ const el = document.getElementById("build-stamp"); if(el) el.textContent = "Versión del Tablero: " + BUILD_ID; })();
 /* 2.87 · El rostro de CLAUDIA (ilustración de Arthur): recorte chico para el avatar y mayor para su tarjeta del Reto. */
 window.CLAUDIA_AV = "data:image/webp;base64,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";
