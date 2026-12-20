@@ -8031,11 +8031,11 @@ function alPseudo(s, R, C){
   const rank = me === "w" ? 7 : 0, g = castleGeom(8);
   if(p[1] === "k" && R === rank && C === g.kingCol){
     // Enroque de Alicia (reglas del Tablero): no hay jaque, así que solo cuenta el camino en A, donde el rey camina. El rey cruza al espejo (su casilla de llegada
-    // debe estar libre allí) y la torre se queda en A.
+    // debe estar libre allí) y la torre se queda en A (y su casilla de llegada también debe estar libre en el espejo: 2.520, antes borraba la pieza que hubiera allí).
     const kr = me === "w" ? "K" : "k", qr = me === "w" ? "Q" : "q", mundoT = c => b.al[rank + "," + c] ? 1 : 0;
-    if(s.castle[kr] && b[rank][g.ksRook] === me + "r" && mundoT(g.ksRook) === w && betweenEmpty(proj, rank, g.kingCol, g.ksRook) && !b[rank][g.ksKingTo])
+    if(s.castle[kr] && b[rank][g.ksRook] === me + "r" && mundoT(g.ksRook) === w && betweenEmpty(proj, rank, g.kingCol, g.ksRook) && !b[rank][g.ksKingTo] && !b[rank][g.ksRookTo])
       out.push({ from: [R, C], to: [rank, g.ksKingTo], capture: null, castle: "K" });
-    if(s.castle[qr] && b[rank][g.qsRook] === me + "r" && mundoT(g.qsRook) === w && betweenEmpty(proj, rank, g.qsRook, g.kingCol) && !b[rank][g.qsKingTo])
+    if(s.castle[qr] && b[rank][g.qsRook] === me + "r" && mundoT(g.qsRook) === w && betweenEmpty(proj, rank, g.qsRook, g.kingCol) && !b[rank][g.qsKingTo] && !b[rank][g.qsRookTo])
       out.push({ from: [R, C], to: [rank, g.qsKingTo], capture: null, castle: "Q" });
   }
   return out;
@@ -8056,6 +8056,374 @@ function alApply(s, mv){
   }
   n.ep = null;
   return n;
+}
+/* 2.520 · claudIA juega Alicia. Stockfish no conoce estas reglas (cada pieza solo ve su propio mundo), así que tiene su propio buscador.
+   alCore() es AUTOCONTENIDO: no toca nada de la página, para poder correr dentro de un Worker (se manda como texto). Casilla = fila*8 + columna (fila 0 = octava, como la página).
+   pc[s]: pieza con signo (+blancas, −negras; 1 P, 2 C, 3 A, 4 T, 5 D, 6 R). wd[s]: mundo de la pieza (0 = A, 1 = espejo).
+   Reglas (idénticas a alPseudo/alApply de la página; tests/alicia_claudia.smoke.js lo comprueba con conteos de jugadas y partidas al azar):
+   · cada pieza ataca, bloquea y es capturada SOLO en su mundo; al moverse pasa al otro mundo, donde su casilla de llegada debe estar libre (al capturar lo está siempre);
+   · sin jaque: se gana capturando al rey, y quien se queda sin jugadas pierde; sin captura al paso; el enroque solo mira el camino del rey en su mundo. */
+function alCore(){
+  "use strict";
+  const MATE = 30000, INF = 32001;
+  const VAL = [0, 100, 320, 330, 500, 900, 0];
+  const PST = [null,
+    [0,0,0,0,0,0,0,0, 50,50,50,50,50,50,50,50, 10,10,20,30,30,20,10,10, 5,5,10,25,25,10,5,5, 0,0,0,20,20,0,0,0, 5,-5,-10,0,0,-10,-5,5, 5,10,10,-20,-20,10,10,5, 0,0,0,0,0,0,0,0],
+    [-50,-40,-30,-30,-30,-30,-40,-50, -40,-20,0,0,0,0,-20,-40, -30,0,10,15,15,10,0,-30, -30,5,15,20,20,15,5,-30, -30,0,15,20,20,15,0,-30, -30,5,10,15,15,10,5,-30, -40,-20,0,5,5,0,-20,-40, -50,-40,-30,-30,-30,-30,-40,-50],
+    [-20,-10,-10,-10,-10,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,10,10,5,0,-10, -10,5,5,10,10,5,5,-10, -10,0,10,10,10,10,0,-10, -10,10,10,10,10,10,10,-10, -10,5,0,0,0,0,5,-10, -20,-10,-10,-10,-10,-10,-10,-20],
+    [0,0,0,0,0,0,0,0, 5,10,10,10,10,10,10,5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, 0,0,0,5,5,0,0,0],
+    [-20,-10,-10,-5,-5,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,5,5,5,0,-10, -5,0,5,5,5,5,0,-5, 0,0,5,5,5,5,0,-5, -10,5,5,5,5,5,0,-10, -10,0,5,0,0,0,0,-10, -20,-10,-10,-5,-5,-10,-10,-20],
+    [-30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -20,-30,-30,-40,-40,-30,-30,-20, -10,-20,-20,-20,-20,-20,-20,-10, 20,20,0,0,0,0,20,20, 20,30,10,0,0,10,30,20]
+  ];
+  const KEG = [-50,-40,-30,-20,-20,-30,-40,-50, -30,-20,-10,0,0,-10,-20,-30, -30,-10,20,30,30,20,-10,-30, -30,-10,30,40,40,30,-10,-30, -30,-10,30,40,40,30,-10,-30, -30,-10,20,30,30,20,-10,-30, -30,-30,0,0,0,0,-30,-30, -50,-30,-30,-30,-30,-30,-30,-50];
+  // geometría
+  const KN = [], KG = [], RAYS = [];
+  const DIRS = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];   // 0-3 torre, 4-7 alfil
+  for(let s = 0; s < 64; s++){
+    const r = s >> 3, c = s & 7; KN[s] = []; KG[s] = []; RAYS[s] = [];
+    for(const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]){ const rr = r + dr, cc = c + dc; if(rr >= 0 && rr < 8 && cc >= 0 && cc < 8) KN[s].push(rr * 8 + cc); }
+    for(let dr = -1; dr <= 1; dr++) for(let dc = -1; dc <= 1; dc++){ if(!dr && !dc) continue; const rr = r + dr, cc = c + dc; if(rr >= 0 && rr < 8 && cc >= 0 && cc < 8) KG[s].push(rr * 8 + cc); }
+    for(const [dr, dc] of DIRS){ const ray = []; let rr = r + dr, cc = c + dc; while(rr >= 0 && rr < 8 && cc >= 0 && cc < 8){ ray.push(rr * 8 + cc); rr += dr; cc += dc; } RAYS[s].push(ray); }
+  }
+  // estado
+  const pc = new Int8Array(64), wd = new Uint8Array(64);
+  let side = 1, castle = 0, half = 0, hLo = 0, hHi = 0;
+  const kingSq = [-1, -1];
+  // Zobrist
+  let seed = 0x2545F491;
+  const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return seed | 0; };
+  const ZLo = new Int32Array(13 * 2 * 64), ZHi = new Int32Array(13 * 2 * 64), CLo = new Int32Array(16), CHi = new Int32Array(16);
+  for(let i = 0; i < ZLo.length; i++){ ZLo[i] = rnd(); ZHi[i] = rnd(); }
+  for(let i = 0; i < 16; i++){ CLo[i] = rnd(); CHi[i] = rnd(); }
+  const SLo = rnd(), SHi = rnd();
+  const zi = (p, w, s) => ((p + 6) * 2 + w) * 64 + s;
+  function fullHash(){
+    let lo = 0, hi = 0;
+    for(let s = 0; s < 64; s++) if(pc[s]){ const k = zi(pc[s], wd[s], s); lo ^= ZLo[k]; hi ^= ZHi[k]; }
+    lo ^= CLo[castle]; hi ^= CHi[castle]; if(side < 0){ lo ^= SLo; hi ^= SHi; }
+    hLo = lo; hHi = hi;
+  }
+  // pila de jugadas
+  const MAXP = 128, MV = [], SC = [];
+  for(let i = 0; i < MAXP; i++){ MV.push(new Int32Array(300)); SC.push(new Int32Array(300)); }
+  const uP = new Int8Array(MAXP), uW = new Uint8Array(MAXP), uCap = new Int8Array(MAXP), uCast = new Uint8Array(MAXP), uHalf = new Int16Array(MAXP);
+  const uLo = new Int32Array(MAXP), uHi = new Int32Array(MAXP), uK0 = new Int8Array(MAXP), uK1 = new Int8Array(MAXP);
+  let sp = 0, kcap = false;
+  let nodes = 0, stop = false, deadline = 0, noiseAmp = 0, base = 0;
+  const PH = new Int32Array(1024);
+  const hist = new Int32Array(64 * 300), killers = new Int32Array(MAXP * 2);
+  const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+
+  function gen(ply, qonly){
+    const L = MV[ply], S = SC[ply]; let n = 0; kcap = false;
+    const col = side, w0 = col > 0;
+    for(let s = 0; s < 64; s++){
+      const p = pc[s]; if(!p || (p > 0) !== w0) continue;
+      const w = wd[s], a = p > 0 ? p : -p;
+      if(a === 1){
+        const r = s >> 3, c = s & 7, dir = w0 ? -8 : 8, t1 = s + dir, promoRow = w0 ? 0 : 7, startRow = w0 ? 6 : 1, isPro = (t1 >> 3) === promoRow;
+        if(!qonly || isPro){
+          if(pc[t1] === 0){
+            if(isPro){ for(let k = 5; k >= 2; k--){ L[n] = s | (t1 << 6) | (k << 12); S[n++] = 15000 + k; } }
+            else if(!qonly){ L[n] = s | (t1 << 6); S[n++] = hist[s * 64 + t1]; }
+          }
+        }
+        if(!qonly && r === startRow && (pc[t1] === 0 || wd[t1] !== w)){ const t2 = t1 + dir; if(pc[t2] === 0){ L[n] = s | (t2 << 6); S[n++] = hist[s * 64 + t2]; } }
+        for(let dc = -1; dc <= 1; dc += 2){
+          const cc = c + dc; if(cc < 0 || cc > 7) continue;
+          const t = t1 + dc, q = pc[t];
+          if(q !== 0 && wd[t] === w && (q > 0) !== w0){
+            const qa = q > 0 ? q : -q; if(qa === 6) kcap = true;
+            const sc = 20000 + VAL[qa] * 10 - 1;
+            if(isPro){ for(let k = 5; k >= 2; k--){ L[n] = s | (t << 6) | (k << 12); S[n++] = sc + k; } }
+            else { L[n] = s | (t << 6); S[n++] = sc; }
+          }
+        }
+      } else if(a === 2 || a === 6){
+        const T = a === 2 ? KN[s] : KG[s];
+        for(let i = 0; i < T.length; i++){
+          const t = T[i], q = pc[t];
+          if(q === 0){ if(!qonly){ L[n] = s | (t << 6); S[n++] = hist[s * 64 + t]; } }
+          else if(wd[t] === w && (q > 0) !== w0){ const qa = q > 0 ? q : -q; if(qa === 6) kcap = true; L[n] = s | (t << 6); S[n++] = 20000 + VAL[qa] * 10 - a; }
+        }
+        if(a === 6 && !qonly){
+          const row = w0 ? 7 : 0, e = row * 8 + 4;
+          if(s === e){
+            const mk = w0 ? 1 : 4, mq = w0 ? 2 : 8, rk = w0 ? 4 : -4;
+            // corto: torre en h, f y g libres en el mundo del rey (el otro mundo no cuenta), g y f libres del todo (el rey cae en g del otro mundo y la torre en f de A)
+            if((castle & mk) && pc[e + 3] === rk && wd[e + 3] === w && (pc[e + 1] === 0 || wd[e + 1] !== w) && (pc[e + 2] === 0 || wd[e + 2] !== w) && pc[e + 2] === 0 && pc[e + 1] === 0){ L[n] = s | ((e + 2) << 6) | (1 << 15); S[n++] = 100; }
+            if((castle & mq) && pc[e - 4] === rk && wd[e - 4] === w && (pc[e - 1] === 0 || wd[e - 1] !== w) && (pc[e - 2] === 0 || wd[e - 2] !== w) && (pc[e - 3] === 0 || wd[e - 3] !== w) && pc[e - 2] === 0 && pc[e - 1] === 0){ L[n] = s | ((e - 2) << 6) | (2 << 15); S[n++] = 100; }
+          }
+        }
+      } else {
+        const d0 = a === 4 ? 0 : a === 3 ? 4 : 0, d1 = a === 4 ? 4 : 8, R = RAYS[s];
+        for(let d = d0; d < d1; d++){
+          const ray = R[d];
+          for(let i = 0; i < ray.length; i++){
+            const t = ray[i], q = pc[t];
+            if(q === 0){ if(!qonly){ L[n] = s | (t << 6); S[n++] = hist[s * 64 + t]; } continue; }
+            if(wd[t] !== w) continue;   // pieza del otro mundo: se atraviesa
+            if((q > 0) !== w0){ const qa = q > 0 ? q : -q; if(qa === 6) kcap = true; L[n] = s | (t << 6); S[n++] = 20000 + VAL[qa] * 10 - a; }
+            break;
+          }
+        }
+      }
+    }
+    return n;
+  }
+  function xr(p, w, s){ const k = zi(p, w, s); hLo ^= ZLo[k]; hHi ^= ZHi[k]; }
+  function make(m){
+    const f = m & 63, t = (m >> 6) & 63, pr = (m >> 12) & 7, ca = (m >> 15) & 3;
+    const p = pc[f], w = wd[f], col = p > 0 ? 1 : -1, a = p > 0 ? p : -p, cap = pc[t];
+    uP[sp] = p; uW[sp] = w; uCap[sp] = cap; uCast[sp] = castle; uHalf[sp] = half; uLo[sp] = hLo; uHi[sp] = hHi; uK0[sp] = kingSq[0]; uK1[sp] = kingSq[1]; sp++;
+    half = (a === 1 || cap) ? 0 : half + 1;
+    xr(p, w, f); if(cap) xr(cap, w, t);
+    pc[f] = 0; wd[f] = 0;
+    const np = pr ? col * pr : p;
+    pc[t] = np; wd[t] = 1 - w; xr(np, 1 - w, t);
+    if(ca){
+      const row = col > 0 ? 7 : 0, rf = ca === 1 ? row * 8 + 7 : row * 8, rt = ca === 1 ? row * 8 + 5 : row * 8 + 3, rk = pc[rf];
+      xr(rk, w, rf); pc[rf] = 0; wd[rf] = 0; pc[rt] = rk; wd[rt] = 0; xr(rk, 0, rt);
+    }
+    const oc = castle;
+    if(a === 6){ castle &= col > 0 ? ~3 : ~12; kingSq[col > 0 ? 0 : 1] = t; }
+    if(f === 56 || t === 56) castle &= ~2; if(f === 63 || t === 63) castle &= ~1; if(f === 0 || t === 0) castle &= ~8; if(f === 7 || t === 7) castle &= ~4;
+    if(cap){ const ca2 = cap > 0 ? cap : -cap; if(ca2 === 6) kingSq[cap > 0 ? 0 : 1] = -1; }
+    if(oc !== castle){ hLo ^= CLo[oc] ^ CLo[castle]; hHi ^= CHi[oc] ^ CHi[castle]; }
+    hLo ^= SLo; hHi ^= SHi; side = -side;
+  }
+  function unmake(m){
+    const f = m & 63, t = (m >> 6) & 63, ca = (m >> 15) & 3;
+    sp--; const p = uP[sp], w = uW[sp], cap = uCap[sp];
+    side = -side; castle = uCast[sp]; half = uHalf[sp]; hLo = uLo[sp]; hHi = uHi[sp]; kingSq[0] = uK0[sp]; kingSq[1] = uK1[sp];
+    if(ca){
+      const row = p > 0 ? 7 : 0, rf = ca === 1 ? row * 8 + 7 : row * 8, rt = ca === 1 ? row * 8 + 5 : row * 8 + 3, rk = pc[rt];
+      pc[rt] = 0; wd[rt] = 0; pc[rf] = rk; wd[rf] = w;
+    }
+    pc[t] = cap; wd[t] = cap ? w : 0;
+    pc[f] = p; wd[f] = w;
+  }
+  function evaluate(){
+    let sc = 0, mat = 0;
+    for(let s = 0; s < 64; s++){
+      const p = pc[s]; if(!p) continue;
+      const a = p > 0 ? p : -p, idx = p > 0 ? s : (((7 - (s >> 3)) << 3) | (s & 7));
+      let x = VAL[a];
+      if(a !== 6) x += PST[a][idx]; else x += 0;
+      if(a > 1 && a < 6) mat += VAL[a];
+      sc += p > 0 ? x : -x;
+    }
+    // rey: seguro al principio, activo al final
+    for(let k = 0; k < 2; k++){
+      const s = kingSq[k]; if(s < 0) continue;
+      const idx = k === 0 ? s : (((7 - (s >> 3)) << 3) | (s & 7)), v = mat < 1400 ? KEG[idx] : (PST[6][idx] >> 1);
+      sc += k === 0 ? v : -v;
+    }
+    sc = side > 0 ? sc : -sc;
+    sc += 8;
+    if(noiseAmp){ const z = Math.imul(hLo ^ (hLo >>> 15), 0x2c1b3c6d); sc += ((z >>> 8) % (2 * noiseAmp + 1)) - noiseAmp; }
+    return sc;
+  }
+  // tabla de transposición
+  const TB = 18, TN = 1 << TB, TM = TN - 1;
+  const tKey = new Int32Array(TN), tChk = new Int32Array(TN), tMove = new Int32Array(TN), tScore = new Int32Array(TN), tDepth = new Int8Array(TN), tFlag = new Int8Array(TN);
+  function repeated(ply){
+    const i0 = base + ply; let lim = i0 - half; if(lim < 0) lim = 0;
+    for(let i = i0 - 2; i >= lim; i -= 2) if(PH[i] === hLo) return true;
+    return false;
+  }
+  function pick(ply, n, i){
+    const S = SC[ply], L = MV[ply]; let b = i;
+    for(let j = i + 1; j < n; j++) if(S[j] > S[b]) b = j;
+    if(b !== i){ const ts = S[i]; S[i] = S[b]; S[b] = ts; const tm = L[i]; L[i] = L[b]; L[b] = tm; }
+    return L[i];
+  }
+  function qsearch(alpha, beta, ply){
+    if((++nodes & 1023) === 0 && now() > deadline) stop = true;
+    if(stop) return 0;
+    if(kingSq[side > 0 ? 0 : 1] < 0) return -MATE + ply;
+    const n = gen(ply, true);
+    if(kcap) return MATE - ply - 1;
+    const stand = evaluate();
+    if(ply >= MAXP - 4 || stand >= beta) return stand;
+    if(stand > alpha) alpha = stand;
+    for(let i = 0; i < n; i++){
+      const m = pick(ply, n, i), t = (m >> 6) & 63, pr = (m >> 12) & 7, q = pc[t], qa = q > 0 ? q : -q;
+      if(!pr && stand + VAL[qa] + 200 < alpha) continue;
+      make(m); const sc = -qsearch(-beta, -alpha, ply + 1); unmake(m);
+      if(stop) return 0;
+      if(sc > stand && sc > alpha){ alpha = sc; if(alpha >= beta) return sc; }
+    }
+    return alpha;
+  }
+  function search(depth, alpha, beta, ply, isPv){
+    if((++nodes & 1023) === 0 && now() > deadline) stop = true;
+    if(stop) return 0;
+    if(kingSq[side > 0 ? 0 : 1] < 0) return -MATE + ply;
+    PH[base + ply] = hLo;
+    if(ply > 0){ if(half >= 100 || repeated(ply)) return 0; }
+    if(depth <= 0) return qsearch(alpha, beta, ply);
+    if(ply >= MAXP - 4) return evaluate();
+    const idx = hLo & TM; let ttMove = 0;
+    if(tKey[idx] === hLo && tChk[idx] === hHi){
+      ttMove = tMove[idx];
+      if(!isPv && tDepth[idx] >= depth){
+        let s = tScore[idx]; if(s > MATE - 200) s -= ply; else if(s < -MATE + 200) s += ply;
+        const fl = tFlag[idx];
+        if(fl === 0 || (fl === 1 && s >= beta) || (fl === 2 && s <= alpha)) return s;
+      }
+    }
+    const n = gen(ply, false);
+    if(kcap) return MATE - ply - 1;
+    if(n === 0) return -MATE + ply;
+    const L = MV[ply], S = SC[ply], k1 = killers[ply * 2], k2 = killers[ply * 2 + 1];
+    for(let i = 0; i < n; i++){ const m = L[i]; if(m === ttMove) S[i] = 1000000; else if(S[i] < 20000){ if(m === k1) S[i] = 19000; else if(m === k2) S[i] = 18000; } }
+    const alpha0 = alpha; let best = -INF, bestM = 0;
+    for(let i = 0; i < n; i++){
+      const m = pick(ply, n, i), quiet = S[i] < 15000;
+      make(m);
+      let sc;
+      if(i === 0) sc = -search(depth - 1, -beta, -alpha, ply + 1, isPv);
+      else {
+        const red = (quiet && depth >= 3 && i >= 6 && !isPv) ? 1 : 0;
+        sc = -search(depth - 1 - red, -alpha - 1, -alpha, ply + 1, false);
+        if(sc > alpha && red) sc = -search(depth - 1, -alpha - 1, -alpha, ply + 1, false);
+        if(sc > alpha && sc < beta) sc = -search(depth - 1, -beta, -alpha, ply + 1, true);
+      }
+      unmake(m);
+      if(stop) return 0;
+      if(sc > best){
+        best = sc; bestM = m;
+        if(sc > alpha){
+          alpha = sc;
+          if(ply === 0){ rootBest = m; rootScore = sc; }
+          if(alpha >= beta){
+            if(quiet){ if(killers[ply * 2] !== m){ killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = m; } const hi = (m & 63) * 64 + ((m >> 6) & 63); hist[hi] = Math.min(hist[hi] + depth * depth, 9000); }
+            break;
+          }
+        }
+      }
+    }
+    if(!stop){
+      let s = best; if(s > MATE - 200) s += ply; else if(s < -MATE + 200) s -= ply;
+      tKey[idx] = hLo; tChk[idx] = hHi; tMove[idx] = bestM; tScore[idx] = s; tDepth[idx] = depth; tFlag[idx] = best <= alpha0 ? 2 : best >= beta ? 1 : 0;
+    }
+    return best;
+  }
+  let rootBest = 0, rootScore = 0;
+  function perft(d){
+    const n = gen(sp, false); if(d === 1) return n;
+    let t = 0; const ply = sp; const L = MV[ply];
+    const mm = new Int32Array(n); for(let i = 0; i < n; i++) mm[i] = L[i];
+    for(let i = 0; i < n; i++){ make(mm[i]); t += perft(d - 1); unmake(mm[i]); }
+    return t;
+  }
+  return {
+    // o: {pc[64], wd[64], side(1|-1), castle(bits 1=K 2=Q 4=k 8=q), half, hist:[{pc,wd,side,castle}] posiciones anteriores}
+    load(o){
+      pc.set(o.pc); wd.set(o.wd); side = o.side; castle = o.castle; half = o.half || 0; sp = 0;
+      kingSq[0] = kingSq[1] = -1;
+      for(let s = 0; s < 64; s++){ if(pc[s] === 6) kingSq[0] = s; if(pc[s] === -6) kingSq[1] = s; }
+      fullHash();
+      base = 0;
+      if(o.hist){
+        const keep = o.hist.slice(-Math.min(o.hist.length, 120)), sv = [pc.slice(), wd.slice(), side, castle, hLo, hHi];
+        for(const h of keep){ pc.set(h.pc); wd.set(h.wd); side = h.side; castle = h.castle; fullHash(); PH[base++] = hLo; }
+        pc.set(sv[0]); wd.set(sv[1]); side = sv[2]; castle = sv[3]; hLo = sv[4]; hHi = sv[5];
+      }
+    },
+    dump(){ return { pc: Array.from(pc), wd: Array.from(wd), side, castle, half, hash: hLo }; },
+    perft(d){ return perft(d); },
+    play(m){ make(m); }, undo(m){ unmake(m); },
+    list(){ const n = gen(0, false), o = []; for(let i = 0; i < n; i++) o.push(MV[0][i]); return o; },
+    checkHash(){ const a = hLo, b = hHi; fullHash(); const ok = a === hLo && b === hHi; return ok; },
+    evaluate(){ return evaluate(); },
+    count(){ return gen(0, false); },
+    // o: {depth, ms, noise}
+    search(o){
+      const t0 = now(); deadline = t0 + (o.ms || 1000); stop = false; nodes = 0; noiseAmp = o.noise || 0;
+      tKey.fill(0); hist.fill(0); killers.fill(0); sp = 0;
+      const n0 = gen(0, false); const root = []; for(let i = 0; i < n0; i++) root.push(MV[0][i]);
+      if(!root.length) return { move: 0, none: true, score: -MATE, depth: 0, nodes: 0, ms: 0 };
+      let bestMove = root[0], bestScore = 0, done = 0;
+      const maxD = Math.max(1, Math.min(o.depth || 4, 30));
+      for(const m of root){ const q = pc[(m >> 6) & 63]; if(q && (q > 0) !== (side > 0) && (q > 0 ? q : -q) === 6) return { move: m, score: MATE - 1, depth: 1, nodes: 0, ms: 0, king: true }; }   // puede capturar al rey: gana (la búsqueda lo ve, pero en la raíz habría que anotar CUÁL jugada)
+      if(root.length === 1) return { move: root[0], score: 0, depth: 0, nodes: 0, ms: 0, only: true };
+      for(let d = 1; d <= maxD; d++){
+        rootBest = 0;
+        const sc = search(d, -INF, INF, 0, true);
+        if(stop && !rootBest) break;
+        if(rootBest){ bestMove = rootBest; bestScore = rootScore; done = d; }
+        if(stop) break;
+        if(Math.abs(sc) > MATE - 200) break;
+        if(now() > deadline) break;
+      }
+      return { move: bestMove, score: bestScore, depth: done, nodes, ms: Math.round(now() - t0) };
+    },
+    decode(m){ return { fr: (m & 63) >> 3, fc: m & 7, tr: ((m >> 6) & 63) >> 3, tc: (m >> 6) & 7, promo: (m >> 12) & 7, castle: (m >> 15) & 3 }; },
+    encode(fr, fc, tr, tc, promo, castleK){ return (fr * 8 + fc) | ((tr * 8 + tc) << 6) | ((promo || 0) << 12) | ((castleK || 0) << 15); }
+  };
+}
+
+const AL_PROMO = { 2: "n", 3: "b", 4: "r", 5: "q" };
+function alSerialize(s){   // la posición en el formato del motor de claudIA (alCore)
+  const pc = new Int8Array(64), wd = new Uint8Array(64), b = s.board;
+  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){ const p = b[r][c]; if(!p) continue; const t = "pnbrqk".indexOf(p[1]) + 1; pc[r * 8 + c] = p[0] === "w" ? t : -t; wd[r * 8 + c] = b.al[r + "," + c] ? 1 : 0; }
+  return { pc, wd, side: s.turn === "w" ? 1 : -1, castle: (s.castle.K ? 1 : 0) | (s.castle.Q ? 2 : 0) | (s.castle.k ? 4 : 0) | (s.castle.q ? 8 : 0), half: s.half || 0 };
+}
+function alCfg(level){   // profundidad, tiempo y «ruido» de la evaluación por nivel. SIN CALIBRAR contra personas: solo medido en simulación (tests/alicia_nivel.sim.js)
+  if(level <= 0) return { depth: 1, ms: 200, noise: 120 };
+  if(level <= 5) return { depth: 2, ms: 400, noise: 70 };
+  if(level <= 10) return { depth: 3, ms: 800, noise: 35 };
+  if(level <= 15) return { depth: 4, ms: 1200, noise: 15 };
+  if(level <= 20) return { depth: 6, ms: 1600, noise: 0 };
+  return { depth: 8, ms: 2400, noise: 0 };
+}
+var alWorker = null, alWorkerReq = 0, alWorkerCb = null, alMainEngine = null;
+function alWorkerSrc(){ return "const alCore = " + alCore.toString() + ";\nconst E = alCore();\nonmessage = function(e){ const d = e.data; E.load(d.pos); const r = E.search(d.cfg); postMessage({ id: d.id, r: r, d: r.move ? E.decode(r.move) : null }); };"; }
+function alAsk(msg, cb){   // pregunta al Worker; si no se pudiera crear, el mismo motor corre en la página (con menos tiempo para no congelarla)
+  alWorkerCb = { id: msg.id, fn: cb };
+  try{
+    if(!alWorker){
+      alWorker = new Worker(URL.createObjectURL(new Blob([alWorkerSrc()], { type: "application/javascript" })));
+      alWorker.onmessage = e => { if(alWorkerCb && e.data.id === alWorkerCb.id){ const c = alWorkerCb; alWorkerCb = null; c.fn(e.data); } };
+      alWorker.onerror = () => { try{ alWorker.terminate(); }catch(x){} alWorker = null; const c = alWorkerCb; alWorkerCb = null; if(c) c.fn(null); };
+    }
+    alWorker.postMessage(msg);
+  }catch(x){
+    alWorker = null;
+    setTimeout(() => {
+      try{
+        if(!alMainEngine) alMainEngine = alCore();
+        alMainEngine.load(msg.pos); const r = alMainEngine.search(Object.assign({}, msg.cfg, { ms: Math.min(msg.cfg.ms, 500), depth: Math.min(msg.cfg.depth, 4) }));
+        const c = alWorkerCb; alWorkerCb = null; if(c) c.fn({ id: msg.id, r, d: r.move ? alMainEngine.decode(r.move) : null });
+      }catch(y){ const c = alWorkerCb; alWorkerCb = null; if(c) c.fn(null); }
+    }, 30);
+  }
+}
+function alMachineStart(pos, fen, level){   // 2.520 · claudIA juega Alicia
+  const st = L().states, cur = L().cursor, hist = [];
+  for(let i = Math.max(0, cur - Math.min(pos.half || 0, 100)); i < cur; i++) hist.push(alSerialize(st[i]));
+  const msg = { id: ++alWorkerReq, pos: Object.assign(alSerialize(pos), { hist }), cfg: alCfg(level) };
+  const nLegal = legalMoves(pos).length;
+  alAsk(msg, res => {
+    machineForFEN = null;
+    let mv = null;
+    try{
+      if(res && res.d){
+        const d = res.d, pr = d.promo ? AL_PROMO[d.promo] : null, ca = d.castle === 1 ? "K" : d.castle === 2 ? "Q" : null;
+        mv = legalMoves(pos).find(m => m.from[0] === d.fr && m.from[1] === d.fc && m.to[0] === d.tr && m.to[1] === d.tc && (m.promo || null) === pr && (m.castle || null) === ca);
+      }
+    }catch(x){}
+    if(!mv){ const legal = legalMoves(pos); mv = legal[Math.floor(Math.random() * legal.length)]; }   // red de seguridad: si el motor fallara, juega algo legal
+    setTimeout(() => {
+      machineThinking = false;
+      const p2 = liveState();
+      updateMachineUI(variantOf(p2.board));
+      if(!vsMachine || !atLive() || toFEN(p2) !== fen || game.result){ setTimeout(maybeMachineMove, 50); return; }
+      if(mv) commitMove(mv);
+    }, machineHumanPause(nLegal));
+  });
 }
 const FIL_OFFS = [[2,2],[2,-2],[-2,2],[-2,-2]];
 const _shatCache = new WeakMap();
@@ -15232,7 +15600,6 @@ function switchVariant(target){
   darkReveal = false;
   // 2.142: CLAUDIA ya juega Dark a ciegas, así que cambiar a Dark conserva al rival elegido (antes se apagaba)
   newGame(VARIANT_START[target], keepMeta);
-  if(target === "alicia" && vsMachine && !liveGame && !retoActive){ vsMachine = false; persistMachinePrefs(); try{ applyAutoNames(); }catch(e){} }   // 2.513: por ahora Alicia es de dos jugadores (claudIA aún no sabe)
   if(target === "throneless" && !vsMachine && !liveGame && !retoActive){ vsMachine = true; persistMachinePrefs(); try{ applyAutoNames(); }catch(e){} }   // 2.430: el secreto vive en este aparato: solo contra CLAUDIA
   renderPalette();
   persist(); render();
@@ -15261,8 +15628,8 @@ const VARIANT_INFO = {
     "Mueves una pieza con sus reglas de siempre, en su tablero. Al terminar, pasa a la misma casilla del otro, que debe estar libre.",
     "Cada pieza solo ve a las de su tablero: ataca, bloquea y es capturada allí. Las del espejo se ven de cristal.",
     "Nadie te avisa del jaque ni te obliga a salir de él: si dejas a tu rey a tiro, te lo capturan y pierdes. Si tu rey está a tiro y ninguna jugada lo salva (cruzar al espejo cuenta), es mate. Quien se queda sin jugadas pierde.",
-    "No hay captura al paso. El enroque solo mira el tablero A: el rey cruza al espejo y la torre se queda en A.",
-    "Basada en Alice Chess, de V. R. Parton (1953), inspirada en «A través del espejo», de Lewis Carroll." ], note:"Por ahora, de dos jugadores en el mismo aparato. CLAUDIA, el Clan y el Oraculum todavía no la juegan." },
+    "No hay captura al paso. El enroque solo mira el tablero A: el rey cruza al espejo y la torre se queda en A (su casilla de llegada debe estar libre también en el espejo).",
+    "Basada en Alice Chess, de V. R. Parton (1953), inspirada en «A través del espejo», de Lewis Carroll." ], note:"Juega contra CLAUDIA o con otra persona en el mismo aparato. Todavía sin Clan, Reto ni Elo, y el Oraculum no la analiza." },
   gargola: { art:"gargola", hof:"gargola", rules:[
     "El ajedrez de siempre, más una gárgola de piedra que no es de nadie.",
     "Cada turno: mueve una pieza y después lleva la gárgola a otra casilla vacía.",
@@ -15499,13 +15866,13 @@ function updateVariantUI(variant){
   // Modo Maharajá — decisión explícita de Arthur, sin motor de análisis en
   // esta variante por ahora.
   const liveBlock = liveFocusActive();
-  const oracleOff = (vsMachine && currentMode === "play") || variant === "maharaja" || variant === "shatranj" || variant === "dark" || liveBlock;
+  const oracleOff = (vsMachine && currentMode === "play") || variant === "maharaja" || variant === "shatranj" || variant === "dark" || variant === "alicia" || liveBlock;
   const oSideSeg = document.getElementById("oracle-side");
   if(oSideSeg) oSideSeg.querySelectorAll("button").forEach(b => b.disabled = !!oracleOff);
   if(oracleOff){
     oracleAskBtn.disabled = true;
     if(!oracleForcedNote){ oracleResultEl.innerHTML = ""; clearArrow(); }
-    oracleNote(liveBlock ? "El Oraculum está desactivado durante las partidas en vivo." : (variant === "maharaja" ? "El Oraculum no está disponible en Modo Maharajá." : variant === "shatranj" ? "El Oraculum no está disponible en el Shatranj." : variant === "dark" ? "El Oraculum no está disponible en Dark Chess: analizaría el tablero completo y rompería la niebla." : "El Oraculum está desactivado mientras juegas contra la Máquina."));
+    oracleNote(liveBlock ? "El Oraculum está desactivado durante las partidas en vivo." : (variant === "maharaja" ? "El Oraculum no está disponible en Modo Maharajá." : variant === "shatranj" ? "El Oraculum no está disponible en el Shatranj." : variant === "alicia" ? "El Oraculum no analiza Alicia: sus reglas no son las del ajedrez corriente." : variant === "dark" ? "El Oraculum no está disponible en Dark Chess: analizaría el tablero completo y rompería la niebla." : "El Oraculum está desactivado mientras juegas contra la Máquina."));
     oracleForcedNote = true;
   } else if(oracleForcedNote){
     oracleAskBtn.disabled = false;
@@ -16953,7 +17320,6 @@ const RETO_TABLE = {
   dark:       { level: 15, label: "Dark Chess" },   // 2.144: CLAUDIA juega a ciegas (2.253: nivel Praeceptor)
   crazyhouse: { level: 10, label: "Asara" },   // 2.344: nivel 10 = Miles (1200 nominal). Medido SOLO en simulación (tests/asara_nivel.sim.js, reglas de 2.342): gana 12-0 a un jugador de a pie (el nivel 5 le iguala), 12-0 al nivel 5 y pierde 4-8 contra el 15; los saltos de 10 a 15 y de 15 a 20 son ≈ +120 Elo (no los +400 nominales). Sin medir contra humanos: ajustar con partidas reales.
   atomic:     { level: 15, label: "Atomic" },   // 2.388: nivel 15 = Praeceptor (1600 nominal), como las demás modalidades de escalón Club. Medido SOLO en simulación (tests/atomic_partidas.sim.js, con el ojo táctico de 2.373): el 10 gana 18-0 al 5; el 15 gana ~57 % al 10 (21-16); el 20 empata 4-4 con el 15, así que en Atomic la fuerza se aplana desde el 15. Sin medir contra humanos.
-  alicia: { level: 15, label: "Alicia" },   // 2.513: sin motor aún (dos jugadores)
   gargola: { level: 15, label: "The Gargoyle's Shadow" },   // 2.504: Fairy-Stockfish (regla del pato), nivel Praeceptor
   throneless: { level: 15, label: "The Throneless Queen" },   // 2.442: nivel 15, medido solo en simulación (tests/throneless_nivel.sim.js)
 };
@@ -18398,7 +18764,7 @@ function updateLiveBanner(){
 // en el banner de la partida en vivo, para poder confirmar de un vistazo que
 // AMBAS laptops corren el mismo código (GitHub Pages cachea 10 minutos y una
 // pestaña ya abierta sigue con el JS viejo hasta recargar).
-const BUILD_ID = "2.519 · 19-dic-2026 · Alicia: los tambores del jaque suenan solo cuando tu jugada crea la amenaza, no si el rey rival ya estaba a tiro";
+const BUILD_ID = "2.520 · 19-dic-2026 · claudIA juega Alicia (motor propio); el enroque ya no borra piezas del espejo; Alicia fuera del Reto; el Oraculum no la analiza";
 (function(){ const el = document.getElementById("build-stamp"); if(el) el.textContent = "Versión del Tablero: " + BUILD_ID; })();
 /* 2.87 · El rostro de CLAUDIA (ilustración de Arthur): recorte chico para el avatar y mayor para su tarjeta del Reto. */
 window.CLAUDIA_AV = "data:image/webp;base64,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";
@@ -21552,7 +21918,6 @@ function maybeMachineMove(){
   // CLAUDIA seguiría pidiendo/jugando una jugada más después de perder por
   // tiempo.
   if(!vsMachine || currentMode !== "play" || !atLive() || machineThinking || game.result) return;
-  if(liveState().board.al) return;   // 2.513: claudIA aún no juega Alicia
   // V172: modo entrenador — CLAUDIA espera mientras se evalúa tu jugada o hay una jugada roja pendiente.
   if(typeof trGate !== "undefined" && trGate){ if(trGate.ply === game.sans.length) return; trGate = null; }
   // Ronda "start/pausa" → generalizada en "Iniciar realmente inicia la
@@ -21609,6 +21974,7 @@ function maybeMachineMove(){
   machineThinking = true; machineT0 = Date.now();
   updateMachineUI(variant);
   machineForFEN = fen;
+  if(variant === "alicia"){ alMachineStart(pos, fen, levelAtRequest); return; }   // 2.520: motor propio (alCore)
   if(variant === "throneless"){ tqMachineStart(pos, fen, levelAtRequest); return; }   // 2.430
   if(usesFsf){
     fsfLoadError = null;
