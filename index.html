@@ -1137,6 +1137,9 @@
   #board .piece.rey-roto.n-face-r > .rr-b{ translate:-3.5% 1%; rotate:-2.6deg; }
   @media (prefers-reduced-motion: reduce){ #board .piece.rey-roto > *{ animation:none !important; } }
   /* 2.497 · La Gárgola */
+  /* 2.513 · Alicia: las piezas del espejo son de cristal (translúcidas, con un halo frío); las del mundo A, las de siempre */
+  .piece.espejo{ opacity:.66; filter:saturate(.55) brightness(1.18) drop-shadow(0 0 5px rgba(150,225,255,.95)) drop-shadow(0 0 1px rgba(255,255,255,.9)); }
+  body.relieve .piece.espejo{ filter:saturate(.55) brightness(1.18) drop-shadow(0 0 5px rgba(150,225,255,.95)); }
   .gargola{ position:absolute; left:0; top:0; width:100%; height:100%; z-index:4; pointer-events:none; }
   .gargola svg{ width:100%; height:100%; display:block; overflow:visible; filter:drop-shadow(0 3px 3px rgba(0,0,0,.65)); }
   .gargola .gg-parpado{ fill:#4b514a; stroke:#4b514a; stroke-width:1.5; stroke-linejoin:round; }
@@ -6422,6 +6425,7 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
                 <option value="atomic">Atomic</option>
                 <option value="throneless">The Throneless Queen</option>
                 <option value="gargola">The Gargoyle's Shadow</option>
+                <option value="alicia">Alicia</option>
                 <option value="dark">Dark Chess</option>
               </select>
               <label class="lib-label" for="club-compose-color" style="margin-top:8px">Tu color</label>
@@ -6479,6 +6483,7 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
                 <option value="atomic">Atomic</option>
                 <option value="throneless">The Throneless Queen</option>
                 <option value="gargola">The Gargoyle's Shadow</option>
+                <option value="alicia">Alicia</option>
                 <option value="dark">Dark Chess</option>
               </select>
               <label for="conv-clock">Reloj (opcional)</label>
@@ -6609,6 +6614,7 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
             <button type="button" id="variant-dark" class="vpick-opt" data-v="dark" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Dark Chess</strong><em>La niebla de guerra</em></span></button>
             <button type="button" id="variant-throneless" class="vpick-opt" data-v="throneless" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>The Throneless Queen</strong><em>La Corona Oculta</em></span></button>
             <button type="button" id="variant-gargola" class="vpick-opt" data-v="gargola" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>The Gargoyle's Shadow</strong><em>La piedra que no es de nadie</em></span></button>
+            <button type="button" id="variant-alicia" class="vpick-opt" data-v="alicia" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Alicia</strong><em>Al otro lado del espejo</em></span></button>
             <button type="button" id="variant-shatranj" class="vpick-opt" data-v="shatranj" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Shatranj</strong><em>El más antiguo</em></span></button>
           </div>
         </div>
@@ -9798,7 +9804,7 @@ let game, currentMode, flipped, selected, brush, autoTimer;
 let showLegalMoves = true;   // 2.340: interruptor «Mostrar jugadas legales» de La Armería
 const fogMaskCache = new Map(), fogMaskReady = new Set(), fogEndFx = new Map();
 // 2.126 · Cuaderno: interruptor por variante (2.148: todas) y estado en memoria
-const NB_VARIANTS = ["clasico", "capablanca", "maharaja", "amazonas", "shatranj", "seirawan", "crazyhouse", "atomic", "gargola", "dark"];   // 2.148: abierto a todas las modalidades (solo partidas en línea: hacen falta la partida y tu cuenta)
+const NB_VARIANTS = ["alicia", "clasico", "capablanca", "maharaja", "amazonas", "shatranj", "seirawan", "crazyhouse", "atomic", "gargola", "dark"];   // 2.148: abierto a todas las modalidades (solo partidas en línea: hacen falta la partida y tu cuenta)
 const nb = { id: null, kind: null, notes: new Map(), timers: new Map(), loading: false, status: "", statusErr: false };   // 2.122: máscaras de la niebla ya construidas / ya decodificadas
 let fogPrev = null, fogFxGame = null, fogPrevPieces = new Map(), fogPrevCur = -9; const fogFx = new Map(), pieceFx = new Map(), ghostFx = new Map();   // 2.134: ghostFx = piezas enemigas que acaban de esconderse en la niebla (se desvanecen)   // 2.118: niebla viva (ver render)
 try{ document.addEventListener("visibilitychange", () => document.documentElement.classList.toggle("tab-hidden", document.hidden)); }catch(e){}
@@ -13111,6 +13117,7 @@ function render(){
         const span = document.createElement("span");
         span.className = "piece " + p[0] + (FAIRY[p[1]] ? " fairy" : "") + (pos.board.zh && pos.board.zh.sl && pos.board.zh.sl[r + "," + c] ? " slave dm" + ((r * 3 + c) % 3) : "");   // 2.322: esclavo = pieza dañada (3 variantes de grietas según la casilla)
         span.innerHTML = pieceMarkup(p[1]);
+        if(pos.board.al && pos.board.al[r + "," + c]) span.classList.add("espejo");   // 2.513: Alicia, la pieza vive en el espejo (cristal)
         if(pos.board.tq){   // 2.430 · The Throneless Queen: solo su dueño ve la capucha de la Proscrita oculta; el desvelo la echa atrás
           const hq = pos.board.tq[p[0]];
           const tqElegida = p[1] === "p" && hq && hq[0] === r && hq[1] === c && tqViewer() === p[0];
@@ -14782,7 +14789,7 @@ document.getElementById("mode-free").onclick = () => setMode("free");
    más abajo), así que cargar un FEN, una partida de la Biblioteca o una
    del Salón de la Fama cambia de variante sola. Aquí solo arrancamos una
    posición inicial nueva en el ancho pedido. */
-const VARIANT_START = { clasico: START, capablanca: CAPABLANCA_START, maharaja: MAHARAJA_START, amazonas: AMAZONAS_START, shatranj: SHATRANJ_START, seirawan: SEIRAWAN_START, crazyhouse: ZH_START, atomic: ATOMIC_START, throneless: TQ_START, dark: DARK_START, gargola: GG_START };
+const VARIANT_START = { alicia: ALICIA_START, clasico: START, capablanca: CAPABLANCA_START, maharaja: MAHARAJA_START, amazonas: AMAZONAS_START, shatranj: SHATRANJ_START, seirawan: SEIRAWAN_START, crazyhouse: ZH_START, atomic: ATOMIC_START, throneless: TQ_START, dark: DARK_START, gargola: GG_START };
 /* V208 · «Entrar a la batalla» empieza SIEMPRE con ajedrez clásico en su posición inicial (en Partida), sin importar lo que hubiera quedado
    guardado de la visita anterior. Única excepción: un reto de CLAUDIA o una partida en vivo en curso, que no se deben pisar. */
 function startFreshClassic(){
@@ -15201,6 +15208,7 @@ function switchVariant(target){
   darkReveal = false;
   // 2.142: CLAUDIA ya juega Dark a ciegas, así que cambiar a Dark conserva al rival elegido (antes se apagaba)
   newGame(VARIANT_START[target], keepMeta);
+  if(target === "alicia" && vsMachine && !liveGame && !retoActive){ vsMachine = false; persistMachinePrefs(); try{ applyAutoNames(); }catch(e){} }   // 2.513: por ahora Alicia es de dos jugadores (claudIA aún no sabe)
   if(target === "throneless" && !vsMachine && !liveGame && !retoActive){ vsMachine = true; persistMachinePrefs(); try{ applyAutoNames(); }catch(e){} }   // 2.430: el secreto vive en este aparato: solo contra CLAUDIA
   renderPalette();
   persist(); render();
@@ -15215,6 +15223,7 @@ document.getElementById("variant-atomic").onclick = () => { if(variantOf(liveSta
 document.getElementById("variant-dark").onclick = () => { if(variantOf(liveState().board) !== "dark") switchVariant("dark"); };   // 2.103
 document.getElementById("dark-reveal").onclick = () => { darkReveal = !darkReveal; render(); };
 document.getElementById("variant-throneless").onclick = () => { if(variantOf(liveState().board) !== "throneless") switchVariant("throneless"); };   // 2.430
+document.getElementById("variant-alicia").onclick = () => { if(variantOf(liveState().board) !== "alicia") switchVariant("alicia"); };   // 2.513
 document.getElementById("variant-gargola").onclick = () => { if(variantOf(liveState().board) !== "gargola") switchVariant("gargola"); };   // 2.496
 document.getElementById("variant-shatranj").onclick = () => { if(variantOf(liveState().board) !== "shatranj") switchVariant("shatranj"); };
 
@@ -15223,6 +15232,13 @@ document.getElementById("variant-shatranj").onclick = () => { if(variantOf(liveS
 let oracleForcedNote = false;
 /* 2.394 · Cada variante: reglas en pocas líneas, nota de lo que hay disponible, ilustración del Sanctuarium (art) y la ficha donde se cuenta su historia (hof; det = abre «Su variante» dentro de la ficha del maestro). */
 const VARIANT_INFO = {
+  alicia: { rules:[
+    "Dos tableros, A y B. Empiezas en A; B (el espejo) está vacío.",
+    "Mueves una pieza con sus reglas de siempre, en su tablero. Al terminar, pasa a la misma casilla del otro, que debe estar libre.",
+    "Cada pieza solo ve a las de su tablero: ataca, bloquea y es capturada allí. Las del espejo se ven de cristal.",
+    "El jaque se mira en el tablero del rey: un rey puede huir de él cruzando al espejo, y se puede tapar con una pieza que llegue desde el otro.",
+    "No hay captura al paso. El enroque sí, con rey y torre pasando al espejo.",
+    "Basada en Alice Chess, de V. R. Parton (1953), inspirada en «A través del espejo», de Lewis Carroll." ], note:"Por ahora, de dos jugadores en el mismo aparato. CLAUDIA, el Clan y el Oraculum todavía no la juegan." },
   gargola: { art:"gargola", hof:"gargola", rules:[
     "El ajedrez de siempre, más una gárgola de piedra que no es de nadie.",
     "Cada turno: mueve una pieza y después lleva la gárgola a otra casilla vacía.",
@@ -15385,7 +15401,7 @@ function updateModalityGuideUI(){
   const $ = id => document.getElementById(id);
   const free = currentMode === "free";
   let v = "clasico"; try{ v = variantOf(liveState().board); }catch(e){}
-  const VN = { clasico:"Clásico", capablanca:"Capablanca", maharaja:"Maharajá", amazonas:"Amazonas", shatranj:"Shatranj", seirawan:"Seirawan", crazyhouse:"Asara", atomic:"Atomic", throneless:"The Throneless Queen", gargola:"The Gargoyle's Shadow", dark:"Dark Chess" };
+  const VN = { alicia:"Alicia", clasico:"Clásico", capablanca:"Capablanca", maharaja:"Maharajá", amazonas:"Amazonas", shatranj:"Shatranj", seirawan:"Seirawan", crazyhouse:"Asara", atomic:"Atomic", throneless:"The Throneless Queen", gargola:"The Gargoyle's Shadow", dark:"Dark Chess" };
   if($("mode-hint")) $("mode-hint").textContent = free
     ? "Coloca y mueve las piezas para montar una posición. Copia su FEN para compartirla, o pulsa «Jugar desde esta posición»."
     : "Partida con turnos, jugadas anotadas y, si quieres, reloj.";
@@ -15444,6 +15460,8 @@ function updateVariantUI(variant){
   if(btnDark) btnDark.setAttribute("aria-pressed", String(variant === "dark"));   // 2.103
   const btnTq = document.getElementById("variant-throneless");
   if(btnTq) btnTq.setAttribute("aria-pressed", String(variant === "throneless"));   // 2.430
+  const btnAl = document.getElementById("variant-alicia");
+  if(btnAl) btnAl.setAttribute("aria-pressed", String(variant === "alicia"));   // 2.513
   const btnGg = document.getElementById("variant-gargola");
   if(btnGg) btnGg.setAttribute("aria-pressed", String(variant === "gargola"));   // 2.496
   const dkRev = document.getElementById("dark-reveal");
@@ -15708,7 +15726,7 @@ sb.auth.getSession().then(({ data }) => {
    conecta la partida creada al tablero en vivo — aceptar un reto solo crea
    la fila en `games` con status "en_curso"; jugarla de verdad llega en el
    paso 4 (sincronización por Realtime). */
-const VARIANT_LABEL = { gargola: "The Gargoyle's Shadow", clasico: "Clásico", capablanca: "Capablanca", maharaja: "Maharajá", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
+const VARIANT_LABEL = { alicia: "Alicia", gargola: "The Gargoyle's Shadow", clasico: "Clásico", capablanca: "Capablanca", maharaja: "Maharajá", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
 
 const clubPanelEl = document.getElementById("panel-club");
 const clubJoinerEl = document.getElementById("club-joiner");
@@ -16805,7 +16823,7 @@ const ACH_INFO = {
   reto_claudia_club:   { icon: "\u{1F916}", name: "Reto CLAUDIA · Praeceptor",   rule: "Vencer a CLAUDIA en el reto (Maharaj\u00e1 o Amazonas)", img: RETO_CLUB_IMG },
   reto_claudia_fuerte: { icon: "\u{1F9BE}", name: "Reto CLAUDIA · Senescallus", rule: "Vencer a CLAUDIA en el reto (Cl\u00e1sico o Capablanca)", img: RETO_FUERTE_IMG }
 };
-const MUS_VARIANT = { gargola: "The Gargoyle's Shadow", clasico: "Cl\u00e1sico", capablanca: "Capablanca", maharaja: "Maharaj\u00e1", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
+const MUS_VARIANT = { alicia: "Alicia", gargola: "The Gargoyle's Shadow", clasico: "Cl\u00e1sico", capablanca: "Capablanca", maharaja: "Maharaj\u00e1", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
 /* V212 \u00b7 Reto de CLAUDIA: cada victoria es una insignia propia (tabla reto_victorias), con su modalidad en el nombre.
    Mismo arte por nivel que antes (acero azulado = antes Club, ahora Praeceptor; dorado = antes Fuerte, ahora Senescallus). Las dos insignias antiguas
    (reto_claudia_club/fuerte) ya pasaron a esa tabla con 14_reto_victorias.sql: si la tabla responde, no se repiten. */
@@ -16911,6 +16929,7 @@ const RETO_TABLE = {
   dark:       { level: 15, label: "Dark Chess" },   // 2.144: CLAUDIA juega a ciegas (2.253: nivel Praeceptor)
   crazyhouse: { level: 10, label: "Asara" },   // 2.344: nivel 10 = Miles (1200 nominal). Medido SOLO en simulación (tests/asara_nivel.sim.js, reglas de 2.342): gana 12-0 a un jugador de a pie (el nivel 5 le iguala), 12-0 al nivel 5 y pierde 4-8 contra el 15; los saltos de 10 a 15 y de 15 a 20 son ≈ +120 Elo (no los +400 nominales). Sin medir contra humanos: ajustar con partidas reales.
   atomic:     { level: 15, label: "Atomic" },   // 2.388: nivel 15 = Praeceptor (1600 nominal), como las demás modalidades de escalón Club. Medido SOLO en simulación (tests/atomic_partidas.sim.js, con el ojo táctico de 2.373): el 10 gana 18-0 al 5; el 15 gana ~57 % al 10 (21-16); el 20 empata 4-4 con el 15, así que en Atomic la fuerza se aplana desde el 15. Sin medir contra humanos.
+  alicia: { level: 15, label: "Alicia" },   // 2.513: sin motor aún (dos jugadores)
   gargola: { level: 15, label: "The Gargoyle's Shadow" },   // 2.504: Fairy-Stockfish (regla del pato), nivel Praeceptor
   throneless: { level: 15, label: "The Throneless Queen" },   // 2.442: nivel 15, medido solo en simulación (tests/throneless_nivel.sim.js)
 };
@@ -18355,7 +18374,7 @@ function updateLiveBanner(){
 // en el banner de la partida en vivo, para poder confirmar de un vistazo que
 // AMBAS laptops corren el mismo código (GitHub Pages cachea 10 minutos y una
 // pestaña ya abierta sigue con el JS viejo hasta recargar).
-const BUILD_ID = "2.512 · 19-dic-2026 · Cada variante da el jaque con su propia voz: clásico, Capablanca, Seirawan, Crazyhouse, Atomic, Gárgola y Throneless";
+const BUILD_ID = "2.514 · 19-dic-2026 · Alicia (primer vistazo): motor de reglas con dos mundos, piezas de cristal en el espejo, dos jugadores";
 (function(){ const el = document.getElementById("build-stamp"); if(el) el.textContent = "Versión del Tablero: " + BUILD_ID; })();
 /* 2.87 · El rostro de CLAUDIA (ilustración de Arthur): recorte chico para el avatar y mayor para su tarjeta del Reto. */
 window.CLAUDIA_AV = "data:image/webp;base64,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";
@@ -21092,7 +21111,7 @@ setClubKind("live");
   const tx = s => (window.tx ? window.tx(s) : s);
   const tn = (tpl, v) => { let t = tx(tpl); for(const k in (v || {})) t = t.split("{" + k + "}").join(String(v[k])); return t; };
   const ACTIVE = ["propuesta", "pactada", "en_juego"];
-  const VARIANTS = { gargola: "The Gargoyle's Shadow", clasico: "Clásico", capablanca: "Capablanca", maharaja: "Maharajá", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
+  const VARIANTS = { alicia: "Alicia", gargola: "The Gargoyle's Shadow", clasico: "Clásico", capablanca: "Capablanca", maharaja: "Maharajá", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
   let rows = [], prev = null, loaded = false, loading = false, again = false, purged = false, tick = 0, remTimer = 0, debounce = 0;
   const names = new Map(), threads = new Map(), drafts = new Map(), unread = new Set(), openThreads = new Set(), openOtra = new Set();
   const me = () => (typeof accountProfile !== "undefined" && accountProfile && accountProfile.id) || null;
@@ -21509,6 +21528,7 @@ function maybeMachineMove(){
   // CLAUDIA seguiría pidiendo/jugando una jugada más después de perder por
   // tiempo.
   if(!vsMachine || currentMode !== "play" || !atLive() || machineThinking || game.result) return;
+  if(liveState().board.al) return;   // 2.513: claudIA aún no juega Alicia
   // V172: modo entrenador — CLAUDIA espera mientras se evalúa tu jugada o hay una jugada roja pendiente.
   if(typeof trGate !== "undefined" && trGate){ if(trGate.ply === game.sans.length) return; trGate = null; }
   // Ronda "start/pausa" → generalizada en "Iniciar realmente inicia la
