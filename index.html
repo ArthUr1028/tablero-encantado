@@ -8002,6 +8002,53 @@ function castleGeom(cols){
    Torre, caballo y peón conservan r, n, p. La dama NO está en e1 como "q": el ferz sí (f) — el shah queda en d. Que el rey se llame
    "s" y no "k" es lo que permite derivar la modalidad del tablero real aunque se hayan capturado todos los ferz y fil. */
 const SHATRANJ_START = "rnlsflnr/pppppppp/8/8/8/8/PPPPPPPP/RNLSFLNR w - - 0 1";
+/* ---------- 2.513 · Alicia (Alice Chess, V. R. Parton, 1953) ----------
+   Dos tableros, A y B. Una pieza se mueve en SU tablero con las reglas de siempre y, al terminar, pasa a la misma casilla del otro,
+   que debe estar libre allí. Como ninguna casilla está nunca ocupada en los dos tableros a la vez, se guarda UN solo tablero de piezas
+   y, aparte, board.al = { "fila,col": 1 } con las casillas cuya pieza está en el espejo (B). Cada pieza solo ve (bloquea, ataca, es
+   capturada por) las de su mismo mundo. Se juega con este esquema: sin captura al paso; enroque con rey y torre pasando al espejo
+   (casillas intermedias libres en A, de llegada libres en B, rey sin jaque en ninguno de los dos mundos por su camino). */
+const ALICIA_START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1 al:-";
+function alParse(str){ const o = {}; if(!str || str === "-") return o; for(const t of str.split(".")){ const c = FILES.indexOf(t[0]), r = 8 - (+t.slice(1)); if(c >= 0 && r >= 0 && r < 8) o[r + "," + c] = 1; } return o; }
+function alStr(al){ const k = Object.keys(al).sort(); return k.length ? k.map(x => { const [r, c] = x.split(",").map(Number); return FILES[c] + (8 - r); }).join(".") : "-"; }
+function alProj(b, w){   // el tablero visto desde un mundo: solo las piezas de ese mundo (sin banderas: el motor normal lo trata como ajedrez corriente)
+  const n = b.map((row, r) => row.map((p, c) => (p && ((b.al[r + "," + c] ? 1 : 0) === w)) ? p : ""));
+  return n;
+}
+function alAttacked(b, tr, tc, by, w){ return attacked(alProj(b, w), tr, tc, by); }
+function alPseudo(s, R, C){
+  const b = s.board, p = b[R][C]; if(!p) return [];
+  const w = b.al[R + "," + C] ? 1 : 0, proj = alProj(b, w), me = p[0], opp = me === "w" ? "b" : "w";
+  const base = pseudoMoves({ board: proj, castle: { K: false, Q: false, k: false, q: false }, ep: null, turn: s.turn }, R, C);
+  const out = base.filter(m => m.capture || !b[m.to[0]][m.to[1]]);   // la casilla de llegada del espejo debe estar libre (al capturar lo está siempre)
+  const rank = me === "w" ? 7 : 0, g = castleGeom(8);
+  if(p[1] === "k" && R === rank && C === g.kingCol && !alAttacked(b, rank, C, opp, w) && !alAttacked(b, rank, C, opp, 1 - w)){
+    const kr = me === "w" ? "K" : "k", qr = me === "w" ? "Q" : "q";
+    const libre = (...cols) => cols.every(c => !b[rank][c]);
+    const seguro = (...cols) => cols.every(c => !alAttacked(b, rank, c, opp, w) && !alAttacked(b, rank, c, opp, 1 - w));
+    const mundoT = c => b.al[rank + "," + c] ? 1 : 0;
+    if(s.castle[kr] && b[rank][g.ksRook] === me + "r" && mundoT(g.ksRook) === w && betweenEmpty(proj, rank, g.kingCol, g.ksRook)
+       && libre(g.ksKingTo, g.ksRookTo) && seguro(g.kingCol + 1, g.ksKingTo))
+      out.push({ from: [R, C], to: [rank, g.ksKingTo], capture: null, castle: "K" });
+    if(s.castle[qr] && b[rank][g.qsRook] === me + "r" && mundoT(g.qsRook) === w && betweenEmpty(proj, rank, g.qsRook, g.kingCol)
+       && libre(g.qsKingTo, g.qsRookTo) && seguro(g.qsRookTo, g.qsKingTo))
+      out.push({ from: [R, C], to: [rank, g.qsKingTo], capture: null, castle: "Q" });
+  }
+  return out;
+}
+function alApply(s, mv){
+  const [fr, fc] = mv.from, [tr, tc] = mv.to, w = s.board.al[fr + "," + fc] ? 1 : 0, g = castleGeom(8);
+  const n = applyMoveBase(s, mv), al = n.board.al;
+  delete al[fr + "," + fc]; delete al[tr + "," + tc];
+  if(w === 0) al[tr + "," + tc] = 1;   // pasa al otro mundo
+  if(mv.castle){
+    const rf = mv.castle === "K" ? g.ksRook : g.qsRook, rt = mv.castle === "K" ? g.ksRookTo : g.qsRookTo;
+    delete al[fr + "," + rf]; delete al[fr + "," + rt];
+    if(w === 0) al[fr + "," + rt] = 1;
+  }
+  n.ep = null;
+  return n;
+}
 const FIL_OFFS = [[2,2],[2,-2],[-2,2],[-2,-2]];
 const _shatCache = new WeakMap();
 function isShat(b){
@@ -8030,6 +8077,7 @@ function promoTypes(cols){ return cols >= 10 ? ["q","r","b","n","a","c"] : ["q",
 // espíritu que el resto del motor: "nada queda fijo, todo se deriva del
 // tablero real".
 function variantOf(board){
+  if(board.al) return "alicia";   // 2.513
   if(board.atom) return "atomic";   // 2.367: Atomic (las capturas explotan)
   if(board.gg) return "gargola";   // 2.496
   if(board.tq) return "throneless";   // 2.430: The Throneless Queen
@@ -8103,6 +8151,7 @@ function parseFEN(fen){
   while(board.length < 8) board.push(Array(cols).fill(""));
   if(seirPk === null && gflags === "dark") board.dark = true;   // 2.103: «… 0 1 dark»
   if(seirPk === null && gflags === "atomic") board.atom = true;
+  if(seirPk === null && typeof gflags === "string" && gflags.startsWith("al:")) board.al = alParse(gflags.slice(3));   // 2.513: «… 0 1 al:c3.e4» = casillas con la pieza en el espejo
   if(seirPk === null && typeof gflags === "string" && gflags.startsWith("gg:")) board.gg = ggParse(gflags.slice(3));   // 2.496: «… 0 1 gg:e4w»   // 2.367: «… 0 1 atomic»
   if(seirPk === null && typeof gflags === "string" && gflags.startsWith("tq:")) board.tq = tqParse(gflags.slice(3));   // 2.430: «… 0 1 tq:e2.d7»
   if(zhHand !== null){   // 2.319
@@ -8168,10 +8217,11 @@ function toFEN(s){
     for(const col of ["w", "b"]) for(const t of ["q","r","b","n","p"]) h += (col === "w" ? t.toUpperCase() : t).repeat(s.board.zh[col][t]);
     boardStr += "[" + h + "]";
   }
-  return `${boardStr} ${s.turn} ${cast} ${s.ep ? sqName(s.ep) : "-"} ${s.half} ${s.full}` + (s.board.dark ? " dark" : "") + (s.board.atom ? " atomic" : "") + (s.board.gg ? " gg:" + ggStr(s.board.gg) : "") + (s.board.tq ? " tq:" + tqStr(s.board.tq) : "") + (s.board.zh ? " zh" : "");
+  return `${boardStr} ${s.turn} ${cast} ${s.ep ? sqName(s.ep) : "-"} ${s.half} ${s.full}` + (s.board.dark ? " dark" : "") + (s.board.atom ? " atomic" : "") + (s.board.al ? " al:" + alStr(s.board.al) : "") + (s.board.gg ? " gg:" + ggStr(s.board.gg) : "") + (s.board.tq ? " tq:" + tqStr(s.board.tq) : "") + (s.board.zh ? " zh" : "");
 }
 const cloneBoard = b => {
   const n = b.map(r=>r.slice());
+  if(b.al) n.al = { ...b.al };   // 2.513: Alicia
   if(b.dark) n.dark = true;   // 2.103
   if(b.atom) n.atom = true;   // 2.367
   if(b.gg) n.gg = { sq: b.gg.sq ? b.gg.sq.slice() : null, by: b.gg.by };   // 2.496
@@ -8189,6 +8239,7 @@ const cloneState = s => ({
 });
 
 function attacked(b, tr, tc, by){
+  if(b.al) return alAttacked(b, tr, tc, by, b.al[tr + "," + tc] ? 1 : 0);   // 2.513: Alicia, en el mundo de la casilla (la del rey)
   const cols = b[0].length;
   const pr = tr + (by === "w" ? 1 : -1);
   for(const dc of [-1,1]) if(inB(pr,tc+dc,cols) && b[pr][tc+dc] === by+"p") return true;
@@ -8263,6 +8314,7 @@ function kingPathClear(b, rank, from, to, opp){
 }
 
 function pseudoMoves(s, R, C){
+  if(s.board.al) return alPseudo(s, R, C);   // 2.513
   const b = s.board, p = b[R][C], cols = b[0].length;
   if(!p) return [];
   const me = p[0], opp = me === "w" ? "b" : "w", type = p[1], out = [];
@@ -8349,7 +8401,8 @@ function pseudoMoves(s, R, C){
   return out;
 }
 
-function applyMove(s, mv){
+function applyMove(s, mv){ return s.board.al ? alApply(s, mv) : applyMoveBase(s, mv); }
+function applyMoveBase(s, mv){
   const n = cloneState(s);
   const b = n.board;
   if(mv.drop){   // 2.319 · Crazyhouse: soltar una pieza de la reserva en una casilla vacía
@@ -8538,6 +8591,7 @@ function insufficient(b){
     return minors <= 1;
   }
   if(b.gg) return false;   // 2.496: hasta dos reyes solos pueden capturarse
+  if(b.al){ for(const row of b) for(const p of row) if(p && p[1] !== "k") return false; return true; }   // 2.513: Alicia, solo rey contra rey (un alfil o un caballo sí pueden dar mate)
   if(b.atom){ for(const row of b) for(const p of row) if(p && p[1] !== "k") return false; return true; }   // 2.367 · Atomic: los reyes no capturan; solo con reyes desnudos es tablas (con cualquier otra pieza una explosión aún puede decidir)
   if(isShat(b)){ const m = shatMaterial(b); return m.w === 0 && m.b === 0; }   // V233: shatranj, solo shah contra shah
   const ps = [];
@@ -8573,6 +8627,7 @@ function posKey(s){
     (sq ? " [" + sq.w.pk + "|" + sq.b.pk + "] " + sq.w.g + "|" + sq.b.g : "") +
     (s.board.tq ? " tq:" + tqStr(s.board.tq) : "") +   // 2.430
     (s.board.gg ? " gg:" + ggStr(s.board.gg) : "") +
+    (s.board.al ? " al:" + alStr(s.board.al) : "") +   // 2.513
     (s.board.zh ? " {" + ZH_TYPES.map(t => s.board.zh.w[t] + "" + s.board.zh.b[t]).join(",") + "|" + Object.keys(s.board.zh.pm).sort().join(";") + "}" : "");   // 2.319
 }
 // Estados desde el inicio de la línea que lo contiene hasta t (inclusive), o null.
