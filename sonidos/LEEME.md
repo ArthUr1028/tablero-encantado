@@ -89,3 +89,6 @@ Método: etiquetas internas de cada archivo (título original) y comparación de
 
 ## Cruce de Ghosts of Avalon (2.544)
 - `avalon/cruce.mp3` (1,6 s): recorte (desde 0,75 s, con fundidos) de «the sound effect of ice crystals disappearing around the magician», mp3 que aportó Arthur (21-dic-2026; origen y licencia no confirmados). Suena al aterrizar la pieza, con la bruma.
+
+## Banda sonora (2.547)
+- `musica/where-stone-meets-steel.mp3` (2:00, 192 kbps): «Where Stone Meets Steel», aportada por Arthur (21-dic-2026; origen y licencia no indicados). Medida a -11,9 LUFS; ganancia 0,394.
