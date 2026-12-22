@@ -40,6 +40,8 @@ ruta = os.path.join(RAIZ, "sonidos", "gargola", "despertar.mp3")   # 2.501: rugi
 if os.path.exists(ruta): d["gg_despertar"] = b64(ruta)
 ruta = os.path.join(RAIZ, "sonidos", "gargola", "vuelo.mp3")   # 2.503: aleteo de la Gárgola, recorte de «The sound of a dragon flying (wing flap)», SoundDino
 if os.path.exists(ruta): d["gg_vuelo"] = b64(ruta)
+ruta = os.path.join(RAIZ, "sonidos", "avalon", "cruce.mp3")   # 2.544: cristales de hielo al cruzar entre mundos (1,6 s)
+if os.path.exists(ruta): d["cruce"] = b64(ruta)
 nuevas = sorted(f for f in os.listdir(os.path.join(RAIZ, "sonidos", "capturas")) if f.endswith(".mp3"))
 d["cap"] = d["cap"][:ORIGINALES] + [b64(os.path.join(RAIZ, "sonidos", "capturas", f)) for f in nuevas]
 nuevo = "window.SFX_AUDIO=" + json.dumps(d, separators=(",", ":")) + resto
