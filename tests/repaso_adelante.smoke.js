@@ -57,6 +57,19 @@ async function abrir(browser, reducir) {
   await page.evaluate(() => { L().cursor = 0; render(); __log.length = 0; document.getElementById("op-play").click(); });
   await page.waitForTimeout(10000);
   e = await est(); ok(e.cur === 3 && e.log.length === 3, "atomic: «Reproducir» carga las tres jugadas " + JSON.stringify(e));
+  // Throneless: el humo de cada bando vuelve antes de su primera jugada
+  await page.evaluate(() => { __partida("throneless"); tqInject("w", "e2"); tqInject("b", "d7"); render(); });
+  await juega([6,4],[4,4]); await juega([1,4],[3,4]);
+  await page.evaluate(() => { L().cursor = 0; selected = null; tqForja = tqRival = null; render(); });
+  const humo = () => page.evaluate(() => ({ cur: L().cursor, b: document.querySelectorAll("#board .piece.w.tq-forjando").length, n: document.querySelectorAll("#board .piece.b.tq-forjando").length }));
+  await page.locator("#nav-next").evaluate(b => b.click()); await page.waitForTimeout(500);
+  let h = await humo(); ok(h.cur === 0 && h.b === 8 && h.n === 0, "throneless: humo de las blancas antes de mover " + JSON.stringify(h));
+  await page.waitForTimeout(4200);
+  h = await humo(); ok(h.cur === 1 && h.b + h.n === 0, "throneless: tras el humo, mueven " + JSON.stringify(h));
+  await page.locator("#nav-next").evaluate(b => b.click()); await page.waitForTimeout(500);
+  h = await humo(); ok(h.cur === 1 && h.n === 8 && h.b === 0, "throneless: humo de las negras " + JSON.stringify(h));
+  await page.locator("#nav-prev").evaluate(b => b.click()); await page.waitForTimeout(4500);
+  h = await humo(); ok(h.cur === 0 && h.b + h.n === 0, "throneless: retroceder lo cancela " + JSON.stringify(h));
   const en = await page.evaluate(() => { setLang("en"); const r = ["La piedra que no es de nadie", "Cruza la bruma de Avalon",
       "Para esta batalla, he elegido el campo de Avalon, donde cada pieza que cruza la bruma cambia de mundo. Tienes la ventaja de las blancas. Pero te advierto que no será una contienda sencilla. ¡Adelante, ataca!",
       "El Oraculum todavía no conoce a la Gárgola.", "Las blancas no tienen jugadas: la Gárgola les da la victoria"]
