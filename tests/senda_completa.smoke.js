@@ -81,10 +81,18 @@ const ok = (c, msg) => { console.log((c ? "  ok   " : "  FALLA ") + msg); if (!c
   const msgBarra = await page.evaluate(() => document.getElementById("kn-msg").textContent);
   await page.waitForTimeout(100);
 
+  // ----- 2.552: la presa no atraviesa a sus centinelas (la dama de d8 no pasa por su alfil de d6 hasta d4)
+  const cortaLinea = await page.evaluate(() => { const probar = (guardias) => { document.getElementById("kn-reset").click(); const s = window.__knInfo().s;
+      Object.assign(s, { a: 45, b: 3, roca: Array(64).fill(false), amiga: {}, guardias, def: true, objetivo: "q", path: [45], par: 3, ruta: [45] });   // caballo en f3, dama en d8
+      document.querySelector('#kn-board .kn-sq[data-i="35"]').click(); return s.fin; };   // salta a d4
+    return { tapada: probar([{ i: 19, t: "b" }]), libre: probar([]) }; });
+  ok(cortaLinea.tapada === false && cortaLinea.libre === true, "la presa no atraviesa a su centinela; sin él, sí captura (" + JSON.stringify(cortaLinea) + ")");
+
   // ----- que capture el caballo: un corazón menos; con tres, se acaba el juego y CLAUDIA habla
   await page.evaluate(() => { window.__knNivel = 3; document.getElementById("kn-reset").click(); });
   const pisar = () => page.evaluate(() => { const s = window.__knInfo().s, K = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]], x = s.a % 8, y = (s.a / 8) | 0;
-    for (const [dx, dy] of K) { const p = x + dx, q = y + dy, i = q * 8 + p; if (p >= 0 && p < 8 && q >= 0 && q < 8 && !s.roca[i] && i !== s.b && !s.guardias.some(g => g.i === i)) { s.atkO = new Uint8Array(64); s.atkO[i] = 1; document.querySelector('#kn-board .kn-sq[data-i="' + i + '"]').click(); return true; } } return false; });   // la presa pasa a defender esa casilla
+    for (const [dx, dy] of K) { const p = x + dx, q = y + dy, i = q * 8 + p; if (p >= 0 && p < 8 && q >= 0 && q < 8 && !s.roca[i] && i !== s.b && !s.guardias.some(g => g.i === i)) { const f = (i / 8) | 0, c = [0, 7, 3, 4].find(c => Math.abs(c - p) > 1 && f * 8 + c !== s.a);
+        s.roca = Array(64).fill(false); s.amiga = {}; s.guardias = []; s.def = true; s.objetivo = "r"; s.b = f * 8 + c; document.querySelector('#kn-board .kn-sq[data-i="' + i + '"]').click(); return true; } } return false; });   // la presa pasa a defender esa casilla
   const caidas = [];
   for (let k = 0; k < 3; k++) { const hecho = await pisar(); caidas.push((await cor()).v); await page.waitForTimeout(150); }
   ok(caidas.join(",") === "2,1,0", "cada captura del caballo cuesta un corazón (" + caidas.join(",") + ")");

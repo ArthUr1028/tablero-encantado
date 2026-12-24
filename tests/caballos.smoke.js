@@ -212,11 +212,12 @@ const ok = (c, msg) => { console.log((c ? "  ok   " : "  FALLA ") + msg); if (!c
       if (g.t === "p") { pon(x - 1, y + 1); pon(x + 1, y + 1); } else if (g.t === "n") { for (const [dx, dy] of K) pon(x + dx, y + dy); }
       else { const D = [[1,1],[1,-1],[-1,1],[-1,-1]], O = [[1,0],[-1,0],[0,1],[0,-1]]; for (const [dx, dy] of (g.t === "b" ? D : g.t === "r" ? O : D.concat(O))) { let a = x + dx, b = y + dy; while (a >= 0 && a < 8 && b >= 0 && b < 8) { o.push(b * 8 + a); if (occ[b * 8 + a]) break; a += dx; b += dy; } } }
       return o; };
-    const minimo = s => { const gd = s.guardias, tg = s.def ? ataca({ i: s.b, t: s.objetivo }, s.roca) : [], full = 1 << gd.length, tab = {};
+    const minimo = s => { const gd = s.guardias, full = 1 << gd.length, tab = {}, pres = {};
+      const P = m => pres[m] || (pres[m] = (() => { const occ = s.roca.slice(); gd.forEach((g, k) => { if (!(m >> k & 1)) occ[g.i] = true; }); return s.def ? ataca({ i: s.b, t: s.objetivo }, occ) : []; })());   // los centinelas cortan las líneas de la presa
       const T = m => tab[m] || (tab[m] = (() => { const occ = s.roca.slice(), t = Array(64).fill(false); occ[s.b] = true; gd.forEach((g, k) => { if (!(m >> k & 1)) occ[g.i] = true; }); gd.forEach((g, k) => { if (!(m >> k & 1)) for (const q of ataca(g, occ)) t[q] = true; }); return t; })());
       const d = new Map([[s.a, 0]]), q = [s.a];
       for (let h = 0; h < q.length; h++) { const id = q[h], pos = id % 64, m = (id / 64) | 0;
-        for (const j of nb(pos)) { if (s.roca[j]) continue; const k = gd.findIndex(g => g.i === j), nm = (k >= 0 && !(m >> k & 1)) ? m | (1 << k) : m; if (T(nm)[j] || tg.includes(j)) continue; const nid = nm * 64 + j; if (d.has(nid)) continue; d.set(nid, d.get(id) + 1); if (j === s.b) return d.get(nid); q.push(nid); } }
+        for (const j of nb(pos)) { if (s.roca[j]) continue; const k = gd.findIndex(g => g.i === j), nm = (k >= 0 && !(m >> k & 1)) ? m | (1 << k) : m; if (T(nm)[j] || (j !== s.b && P(nm).includes(j))) continue; const nid = nm * 64 + j; if (d.has(nid)) continue; d.set(nid, d.get(id) + 1); if (j === s.b) return d.get(nid); q.push(nid); } }
       return -1; };
     window.__knNivel = 0; document.getElementById("kn-reset").click();   // nueva travesía desde cero, con los niveles de verdad
     const o = { niveles: [], guardias: [], coincide: true, conAmigas: false };
