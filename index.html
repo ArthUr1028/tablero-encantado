@@ -1156,8 +1156,7 @@
   @keyframes cvGira{ to{ transform:rotate(360deg); } }
   @keyframes cvLate{ 0%,100%{ opacity:.78; } 50%{ opacity:1; } }
   #board > .cv-fx{ position:absolute; inset:0; z-index:6; pointer-events:none; }
-  #board .cv-fx > svg{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; z-index:3; }
-  #board .cv-fx .cvo{ transform-box:fill-box; transform-origin:center; }
+  #board > .cv-lienzo{ position:absolute; left:-11.25%; top:-11.25%; width:122.5%; height:122.5%; z-index:7; pointer-events:none; }
   @media (prefers-reduced-motion: reduce){ #board .cv-runa, #board .cv-runa svg{ animation:none; } }
   #board .cell.cv-kill{ outline:2px solid #ff4a3d; outline-offset:-2px; }
   #board .cell.cv-victim{ outline:3px dashed #ff4a3d; outline-offset:-3px; }
@@ -13420,11 +13419,167 @@ function fogVisible(pos, color){
   }
   return vis;
 }
-/* ---------- 2.569 · Covenants: animaciones de captura y de parálisis ----------
-   Cada forma de capturar se ve distinta, para que se entienda POR QUÉ cayó una pieza. Todo se dibuja en una capa propia sobre el tablero con WAAPI
-   (sobrevive a los redibujos sin reiniciarse). cvSonido() es el punto de enganche de los sonidos (pendientes: los elige Arthur). */
-let cvFxVivo = null;   // { el, line, cursor, hasta }
-function cvSonido(tipo, ms){}   // tipos: senescal · dragon · assassin · pinza · arlequin · rey · paraliza · sacrificio
+/* ---------- 2.570 · Covenants: chispas, niebla, flamazos y fuegos fatuos ----------
+   Un solo lienzo sobre el tablero (coordenadas 0..800, con margen para que las llamas desborden). «ambiente» es lo persistente (Hechiceras y piezas
+   atadas); «partículas» y «emisores» son los golpes. La captura directa del Rey no lleva efecto propio: queda como cualquier captura. */
+const CVP = (function(){
+  const M = 90, W = 800 + 2 * M, TOPE = 900, sprites = {};
+  let lienzo = null, cx = null, raf = 0, antes = 0;
+  let parts = [], emis = [], brujas = [], atadas = [];
+  const azar = (a, b) => a + Math.random() * (b - a);
+  function sprite(col){   // halo redondo de un color "r,g,b"
+    let s = sprites[col]; if(s) return s;
+    s = sprites[col] = document.createElement("canvas"); s.width = s.height = 64;
+    const g = s.getContext("2d"), d = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    d.addColorStop(0, "rgba(" + col + ",1)"); d.addColorStop(.35, "rgba(" + col + ",.72)"); d.addColorStop(1, "rgba(" + col + ",0)");
+    g.fillStyle = d; g.fillRect(0, 0, 64, 64); return s;
+  }
+  function lengua(col){   // lengua de fuego: gota con la punta hacia arriba
+    let s = sprites["f" + col]; if(s) return s;
+    s = sprites["f" + col] = document.createElement("canvas"); s.width = 64; s.height = 112;
+    const g = s.getContext("2d");
+    for(const [e, a] of [[1, .2], [.84, .3], [.66, .45], [.46, .8]]){
+      g.fillStyle = "rgba(" + col + "," + a + ")"; g.beginPath(); g.moveTo(32 + 7 * e, 80 - 76 * e);
+      g.bezierCurveTo(32 - 4 * e, 80 - 44 * e, 32 + 30 * e, 80 - 26 * e, 32 + 26 * e, 80);
+      g.bezierCurveTo(32 + 24 * e, 80 + 28 * e, 32 - 24 * e, 80 + 28 * e, 32 - 26 * e, 80);
+      g.bezierCurveTo(32 - 30 * e, 80 - 30 * e, 32 - 2 * e, 80 - 40 * e, 32 + 7 * e, 80 - 76 * e); g.fill(); }
+    return s;
+  }
+  const FUEGO = { oro:["255,222,88", "255,122,16", "190,36,10"], alma:["226,204,255", "152,66,244", "72,20,150"] };
+  function niebla(col){   // jirón irregular de niebla o humo
+    let s = sprites["n" + col]; if(s) return s;
+    s = sprites["n" + col] = document.createElement("canvas"); s.width = s.height = 128;
+    const g = s.getContext("2d");
+    for(let i = 0; i < 26; i++){ const a = azar(0, 6.283), r = azar(0, 34), x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, t = azar(14, 30);
+      const d = g.createRadialGradient(x, y, 0, x, y, t); d.addColorStop(0, "rgba(" + col + ",.2)"); d.addColorStop(1, "rgba(" + col + ",0)");
+      g.fillStyle = d; g.fillRect(x - t, y - t, t * 2, t * 2); }
+    return s;
+  }
+  function p(o){ if(parts.length < TOPE) parts.push(Object.assign({ k:"luz", vx:0, vy:0, g:0, roce:1, t0:performance.now(), vida:500, s0:20, s1:4, a:1, col:"255,200,90", rot:0, giro:0 }, o)); }
+  function emisor(t0, dur, fn){ emis.push({ t0, t1:t0 + dur, fn, acc:0 }); }
+  function cada(e, dt, porSeg){ e.acc += dt * porSeg / 1000; const n = Math.floor(e.acc); e.acc -= n; return n; }
+  // ---- ingredientes ----
+  function chispas(x, y, col, t0, n, fuerza, grav){
+    for(let i = 0; i < n; i++){ const a = azar(0, 6.283), v = azar(.25, 1) * fuerza;
+      p({ k:"chispa", x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v - fuerza * .25, g:grav == null ? 620 : grav, roce:.12, t0:t0 + azar(0, 60), vida:azar(320, 760), s0:azar(3, 6), s1:1, col }); }
+  }
+  function destello(x, y, col, t0, radio, vida){
+    p({ x, y, t0, vida:vida || 300, s0:radio * .5, s1:radio * 2.2, a:.95, col }); p({ x, y, t0, vida:(vida || 300) * .6, s0:radio, s1:radio * .4, col:"255,255,240", add:1 });
+  }
+  function humo(x, y, col, t0, n, tam, sube){
+    for(let i = 0; i < n; i++) p({ k:"niebla", x:x + azar(-22, 22), y:y + azar(-18, 18), vx:azar(-26, 26), vy:azar(-20, 8) - (sube || 0), roce:.55, t0:t0 + azar(0, 180), vida:azar(900, 1700), s0:tam * azar(.5, .8), s1:tam * azar(1.4, 2), a:azar(.6, .95), col, rot:azar(0, 6), giro:azar(-.8, .8) });
+  }
+  function llama(x, y, vx, vy, t0, tam, vida, pal){ p({ k:"llama", x, y, vx, vy, pal, f:azar(0, 6.3), g:-190, roce:.3, t0, vida, s0:tam, s1:tam * .25 }); }
+  function flamazo(x, y, t0){
+    destello(x, y, "255,120,20", t0, 92, 480); destello(x, y - 20, "255,90,10", t0 + 230, 66, 460);
+    for(let i = 0; i < 70; i++){ const a = azar(0, 6.283), v = azar(20, 230); llama(x + azar(-18, 18), y + azar(-10, 22), Math.cos(a) * v * .7, Math.sin(a) * v * .4 - azar(40, 200), t0 + azar(0, i < 46 ? 150 : 520), azar(28, 56), azar(480, 1100)); }
+    chispas(x, y, "255,190,60", t0, 34, 330, 420);
+    for(let i = 0; i < 16; i++) p({ x:x + azar(-34, 34), y:y + azar(-20, 24), vx:azar(-30, 30), vy:azar(-120, -45), roce:.7, t0:t0 + azar(100, 500), vida:azar(800, 1500), s0:azar(4, 9), s1:2, col:"255,140,30", add:1, titila:1 });
+    humo(x, y - 10, "34,22,18", t0 + 240, 9, 66, 46);
+  }
+  function rescoldo(x, y, col, t0, n){
+    for(let i = 0; i < n; i++) p({ x:x + azar(-38, 38), y:y + azar(-12, 34), vx:azar(-34, 34), vy:azar(-110, -28), roce:.75, t0:t0 + azar(0, 750), vida:azar(800, 1600), s0:azar(5, 11), s1:2, col, titila:1 });
+  }
+  // fuego fatuo: cabeza que ondula por una curva y deja estela
+  function fatuo(x0, y0, x1, y1, t0, dur, col, o){
+    o = o || {}; const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    const curva = o.curva == null ? azar(-70, 70) : o.curva, fase = azar(0, 6.283), onda = o.onda == null ? 15 : o.onda, tam = o.tam || 17;
+    let ax = x0, ay = y0;
+    emisor(t0, dur, (e, dt, u) => {
+      const v = o.acelera ? u * u : u * u * (3 - 2 * u), q = 1 - v, w = Math.sin(v * 13 + fase) * onda * Math.sin(Math.PI * v);
+      const x = q * q * x0 + 2 * q * v * (mx + nx * curva) + v * v * x1 + nx * w, y = q * q * y0 + 2 * q * v * (my + ny * curva) + v * v * y1 + ny * w;
+      const n = Math.max(1, Math.ceil(Math.hypot(x - ax, y - ay) / 7));
+      for(let i = 1; i <= n; i++) p({ x:ax + (x - ax) * i / n + azar(-3, 3), y:ay + (y - ay) * i / n + azar(-3, 3), vy:azar(-34, -6), vx:azar(-10, 10), vida:azar(230, 480), s0:tam * azar(.6, .9), s1:2, a:.8, col });
+      p({ x, y, vida:70, s0:tam * 1.9, s1:tam * 1.9, col }); p({ x, y, vida:70, s0:tam * .8, s1:tam * .8, col:"255,255,235", add:1 });
+      if(Math.random() < dt / 70) p({ k:"chispa", x, y, vx:azar(-90, 90), vy:azar(-110, 40), g:240, roce:.2, vida:azar(250, 500), s0:3, s1:1, col });
+      ax = x; ay = y;
+    });
+  }
+  function velo(x, y, t0, vida, a){ p({ k:"velo", x, y, t0, vida, a:a || .55 }); }
+  // ---- bucle ----
+  function dibuja(q, u, t){
+    let a = q.a * (u < .12 ? u / .12 : 1 - (u - .12) / .88); const s = q.s0 + (q.s1 - q.s0) * u;
+    if(q.titila) a *= .55 + .45 * Math.sin(t / 45 + q.x);
+    if(a <= .01 || s <= 0) return;
+    if(q.k === "velo"){
+      const d = cx.createRadialGradient(q.x, q.y, 40, q.x, q.y, 560); const f = q.a * Math.min(1, u * 5, (1 - u) * 2.2);
+      d.addColorStop(0, "rgba(6,3,10,0)"); d.addColorStop(.3, "rgba(6,3,10," + (f * .8).toFixed(3) + ")"); d.addColorStop(1, "rgba(6,3,10," + f.toFixed(3) + ")");
+      cx.globalAlpha = 1; cx.globalCompositeOperation = "source-over"; cx.fillStyle = d; cx.fillRect(0, 0, 800, 800); return;
+    }
+    cx.globalAlpha = Math.min(1, a);
+    if(q.k === "niebla"){
+      cx.globalCompositeOperation = "source-over"; cx.save(); cx.translate(q.x, q.y); cx.rotate(q.rot); cx.drawImage(niebla(q.col), -s, -s, s * 2, s * 2); cx.restore();
+    } else if(q.k === "chispa"){
+      cx.globalCompositeOperation = "source-over"; cx.lineCap = "round"; cx.strokeStyle = "rgb(" + q.col + ")"; cx.lineWidth = s;
+      const lx = q.x - q.vx * .045, ly = q.y - q.vy * .045;
+      cx.beginPath(); cx.moveTo(q.x, q.y); cx.lineTo(lx, ly); cx.stroke();
+      cx.globalCompositeOperation = "lighter"; cx.strokeStyle = "rgb(255,250,225)"; cx.lineWidth = s * .45; cx.stroke();
+    } else if(q.k === "llama"){
+      const col = (FUEGO[q.pal] || FUEGO.oro)[u < .22 ? 0 : u < .55 ? 1 : 2], an = s * 1.7, al = an * 1.95;
+      cx.save(); cx.translate(q.x, q.y); cx.rotate(Math.max(-.6, Math.min(.6, q.vx / 260)) + Math.sin(t / 60 + q.f) * .16);
+      cx.globalCompositeOperation = "source-over"; cx.drawImage(lengua(col), -an / 2, -al * .72, an, al);
+      if(u < .5){ cx.globalCompositeOperation = "lighter"; cx.globalAlpha = a * .55; cx.drawImage(lengua((FUEGO[q.pal] || FUEGO.oro)[1]), -an * .28, -al * .42, an * .56, al * .58); }
+      cx.restore();
+    } else {
+      cx.globalCompositeOperation = q.add ? "lighter" : "source-over"; cx.drawImage(sprite(q.col), q.x - s, q.y - s, s * 2, s * 2);
+    }
+  }
+  // lo persistente: niebla y dos fuegos fatuos rondando a cada Hechicera; bruma a los pies de cada pieza atada
+  function ambiente(t, dt){
+    for(const h of brujas){
+      if(h.desde > t) continue;
+      if(Math.random() < dt / 210) p({ k:"niebla", x:h.x + azar(-34, 34), y:h.y + azar(2, 40), vx:azar(-18, 18), vy:azar(-16, -2), vida:azar(1500, 2400), s0:22, s1:azar(52, 74), a:azar(.55, .85), col:"138,62,226", rot:azar(0, 6), giro:azar(-.6, .6) });
+      for(let i = 0; i < 2; i++){ const a = t / (620 + i * 170) * (i ? -1 : 1) + i * 3.1 + h.x, x = h.x + Math.cos(a) * 47, y = h.y + Math.sin(a) * 30 + Math.sin(t / 230 + i * 2) * 8;
+        p({ x, y, vy:azar(-22, -6), vida:azar(260, 460), s0:9, s1:1, a:.75, col:i ? "118,255,190" : "178,96,255" }); p({ x, y, vida:50, s0:7, s1:7, col:"240,255,245", add:1 }); }
+    }
+    for(const h of atadas){
+      if(h.desde > t) continue;
+      if(Math.random() < dt / 300) p({ k:"niebla", x:h.x + azar(-26, 26), y:h.y + azar(14, 36), vx:azar(-14, 14), vy:azar(-12, 0), vida:azar(1100, 1800), s0:18, s1:azar(36, 50), a:azar(.5, .8), col:"112,48,200", rot:azar(0, 6), giro:azar(-.5, .5) });
+      if(Math.random() < dt / 180) p({ x:h.x + azar(-38, 38), y:h.y + azar(0, 38), vy:azar(-55, -25), vida:azar(500, 900), s0:5, s1:1, col:"196,140,255", titila:1 });
+    }
+  }
+  function paso(t){
+    raf = 0; if(!lienzo || !lienzo.isConnected){ antes = 0; return; }
+    const golpe = parts.some(q => q.k !== "niebla") && emis.length;
+    if(antes && !golpe && !emis.length && t - antes < 30){ raf = requestAnimationFrame(paso); return; }   // en reposo basta con 30 cuadros
+    const dt = Math.min(64, antes ? t - antes : 16), s = dt / 1000; antes = t;
+    const ancho = Math.round(lienzo.clientWidth * Math.min(2, window.devicePixelRatio || 1));
+    if(ancho && lienzo.width !== ancho) lienzo.width = lienzo.height = ancho;
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, lienzo.width, lienzo.height);
+    const k = lienzo.width / W; cx.setTransform(k, 0, 0, k, M * k, M * k);
+    const ahora = performance.now();
+    ambiente(ahora, dt);
+    emis = emis.filter(e => { if(ahora < e.t0) return true; const u = Math.min(1, (ahora - e.t0) / (e.t1 - e.t0 || 1)); e.fn(e, dt, u); return u < 1; });
+    const vivas = [];
+    // los velos primero, para que el fuego brille sobre la penumbra
+    parts.sort((a, b) => (a.k === "velo" ? 0 : a.k === "niebla" ? 1 : 2) - (b.k === "velo" ? 0 : b.k === "niebla" ? 1 : 2));
+    for(const q of parts){
+      const edad = ahora - q.t0;
+      if(edad < 0){ vivas.push(q); continue; }
+      if(edad >= q.vida) continue;
+      const f = Math.pow(q.roce, s); q.vx *= f; q.vy = q.vy * f + q.g * s; q.x += q.vx * s; q.y += q.vy * s; q.rot += q.giro * s;
+      dibuja(q, edad / q.vida, ahora); vivas.push(q);
+    }
+    parts = vivas; cx.globalAlpha = 1; cx.globalCompositeOperation = "source-over";
+    if(parts.length || emis.length || brujas.length || atadas.length) raf = requestAnimationFrame(paso); else antes = 0;
+  }
+  return {
+    // se llama en cada redibujo: coloca el lienzo y actualiza lo persistente
+    pon(tablero, hex, ata){
+      brujas = hex; atadas = ata;
+      if(!lienzo){ lienzo = document.createElement("canvas"); lienzo.className = "cv-lienzo"; lienzo.setAttribute("aria-hidden", "true"); cx = lienzo.getContext("2d"); }
+      if(!lienzo.isConnected) tablero.appendChild(lienzo);
+      if(!raf) raf = requestAnimationFrame(paso);
+    },
+    calla(){ parts = []; emis = []; },
+    quita(){ parts = []; emis = []; brujas = []; atadas = []; if(lienzo) lienzo.remove(); if(raf) cancelAnimationFrame(raf); raf = 0; antes = 0; },
+    rescoldo, emisor, cada, chispas, destello, humo, llama, flamazo, fatuo, velo, p, azar
+  };
+})();
+
+let cvFxVivo = null;   // copias de las piezas caídas: { el, line, cursor, hasta }
+let cvFxTurno = "";    // jugada cuyos efectos están en el aire
+function cvSonido(tipo, ms){}   // enganche de los sonidos (pendientes: los elige Arthur): senescal · dragon · assassin · pinza · arlequin · paraliza · sacrificio
 const cvQuieto = () => LITE.isOn() || !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) || typeof Element.prototype.animate !== "function";
 // Aura de la Hechicera y ataduras de la pieza paralizada (persistentes; el retraso negativo evita que el giro salte al redibujar)
 function cvMarcaCelda(cell, tipo){
@@ -13439,30 +13594,36 @@ function cvMarcaCelda(cell, tipo){
 function cvFx(pos, lastMv, nueva){
   const line = L(), cursor = line.cursor;
   if(cvFxVivo){
-    if(cvFxVivo.line === line && cvFxVivo.cursor === cursor && Date.now() < cvFxVivo.hasta){ if(!cvFxVivo.el.isConnected) boardEl.appendChild(cvFxVivo.el); return; }
-    cvFxVivo.el.remove(); cvFxVivo = null;
+    if(cvFxVivo.line === line && cvFxVivo.cursor === cursor && Date.now() < cvFxVivo.hasta){ if(!cvFxVivo.el.isConnected) boardEl.appendChild(cvFxVivo.el); }
+    else { cvFxVivo.el.remove(); cvFxVivo = null; }
   }
-  if(!pos.board.cv || !nueva || !lastMv || !lastMv.from || cvQuieto()) return;
-  const prev = line.states[cursor - 1]; if(!prev || !prev.board.cv) return;
-  const [fr, fc] = lastMv.from, [tr, tc] = lastMv.to, pieza = prev.board[fr][fc]; if(!pieza) return;
-  const bando = pieza[0], tipo = pieza[1], { rows, cols } = displayOrder(8);
+  if(!pos.board.cv || cvQuieto()){ CVP.quita(); cvFxTurno = ""; return; }
+  const { rows, cols } = displayOrder(8);
   const centro = (r, c) => [cols.indexOf(c) * 100 + 50, rows.indexOf(r) * 100 + 50];
+  const hex = [], ata = [];
+  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){ const p = pos.board[r][c]; if(!p) continue;
+    const [x, y] = centro(r, c);
+    if(p[1] === "q") hex.push({ r, c, x, y, desde:0 });
+    if(cvFrozen(pos.board, r, c)) ata.push({ r, c, x, y, desde:0 });
+  }
+  const turno = cursor + ":" + (line.sans[cursor - 1] || "");
+  if(turno !== cvFxTurno && !nueva){ CVP.calla(); cvFxTurno = turno; }
+  const prev = nueva && lastMv && lastMv.from ? line.states[cursor - 1] : null;
+  const pieza = prev && prev.board.cv ? prev.board[lastMv.from[0]][lastMv.from[1]] : "";
+  if(!pieza){ CVP.pon(boardEl, hex, ata); return; }
+  cvFxTurno = turno; CVP.calla();
+  const [fr, fc] = lastMv.from, [tr, tc] = lastMv.to, bando = pieza[0], tipo = pieza[1];
   const vuelo = boardEl.querySelector(".fly-layer .fly"), llega = vuelo ? Math.round(parseFloat(vuelo.dataset.dur || 0) * 1000) : 0;
-  const NS = "http://www.w3.org/2000/svg";
-  const capa = document.createElement("div"); capa.className = "cv-fx"; capa.setAttribute("aria-hidden", "true");
-  const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 800 800");
-  const mk = (tag, at, padre) => { const e = document.createElementNS(NS, tag); for(const k in at) e.setAttribute(k, at[k]); (padre || svg).appendChild(e); return e; };
-  const anim = (e, frames, delay, dur, ease) => e.animate(frames, { delay, duration:dur, easing:ease || "ease-out", fill:"both" });
-  let fin = 0; const hasta = t => { fin = Math.max(fin, t); };
-  // el aura que llega con la Hechicera y las ataduras nuevas esperan a que la pieza aterrice
+  const T = performance.now(), azar = CVP.azar;
+  // el aura y las ataduras nuevas esperan a que la pieza aterrice
   const casillas = boardEl.querySelectorAll(":scope > .cell");
   const esperaRuna = (r, c, clase) => { const e = casillas[rows.indexOf(r) * 8 + cols.indexOf(c)], i = e && e.querySelector(":scope > .cv-runa." + clase);
     if(i && llega) i.animate([{ opacity:0 }, { opacity:1 }], { delay:llega, duration:260, fill:"backwards" }); };
-  if(pieza[1] === "q" && !lastMv.suicide) esperaRuna(tr, tc, "aura");
-  // piezas caídas: copia que se queda en su casilla hasta que le llega el golpe
+  if(tipo === "q" && !lastMv.suicide){ esperaRuna(tr, tc, "aura"); hex.forEach(h => { if(h.r === tr && h.c === tc) h.desde = T + llega; }); }
+  const capa = document.createElement("div"); capa.className = "cv-fx"; capa.setAttribute("aria-hidden", "true");
   const br = boardEl.getBoundingClientRect();
-  const victima = (r, c, p) => {
-    const cell = boardEl.querySelectorAll(":scope > .cell")[rows.indexOf(r) * 8 + cols.indexOf(c)]; if(!cell) return null;
+  const victima = (r, c, p) => {   // copia que se queda en su casilla hasta que le llega el golpe
+    const cell = casillas[rows.indexOf(r) * 8 + cols.indexOf(c)]; if(!cell) return null;
     const cr = cell.getBoundingClientRect(), lado = cr.width * .84;
     const sobre = document.createElement("div"); sobre.className = "fly-layer " + (cell.classList.contains("lgt") ? "lgt" : "drk");
     const s = document.createElement("span"); s.className = "piece fairy fly " + p[0]; s.innerHTML = pieceMarkup(p[1]);
@@ -13470,82 +13631,96 @@ function cvFx(pos, lastMv, nueva){
     s.style.cssText = "left:" + (cr.left - br.left - boardEl.clientLeft + (cr.width - lado) / 2) + "px;top:" + (cr.top - br.top - boardEl.clientTop + (cr.height - lado) / 2) + "px;width:" + lado + "px;height:" + lado + "px";
     sobre.appendChild(s); capa.appendChild(sobre); return s;
   };
-  const anillo = (x, y, color, t, r, ancho) => anim(mk("circle", { cx:x, cy:y, r:r || 46, fill:"none", stroke:color, "stroke-width":ancho || 7, class:"cvo" }),
-    [{ transform:"scale(.15)", opacity:0 }, { opacity:1, offset:.2 }, { transform:"scale(1.35)", opacity:0 }], t, 520);
-  const chispas = (x, y, color, t, n, alcance, sube) => { for(let i = 0; i < n; i++){
-    const a = i / n * Math.PI * 2 + (i % 3) * .4, d = alcance * (.55 + (i * 37 % 45) / 100);
-    anim(mk("circle", { cx:x, cy:y, r:4 + i % 4 * 2, fill:color, class:"cvo" }), [{ transform:"translate(0,0) scale(1)", opacity:0 }, { opacity:1, offset:.15 },
-      { transform:"translate(" + (Math.cos(a) * d).toFixed(1) + "px," + (Math.sin(a) * d - (sube || 0)).toFixed(1) + "px) scale(.2)", opacity:0 }], t + i % 4 * 25, 560);
-  } };
-  const trazo = (x1, y1, x2, y2, color, ancho, t, dur) => {
-    const largo = Math.hypot(x2 - x1, y2 - y1) || 1;
-    const l = mk("line", { x1, y1, x2, y2, stroke:color, "stroke-width":ancho, "stroke-linecap":"round", "stroke-dasharray":largo });
-    anim(l, [{ strokeDashoffset:largo, opacity:1 }, { strokeDashoffset:0, opacity:1, offset:.4 }, { strokeDashoffset:0, opacity:.9, offset:.72 }, { strokeDashoffset:0, opacity:0 }], t, dur);
-  };
   const caidas = lastMv.suicide ? [[fr, fc, pieza]] : (lastMv.caps || []);
   const rey = kingPos(pos.board, bando);
   let senescal = null; for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++) if(pos.board[r][c] === bando + "a") senescal = [r, c];
   const sonados = new Set(); const suena = (k, t) => { if(!sonados.has(k)){ sonados.add(k); cvSonido(k, t); } };
+  let fin = 0, velado = false; const hasta = t => { fin = Math.max(fin, t); };
+  const [ax, ay] = centro(fr, fc), [bx, by] = centro(tr, tc);
   caidas.forEach(([r, c, p], n) => {
-    const [x, y] = centro(r, c), v = victima(r, c, p), t = llega + n * 110;
     // qué método la hizo caer (el Arlequín imita el de su víctima)
     let modo = lastMv.suicide ? "sacrificio" : tipo === "k" ? (r === tr && c === tc ? "rey" : "senescal") : tipo === "a" ? "senescal" : tipo === "n" ? "dragon" : tipo === "r" ? "assassin" : tipo === "p" ? "pinza" : "";
     if(tipo === "b") modo = { p:"pinza", r:"assassin", a:"senescal", n:"dragon", k:"rey" }[p[1]] || "rey";
-    let golpe = t + 120, muere = [{ transform:"scale(1)", opacity:1, filter:"brightness(1)" }, { transform:"scale(1.15)", opacity:1, filter:"brightness(2.2)", offset:.25 }, { transform:"scale(.5)", opacity:0, filter:"brightness(1)" }];
-    if(modo === "senescal"){   // dos rayos de luz, desde el Senescal (o el Arlequín) y desde su Rey, se cruzan sobre la víctima
-      const origenes = [tipo === "k" ? senescal : [tr, tc], rey].filter(Boolean);
-      origenes.forEach(o => { const [ox, oy] = centro(o[0], o[1]); trazo(ox, oy, x, y, "rgba(255,214,110,.55)", 20, t, 900); trazo(ox, oy, x, y, "#fff6d0", 6, t, 900); anillo(ox, oy, "#ffd66e", t, 40, 5); });
-      golpe = t + 380; anillo(x, y, "#fff2bd", golpe); chispas(x, y, "#ffe08a", golpe, 12, 70);
-    } else if(modo === "dragon"){   // estela de fuego por el vuelo y la víctima arde
-      if(!n){ const [ax, ay] = centro(fr, fc), [bx, by] = centro(tr, tc); for(let i = 0; i <= 12; i++) chispas(ax + (bx - ax) * i / 12, ay + (by - ay) * i / 12, i % 2 ? "#ff9b2f" : "#ff5a1f", Math.max(0, llega - 260) + i * 28, 3, 34, 26); }
-      golpe = t + 60;
-      chispas(x, y, "#ff5a1f", golpe, 14, 66, 30); chispas(x, y, "#ffc23d", golpe + 90, 12, 46, 48); anillo(x, y, "#ff7a1f", golpe, 42, 12);
-      muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1) sepia(0)" }, { transform:"translateY(-4%) scale(1.1)", opacity:1, filter:"brightness(1.6) sepia(1) saturate(9) hue-rotate(-25deg)", offset:.35 }, { transform:"translateY(-28%) scale(.7)", opacity:0, filter:"brightness(.25) sepia(1)" }];
-    } else if(modo === "assassin"){   // sale de la sombra un tajo y la víctima se hunde en ella
-      const [ax, ay] = centro(fr, fc); trazo(ax, ay, x, y, "rgba(12,6,20,.8)", 22, Math.max(0, t - 120), 620);
-      golpe = t + 160; trazo(x - 34, y - 34, x + 34, y + 34, "#e9e2ff", 7, golpe, 420);
-      for(let i = 0; i < 9; i++) anim(mk("circle", { cx:x + (i % 3 - 1) * 24, cy:y + 26 - i * 3, r:16 + i % 3 * 5, fill:"#14091f", class:"cvo" }), [{ transform:"translateY(0) scale(.2)", opacity:0 }, { opacity:.78, offset:.35 }, { transform:"translateY(-" + (20 + i * 5) + "px) scale(1.5)", opacity:0 }], golpe + i * 35, 620);
-      muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1)" }, { opacity:.85, filter:"brightness(.15)", offset:.4 }, { transform:"translateY(34%) scale(.9,.1)", opacity:0, filter:"brightness(0)" }];
-    } else if(modo === "pinza"){   // dos filos se cierran desde los lados, en la línea de la pinza
+    if(modo === "rey") return;   // captura normal
+    const [x, y] = centro(r, c), v = victima(r, c, p), t = llega + n * 90;   // t: milisegundos desde ya
+    let golpe = t + 160, dura = 600, muere = [{ transform:"scale(1)", opacity:1, filter:"brightness(1)" }, { transform:"scale(1.2)", opacity:1, filter:"brightness(2.6)", offset:.3 }, { transform:"scale(.4)", opacity:0, filter:"brightness(1)" }];
+    if(modo === "senescal"){   // fuegos fatuos dorados salen del Senescal (o Arlequín) y del Rey, y estallan juntos
+      golpe = t + 520;
+      [tipo === "k" ? senescal : [tr, tc], rey].filter(Boolean).forEach(o => { const [ox, oy] = centro(o[0], o[1]);
+        CVP.destello(ox, oy, "255,196,70", T + t, 40, 380); CVP.chispas(ox, oy, "255,200,80", T + t, 12, 170, 200);
+        CVP.fatuo(ox, oy, x, y, T + t, golpe - t, "255,188,52", { curva:0, onda:9, tam:20, acelera:1 }); CVP.fatuo(ox, oy, x, y, T + t + 70, golpe - t - 70, "255,226,130", { curva:azar(-55, 55), tam:12, acelera:1 }); });
+      CVP.destello(x, y, "255,196,60", T + golpe, 74, 420); CVP.chispas(x, y, "255,206,70", T + golpe, 46, 390); CVP.humo(x, y, "120,92,44", T + golpe + 80, 8, 62, 20); CVP.rescoldo(x, y, "255,196,50", T + golpe, 28);
+      for(let i = 0; i < 14; i++) CVP.llama(x + azar(-24, 24), y + azar(-6, 26), azar(-30, 30), azar(-150, -50), T + golpe + azar(0, 120), azar(14, 28), azar(300, 640));
+    } else if(modo === "dragon"){   // aliento de fuego a lo largo del vuelo; cada presa estalla cuando el Dragón la alcanza
+      const d = Math.hypot(bx - ax, by - ay) || 1, parte = Math.min(1, Math.hypot(x - ax, y - ay) / d), paso = Math.max(llega, 260);
+      if(!sonados.has("aliento")){ sonados.add("aliento");
+        CVP.emisor(T, paso + 120, (e, dt, u) => { const q = Math.min(1, u * 1.25), ex = ax + (bx - ax) * q, ey = ay + (by - ay) * q;
+          for(let i = CVP.cada(e, dt, 230); i > 0; i--) CVP.llama(ex + azar(-16, 16), ey + azar(-12, 20), azar(-55, 55) - (bx - ax) / d * 60, azar(-70, 30) - (by - ay) / d * 60, performance.now(), azar(13, 32), azar(260, 620));
+          if(Math.random() < dt / 30) CVP.chispas(ex, ey, "255,170,40", performance.now(), 2, 190); });
+      }
+      golpe = Math.round(paso * parte * .8) + 60; CVP.flamazo(x, y, T + golpe); CVP.rescoldo(x, y, "255,128,24", T + golpe + 200, 26);
+      muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1) sepia(0) saturate(1)" }, { transform:"translateY(-4%) scale(1.16)", opacity:1, filter:"brightness(1.7) sepia(1) saturate(9)", offset:.3 }, { transform:"translateY(-30%) scale(.6)", opacity:0, filter:"brightness(.15) sepia(1) saturate(1)" }];
+      dura = 620;
+    } else if(modo === "assassin"){   // una niebla negra la envuelve, los fatuos pálidos la rondan y cae el tajo
+      golpe = t + 420;
+      CVP.humo(x, y + 8, "12,5,22", T + Math.max(0, t - 160), 16, 68, 8); CVP.humo(x, y + 14, "52,18,84", T + t, 8, 62, 4);
+      [[-95, -55], [100, -20], [-20, 105]].forEach(([dx, dy], i) => CVP.fatuo(x + dx, y + dy, x, y, T + t + i * 60, golpe - t - i * 60, i === 1 ? "170,110,255" : "110,255,184", { curva:80, tam:13, acelera:1 }));
+      CVP.emisor(T + golpe, 130, (e, dt, u) => { for(let i = 0; i < 7; i++){ const q = Math.min(1, u + i * .03); CVP.p({ x:x - 62 + 124 * q, y:y - 62 + 124 * q, vida:230, s0:15 - Math.abs(q - .5) * 20, s1:1, col:"226,214,255" }); CVP.p({ x:x - 62 + 124 * q, y:y - 62 + 124 * q, vida:170, s0:6, s1:1, col:"255,255,255", add:1 }); } });
+      CVP.chispas(x, y, "200,170,255", T + golpe + 90, 26, 300); CVP.destello(x, y, "128,60,220", T + golpe + 90, 46, 300);
+      CVP.humo(x, y, "10,4,18", T + golpe + 120, 9, 70, 40); CVP.rescoldo(x, y, "140,90,255", T + golpe + 100, 22);
+      CVP.fatuo(x, y, x + azar(-40, 40), y - 165, T + golpe + 200, 700, "150,255,205", { tam:12, onda:22 });
+      muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1)" }, { opacity:.9, filter:"brightness(.2)", offset:.5 }, { transform:"translateY(34%) scale(.9,.1)", opacity:0, filter:"brightness(0)" }];
+      golpe = t + 420;
+    } else if(modo === "pinza"){   // dos cometas de fuego cierran la pinza y saltan las chispas del choque
       let dr = Math.sign(r - tr), dc = Math.sign(c - tc); if(Math.abs(r - tr) + Math.abs(c - tc) !== 1){ dr = 0; dc = 1; }
-      const [ax, ay] = centro(tr, tc); let ux = x - ax, uy = y - ay; const m = Math.hypot(ux, uy) || 1; ux /= m; uy /= m;
-      const ang = Math.atan2(uy, ux) * 180 / Math.PI;
-      [-1, 1].forEach(lado => { const g = mk("g", {}), filo = mk("path", { d:"M-26-34L14 0L-26 34L-10 0Z", fill:"#fff4c9", stroke:"#b5651d", "stroke-width":4, class:"cvo" }, g);
-        g.setAttribute("transform", "translate(" + x + " " + y + ") rotate(" + (lado < 0 ? ang : ang + 180) + ")");
-        anim(filo, [{ transform:"translateX(-80px)", opacity:0 }, { transform:"translateX(-60px)", opacity:1, offset:.3 }, { transform:"translateX(-6px)", opacity:1, offset:.7 }, { transform:"translateX(-6px)", opacity:0 }], t, 520, "cubic-bezier(.6,0,.9,.5)"); });
-      golpe = t + 340; chispas(x, y, "#fff0b0", golpe, 10, 60);
-      const eje = Math.abs(ux) > Math.abs(uy) ? "scale(.15,1.2)" : "scale(1.2,.15)";
-      muere = [{ transform:"scale(1)", opacity:1 }, { transform:eje, opacity:1, offset:.4 }, { transform:"scale(0)", opacity:0 }];
-    } else if(modo === "sacrificio"){
-      golpe = t + 80; anillo(x, y, "#b47cff", golpe); chispas(x, y, "#c89bff", golpe, 14, 55, 60);
-      muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1) sepia(0) hue-rotate(220deg) saturate(1) blur(0px)" }, { transform:"translateY(-18%) scale(1.05)", opacity:.7, filter:"brightness(1.5) sepia(1) hue-rotate(220deg) saturate(5) blur(0px)", offset:.5 }, { transform:"translateY(-55%) scale(.8)", opacity:0, filter:"brightness(2) sepia(1) hue-rotate(220deg) saturate(3) blur(3px)" }];
-    } else {   // el Rey (o el Arlequín contra el Rey): golpe directo
-      golpe = t; anillo(x, y, "#ffd66e", golpe, 48, 12); anillo(x, y, "#fff", golpe + 120, 40, 5); chispas(x, y, "#ffd66e", golpe, 14, 75);
+      let ux = x - bx, uy = y - by; const m = Math.hypot(ux, uy) || 1; ux /= m; uy /= m;
+      golpe = t + 340;
+      [-1, 1].forEach(l => CVP.fatuo(x + ux * l * 125, y + uy * l * 125, x, y, T + t, golpe - t, "255,132,28", { curva:0, onda:5, tam:22, acelera:1 }));
+      CVP.destello(x, y, "255,160,40", T + golpe, 100, 480); CVP.humo(x, y, "70,58,46", T + golpe + 160, 10, 66, 28); CVP.rescoldo(x, y, "255,150,30", T + golpe, 34);
+      for(let i = 0; i < 42; i++) CVP.llama(x + azar(-18, 18), y + azar(-8, 24), azar(-110, 110), azar(-200, -30), T + golpe + azar(0, 260), azar(20, 42), azar(420, 900));
+      for(let i = 0; i < 96; i++){ const lado = i % 2 ? 1 : -1, v = azar(90, 430), ab = azar(-.75, .75), a0 = Math.atan2(ux, -uy) + (lado < 0 ? Math.PI : 0) + ab;   // abanico perpendicular a la pinza
+        CVP.p({ k:"chispa", x, y, vx:Math.cos(a0) * v, vy:Math.sin(a0) * v - 60, g:680, roce:.16, t0:T + golpe + azar(0, 50), vida:azar(450, 1100), s0:azar(3.5, 7.5), s1:1, col:i % 3 ? "255,188,52" : "255,240,170" }); }
+      const eje = Math.abs(ux) > Math.abs(uy) ? "scale(.15,1.25)" : "scale(1.25,.15)";
+      muere = [{ transform:"scale(1)", opacity:1 }, { transform:eje, opacity:1, offset:.35 }, { transform:"scale(0)", opacity:0 }];
+    } else {   // sacrificio: columna de fuego violeta y el alma que sube como fuego fatuo
+      golpe = t + 420; dura = 800;
+      CVP.destello(x, y, "150,70,255", T + 60, 62, 420);
+      CVP.emisor(T, 850, (e, dt) => { for(let i = CVP.cada(e, dt, 150); i > 0; i--) CVP.llama(x + azar(-30, 30), y + azar(6, 40), azar(-30, 30), azar(-280, -90), performance.now(), azar(20, 42), azar(420, 900), "alma");
+        if(Math.random() < dt / 26) CVP.chispas(x + azar(-20, 20), y + 10, Math.random() < .4 ? "120,255,196" : "196,146,255", performance.now(), 3, 230, -160); });
+      CVP.humo(x, y + 16, "60,26,104", T + 120, 12, 72, 16); CVP.rescoldo(x, y, "150,90,255", T + 500, 22); CVP.destello(x, y - 30, "120,240,190", T + golpe, 60, 420); CVP.chispas(x, y, "196,146,255", T + 200, 30, 250, -90);
+      CVP.fatuo(x, y, x + azar(-50, 50), y - 230, T + golpe - 80, 900, "140,255,200", { tam:28, onda:30 });
+      muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1) sepia(0) hue-rotate(220deg) saturate(1)" }, { transform:"translateY(-18%) scale(1.05)", opacity:.75, filter:"brightness(1.5) sepia(1) hue-rotate(220deg) saturate(5)", offset:.5 }, { transform:"translateY(-60%) scale(.7)", opacity:0, filter:"brightness(2) sepia(1) hue-rotate(220deg) saturate(3)" }];
     }
-    if(tipo === "b" && !lastMv.suicide){   // el Arlequín firma con sus rombos de colores
-      for(let i = 0; i < 10; i++){ const a = i / 10 * Math.PI * 2; anim(mk("path", { d:"M" + x + " " + (y - 11) + "l8 11l-8 11l-8-11z", fill:["#d8343a", "#f2c14e", "#2f8f6b", "#6c4bc4"][i % 4], class:"cvo" }),
-        [{ transform:"translate(0,0) rotate(0deg)", opacity:0 }, { opacity:1, offset:.2 }, { transform:"translate(" + (Math.cos(a) * 66).toFixed(1) + "px," + (Math.sin(a) * 66).toFixed(1) + "px) rotate(200deg)", opacity:0 }], golpe + 60, 680); }
+    if(tipo === "b" && !lastMv.suicide){   // el Arlequín firma con fatuos de colores en espiral
+      const colores = ["232,48,62", "255,194,48", "46,208,140", "150,96,255"];
+      CVP.emisor(T + golpe, 1150, (e, dt, u) => colores.forEach((col, i) => { const a = u * 12 + i * 1.571, rad = 14 + Math.sin(u * 2.6) * 96, px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad - u * 26;
+        CVP.p({ x:px, y:py, vida:420, s0:19, s1:1, a:1 - u * .45, col }); CVP.p({ x:px, y:py, vida:60, s0:9, s1:9, a:1 - u, col:"255,255,240", add:1 }); }));
+      colores.forEach((col, i) => { CVP.chispas(x, y, col, T + golpe, 16, 360); CVP.rescoldo(x, y, col, T + golpe + i * 90, 9); });
       suena("arlequin", golpe);
     }
+    if(!velado){ velado = true; CVP.velo(x, y, T + Math.max(0, golpe - 260), 1500, modo === "assassin" || modo === "sacrificio" ? .62 : .5); }
     suena(modo, golpe);
-    if(v) anim(v, muere, golpe, 560, "ease-in");
-    hasta(golpe + 800);
+    if(v) v.animate(muere, { delay:golpe, duration:dura, easing:"ease-in", fill:"both" });
+    hasta(golpe + dura + 100);
   });
-  // la Hechicera: estallido de runas sobre cada pieza que ACABA de quedar paralizada
-  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){
-    const p = pos.board[r][c]; if(!p || !cvFrozen(pos.board, r, c)) continue;
-    const antes = (r === tr && c === tc) ? false : prev.board[r][c] === p && cvFrozen(prev.board, r, c);
-    if(antes) continue;
+  // la Hechicera: dos fatuos la recorren hasta cada pieza que ACABA de quedar paralizada y la envuelven
+  ata.forEach(h => {
+    const { r, c, x, y } = h, p = pos.board[r][c];
+    if((r !== tr || c !== tc) && prev.board[r][c] === p && cvFrozen(prev.board, r, c)) return;
     esperaRuna(r, c, "atada");
-    const [x, y] = centro(r, c), t = llega + 60;
-    for(let k = 0; k < 2; k++) anim(mk("circle", { cx:x, cy:y, r:44, fill:"none", stroke:k ? "#e6d3ff" : "#9b4dff", "stroke-width":k ? 3 : 9, "stroke-dasharray":k ? "4 8" : "18 8", class:"cvo" }),
-      [{ transform:"scale(1.7) rotate(0deg)", opacity:0 }, { opacity:1, offset:.3 }, { transform:"scale(.85) rotate(" + (k ? -140 : 140) + "deg)", opacity:0 }], t + k * 90, 760);
-    suena("paraliza", t); hasta(t + 1000);
-  }
+    const bruja = hex.find(q => pos.board[q.r][q.c][0] !== p[0] && Math.max(Math.abs(q.r - r), Math.abs(q.c - c)) === 1) || { x, y:y + 100 };
+    const t = llega + 40, llegan = t + 420; h.desde = T + llegan;
+    CVP.fatuo(bruja.x, bruja.y, x, y, T + t, 420, "172,84,255", { curva:70, tam:18 }); CVP.fatuo(bruja.x, bruja.y, x, y, T + t + 60, 360, "110,255,184", { curva:-70, tam:13 });
+    CVP.emisor(T + llegan, 520, (e, dt, u) => [0, 3.1416].forEach(f => { const a = u * 11 + f, rad = 52 - u * 16, px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad * .55 + 30 - u * 55;
+      CVP.p({ x:px, y:py, vida:360, s0:12, s1:1, col:f ? "110,255,184" : "172,84,255" }); CVP.p({ x:px, y:py, vida:60, s0:6, s1:6, col:"245,240,255", add:1 }); }));
+    CVP.destello(x, y, "140,62,236", T + llegan, 56, 420); CVP.chispas(x, y, "200,150,255", T + llegan, 24, 260, 180); CVP.humo(x, y + 10, "96,40,180", T + llegan, 8, 58, 6);
+    suena("paraliza", llegan);
+  });
+  CVP.pon(boardEl, hex, ata);
   if(!fin) return;
-  capa.appendChild(svg); boardEl.appendChild(capa);
-  const vivo = cvFxVivo = { el:capa, line, cursor, hasta:Date.now() + fin + 100 };
-  setTimeout(() => { capa.remove(); if(cvFxVivo === vivo) cvFxVivo = null; }, fin + 100);
+  boardEl.appendChild(capa);
+  const vivo = cvFxVivo = { el:capa, line, cursor, hasta:Date.now() + fin };
+  setTimeout(() => { capa.remove(); if(cvFxVivo === vivo) cvFxVivo = null; }, fin);
 }
 
 function render(){
