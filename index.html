@@ -12261,7 +12261,7 @@ function rubbleFrags(m, ply, nCols, ov){   // 2.409: ov = otra pieza destruida p
   const nX = ov ? ov.nX : type === "q" ? 2 : 1, nM = ov ? ov.nM : type === "p" ? 2 : 3, nS = ov ? ov.nS : type === "p" ? 5 : 6;
   const lista = grandes.slice(0, nX).map(sh => ["x", sh]).concat(mezcla(grandes.slice(nX)).slice(0, nM).map(sh => ["m", sh]), finos.slice(0, nS).map(sh => ["s", sh]));
   const ang0 = ov && ov.ang !== null ? ov.ang : !ov && !m.azar && m.from && (m.from[0] !== m.to[0] || m.from[1] !== m.to[1]) ? Math.atan2(m.to[0] - m.from[0], m.to[1] - m.from[1]) : R(0, Math.PI * 2);   // dirección del golpe
-  const atacante = m.golpe ? scarAttacker(m, ply) : "", vuela = !!m.golpe && (atacante === "n" || (atacante === "b" && type === "n"));   // 2.571
+  const atacante = m.golpe ? scarAttacker(m, ply) : "", vuela = !!m.golpe && (atacante === "n" || atacante === "r" || (atacante === "b" && (type === "n" || type === "r")));   // 2.571
   const angVuelo = vuela ? Math.atan2(m.golpe[0], m.golpe[1]) : 0;
   return lista.map(([k, sh], i) => {
     const K = RB_KIND[k];
@@ -13554,7 +13554,9 @@ const CVP = (function(){
     const k = lienzo.width / W; cx.setTransform(k, 0, 0, k, M * k, M * k);
     const ahora = performance.now();
     ambiente(ahora, dt);
-    emis = emis.filter(e => { if(ahora < e.t0) return true; const u = Math.min(1, (ahora - e.t0) / (e.t1 - e.t0 || 1)); e.fn(e, dt, u); return u < 1; });
+    const cola = emis; emis = [];
+    const siguen = cola.filter(e => { if(ahora < e.t0) return true; const u = Math.min(1, (ahora - e.t0) / (e.t1 - e.t0 || 1)); e.fn(e, dt, u); return u < 1; });
+    emis = siguen.concat(emis);
     const vivas = [];
     // los velos primero, para que el fuego brille sobre la penumbra
     parts.sort((a, b) => (a.k === "velo" ? 0 : a.k === "niebla" ? 1 : 2) - (b.k === "velo" ? 0 : b.k === "niebla" ? 1 : 2));
@@ -13680,10 +13682,26 @@ function cvFx(pos, lastMv, nueva, rubble){
       golpe = Math.round(paso * parte * .8) + 60; CVP.flamazo(x, y, T + golpe); CVP.rescoldo(x, y, "255,128,24", T + golpe + 200, 26);
       muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1) sepia(0) saturate(1)" }, { transform:"translateY(-4%) scale(1.16)", opacity:1, filter:"brightness(1.7) sepia(1) saturate(9)", offset:.3 }, { transform:"translateY(-30%) scale(.6)", opacity:0, filter:"brightness(.15) sepia(1) saturate(1)" }];
       dura = 620;
-    } else if(modo === "assassin"){   // 2.571: solo una nube de humo negro que la envuelve y se la traga
-      golpe = t + 340;
-      for(let i = 0; i < 66; i++){ const sale = i < 30 ? Math.max(0, t - 120) + azar(0, 260) : golpe + azar(-60, 380), arriba = azar(25, 130);
-        CVP.p({ k:"niebla", x:x + azar(-34, 34), y:y + azar(-4, 40), vx:azar(-75, 75), vy:-arriba, roce:.5, t0:T + sale, vida:azar(750, 1500), s0:azar(14, 26), s1:azar(44, 78), a:azar(.6, 1), col:i % 3 ? "8,7,9" : "46,42,48", rot:azar(0, 6), giro:azar(-2, 2) }); }
+    } else if(modo === "assassin"){   // 2.572: solo humo negro, que le arranca la vida a la víctima y corre tras el Assassin hasta entrar en él
+      golpe = t + 520;
+      const nube = (px, py, o) => CVP.p(Object.assign({ k:"niebla", x:px, y:py, roce:.45, col:Math.random() < .7 ? "8,7,9" : "44,40,46", rot:azar(0, 6), giro:azar(-2.4, 2.4) }, o));
+      // la envuelve
+      for(let i = 0; i < 30; i++) nube(x + azar(-34, 34), y + azar(-6, 36), { vx:azar(-55, 55), vy:-azar(15, 80), t0:T + Math.max(0, t - 140) + azar(0, 320), vida:azar(600, 1000), s0:azar(14, 26), s1:azar(40, 66), a:azar(.65, 1) });
+      // tres jirones que salen de ella y alcanzan al Assassin, ondulando
+      const dx = bx - x, dy = by - y, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d;
+      const sale = Math.max(120, t - 60), viaje = 430 + Math.min(260, d * .4);
+      [-1, 0, 1].forEach(lado => {
+        const curva = lado * azar(42, 70) || azar(-14, 14), fase = azar(0, 6.3);
+        CVP.emisor(T + sale + (lado + 1) * 55, 620, (e, dt) => { for(let i = CVP.cada(e, dt, 46); i > 0; i--){
+          const nace = performance.now(), px = x + azar(-18, 18), py = y + azar(-14, 20), tam = azar(19, 30);
+          CVP.emisor(nace, viaje, (q, dtq, u) => { if((q.acc += dtq) < 24 && u < 1) return; q.acc = 0;
+            const v = u * u * (3 - 2 * u), w = (curva + Math.sin(v * 11 + fase) * 16) * Math.sin(Math.PI * v), k = 1 - v * .55;
+            nube(px + (bx - px) * v + nx * w, py + (by - py) * v + ny * w, { vx:azar(-8, 8), vy:azar(-18, 4), vida:azar(190, 300), s0:tam * k, s1:tam * k * 1.5, a:.6 }); }); } });
+      });
+      // y entra en él: el humo lo ronda y se cierra sobre la pieza
+      CVP.emisor(T + sale + viaje - 80, 700, (e, dt, u) => { for(let i = CVP.cada(e, dt, 80 * (1 - u * .6)); i > 0; i--){ const a = azar(0, 6.3), r = azar(34, 62);
+        nube(bx + Math.cos(a) * r, by + Math.sin(a) * r, { vx:-Math.cos(a) * r * 1.9 - Math.sin(a) * 60, vy:-Math.sin(a) * r * 1.9 + Math.cos(a) * 60, roce:.8, vida:azar(330, 520), s0:azar(15, 24), s1:5, a:.85 }); } });
+      muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"grayscale(1) brightness(.3)" }, { transform:"translateY(-6%) scale(.9)", opacity:0, filter:"grayscale(1) brightness(.15)" }];
     } else if(modo === "pinza"){   // dos cometas de fuego cierran la pinza y saltan las chispas del choque
       let dr = Math.sign(r - tr), dc = Math.sign(c - tc); if(Math.abs(r - tr) + Math.abs(c - tc) !== 1){ dr = 0; dc = 1; }
       let ux = x - bx, uy = y - by; const m = Math.hypot(ux, uy) || 1; ux /= m; uy /= m;
@@ -13714,8 +13732,10 @@ function cvFx(pos, lastMv, nueva, rubble){
     if(!velado){ velado = true; if(modo !== "assassin") CVP.velo(x, y, T + Math.max(0, golpe - 260), 1500, modo === "sacrificio" ? .62 : .5); else velado = false; }
     suena(modo, golpe);
     if(v) v.animate([muere[0], Object.assign({}, muere[1], { opacity:1, offset:.8 }), Object.assign({}, muere[1], { opacity:0, offset:1 })], { delay:Math.max(0, golpe - 40), duration:150, easing:"ease-in", fill:"both" });
+    if(v && modo === "assassin") v.animate([{ filter:"none", transform:"scale(1)" }, { filter:"grayscale(1) brightness(.75)", transform:"scale(.98)", offset:.45 }, { filter:"grayscale(1) brightness(.3)", transform:"scale(.88)" }], { duration:Math.max(1, golpe - 40), easing:"ease-in" });
     rompe(r, c, golpe);
     hasta(golpe + dura + 100);
+    if(modo === "assassin") hasta(golpe + 900);
   });
   caidas.forEach(([r, c]) => { if(!rotas.has(r + "," + c)) rompe(r, c, 40); });
   // la Hechicera: dos fatuos la recorren hasta cada pieza que ACABA de quedar paralizada y la envuelven
