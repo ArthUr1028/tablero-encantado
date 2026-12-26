@@ -8554,7 +8554,14 @@ function cvPseudo(s, R, C){
     const foe = (r, c, type) => cvIn(r, c) && b[r][c] === opp + type && !(r === R && c === C);
     const mine = (r, c) => cvIn(r, c) && !(r === R && c === C) && b[r][c] && b[r][c][0] === me;
     for(const [r, c] of jumped) cap(r, c);
-    if(t === "k"){ if(b[tr][tc]) cap(tr, tc); }
+    if(t === "k"){
+      if(b[tr][tc]) cap(tr, tc);
+      // 2.568: el Rey también activa a su Senescal (si no está paralizado)
+      for(let ar = 0; ar < 8; ar++) for(let ac = 0; ac < 8; ac++)
+        if(b[ar][ac] === me + "a" && !cvFrozen(b, ar, ac))
+          for(const [r, c] of [[tr, ac], [ar, tc]])
+            if((r !== tr || c !== tc) && cvIn(r, c) && b[r][c] && b[r][c][0] === opp && !(r === R && c === C)) cap(r, c);
+    }
     if(t === "b" && b[tr][tc]) cap(tr, tc);
     if((t === "p" || t === "b") && (!dr || !dc))   // pinza: pieza rival entre la que llega y otra propia, en línea recta
       for(const [er, ec] of CV_DIRS.slice(0, 4)){
@@ -15841,7 +15848,7 @@ const VARIANT_INFO = {
     "Rey (K): una casilla en cualquier dirección; captura como en el ajedrez.",
     "El Assassin (As): mata al alejarse en línea recta de un enemigo que tenía al lado.",
     "La Hechicera (H): no captura; paraliza a los enemigos que tiene al lado.",
-    "Senescal (S): al llegar, golpea las dos casillas donde su fila y su columna se cruzan con las de su Rey. Mover el Rey no lo activa.",
+    "Senescal (S): al llegar, golpea las dos casillas donde su fila y su columna se cruzan con las de su Rey. También se activa cuando mueve el Rey, salvo que esté paralizado.",
     "Arlequín (Ar): captura a cada pieza con el método de esa pieza (al Rey, desde la casilla vecina). No puede capturar a otro Arlequín. Junto a la Hechicera rival, los dos quedan paralizados.",
     "Dragón (D): captura saltando por encima, incluso a varios en la misma línea si hay un hueco entre ellos; aterriza en casilla vacía.",
     "Cazador (C): se mueve como torre; captura en pinza, dejando al enemigo entre él y otra pieza tuya. Meterse entre dos enemigos no lo captura.",

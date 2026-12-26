@@ -39,7 +39,8 @@ const SHOTS = process.env.SHOTS;
     out.dragon = caps(st(K.concat([["a4", "wn"], ["c4", "bp"], ["e4", "br"]])), "a4", "f4");
     out.dragonJuntas = caps(st(K.concat([["a4", "wn"], ["c4", "bp"], ["d4", "br"]])), "a4", "e4");
     out.senescal = caps(st([["b2", "wk"], ["h8", "bk"], ["g4", "wa"], ["b7", "bp"], ["g2", "br"]]), "g4", "g7");
-    out.reyNoActiva = caps(st([["a2", "wk"], ["h8", "bk"], ["e5", "wa"], ["b5", "bp"]]), "a2", "b2");
+    out.reyActiva = caps(st([["a2", "wk"], ["h8", "bk"], ["e5", "wa"], ["b5", "bp"]]), "a2", "b2");
+    out.reySenescalPar = caps(st([["a2", "wk"], ["h8", "bk"], ["e5", "wa"], ["f6", "bq"], ["b5", "bp"]]), "a2", "b2");
     out.paralisis = legalMoves(st(K.concat([["d4", "wp"], ["e5", "bq"]]))).filter(m => sqName(m.from) === "d4").map(m => m.suicide ? "sac" : "mov").join();
     out.reyParalizado = legalMoves(st([["a1", "wk"], ["b2", "bq"], ["h8", "bk"]])).length;
     out.arlequinDragon = caps(st(K.concat([["a4", "wb"], ["c4", "bn"]])), "a4", "d4");
@@ -68,7 +69,7 @@ const SHOTS = process.env.SHOTS;
     out.azar = mal;
     return out;
   });
-  const esp = { pinza: "d4", entreDos: "", assassin: "c3", assassinOtra: "", dragon: "c4,e4", dragonJuntas: "NO", senescal: "b7,g2", reyNoActiva: "", paralisis: "sac", reyParalizado: 0, arlequinDragon: "c4", arlequinPeon: "", arlequinArlequin: "NO", arlequinRey: "d5", arlequinPinza: "d4", arlHech: true, mate: "checkmate", ahogado: "stalemate", fen: true, azar: 0 };
+  const esp = { pinza: "d4", entreDos: "", assassin: "c3", assassinOtra: "", dragon: "c4,e4", dragonJuntas: "NO", senescal: "b7,g2", reyActiva: "b5", reySenescalPar: "", paralisis: "sac", reyParalizado: 0, arlequinDragon: "c4", arlequinPeon: "", arlequinArlequin: "NO", arlequinRey: "d5", arlequinPinza: "d4", arlHech: true, mate: "checkmate", ahogado: "stalemate", fen: true, azar: 0 };
   for (const k in esp) ok(R[k] === esp[k], k + ": " + JSON.stringify(R[k]));
   console.log("  jugadas en la posición inicial: " + R.ini);
 
