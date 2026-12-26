@@ -8524,7 +8524,7 @@ function variantOf(board){
    Una jugada lleva `caps` = [[fila, col, pieza], …] (puede capturar varias); `suicide` = pieza paralizada que se sacrifica (from == to). */
 const COVENANTS_START = "qnbkrbna/pppppppp/8/8/8/8/PPPPPPPP/QNBKRBNA w - - 0 1 cv";
 const CV_LETRA = { k:"K", q:"H", r:"A", b:"L", n:"D", a:"S", p:"C" };
-const CV_MARCA = { q:"H", r:"As", b:"Ar", n:"D", a:"S", p:"C" };
+const CV_MARCA = { q:"H", r:"As", b:"Ar", a:"S", p:"C" };
 const CV_DIRS = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
 const cvIn = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
 function cvNextTo(b, r, c, piece){ return CV_DIRS.some(([dr, dc]) => cvIn(r+dr, c+dc) && b[r+dr][c+dc] === piece); }
