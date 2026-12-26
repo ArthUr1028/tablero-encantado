@@ -1143,8 +1143,22 @@
   .piece.espejo::before{ display:none; }
   .piece.w{ --cv-calado:var(--basalt); --cv-ojos:var(--marble); }   /* 2.564: el Assassin blanco lleva la capucha calada */
   .piece .cv-tag{ position:absolute; right:2%; bottom:2%; z-index:3; font:700 clamp(8px,2.6vw,13px)/1 system-ui,sans-serif; color:#ffe9b0; background:rgba(30,18,8,.82); border-radius:4px; padding:1px 3px; pointer-events:none; }
-  #board .cell.cv-frozen{ outline:2px solid rgba(150,220,255,.95); outline-offset:-2px; }
-  #board .cell.cv-frozen > .piece{ filter:brightness(1.05) sepia(1) hue-rotate(160deg) saturate(3) drop-shadow(0 0 3px rgba(150,220,255,.95)); }
+  /* 2.569 · Parálisis arcana: la casilla atada se tiñe de violeta con un aro de cadenas; la Hechicera lleva su aura de runas */
+  #board .cell.cv-frozen{ outline:2px solid rgba(178,118,255,.95); outline-offset:-2px; }
+  #board .cell.cv-frozen > .piece{ filter:brightness(.92) saturate(.8) drop-shadow(0 0 3px rgba(170,100,255,1)) drop-shadow(0 0 7px rgba(130,60,230,.85)); }
+  #board .cell > .cv-runa{ position:absolute; inset:0; pointer-events:none; }
+  #board .cv-runa svg{ width:100%; height:100%; fill:none; animation:cvGira 24s linear var(--t,0s) infinite; }
+  #board .cv-runa.aura{ z-index:1; background:radial-gradient(circle, rgba(160,80,255,.8) 0, rgba(130,55,230,.6) 45%, rgba(120,50,220,0) 74%); animation:cvLate 3s ease-in-out var(--t,0s) infinite; }
+  #board .cv-runa.aura svg{ stroke:#7b2fe0; stroke-width:4.5; filter:drop-shadow(0 0 3px #c79bff); }
+  #board .cv-runa.atada{ z-index:3; }
+  #board .cv-runa.atada svg{ stroke:rgba(190,140,255,.9); animation-direction:reverse; }
+  #board .cv-runa.atada svg path{ fill:#ead9ff; stroke:#6a2fc0; stroke-width:1.5; }
+  @keyframes cvGira{ to{ transform:rotate(360deg); } }
+  @keyframes cvLate{ 0%,100%{ opacity:.78; } 50%{ opacity:1; } }
+  #board > .cv-fx{ position:absolute; inset:0; z-index:6; pointer-events:none; }
+  #board .cv-fx > svg{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; z-index:3; }
+  #board .cv-fx .cvo{ transform-box:fill-box; transform-origin:center; }
+  @media (prefers-reduced-motion: reduce){ #board .cv-runa, #board .cv-runa svg{ animation:none; } }
   #board .cell.cv-kill{ outline:2px solid #ff4a3d; outline-offset:-2px; }
   #board .cell.cv-victim{ outline:3px dashed #ff4a3d; outline-offset:-3px; }
   #board .cell.cv-victim > .piece{ filter:drop-shadow(0 0 3px #ff3a2d) drop-shadow(0 0 2px #ff3a2d); }
@@ -13406,6 +13420,134 @@ function fogVisible(pos, color){
   }
   return vis;
 }
+/* ---------- 2.569 · Covenants: animaciones de captura y de parálisis ----------
+   Cada forma de capturar se ve distinta, para que se entienda POR QUÉ cayó una pieza. Todo se dibuja en una capa propia sobre el tablero con WAAPI
+   (sobrevive a los redibujos sin reiniciarse). cvSonido() es el punto de enganche de los sonidos (pendientes: los elige Arthur). */
+let cvFxVivo = null;   // { el, line, cursor, hasta }
+function cvSonido(tipo, ms){}   // tipos: senescal · dragon · assassin · pinza · arlequin · rey · paraliza · sacrificio
+const cvQuieto = () => LITE.isOn() || !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) || typeof Element.prototype.animate !== "function";
+// Aura de la Hechicera y ataduras de la pieza paralizada (persistentes; el retraso negativo evita que el giro salte al redibujar)
+function cvMarcaCelda(cell, tipo){
+  const i = document.createElement("i");
+  i.className = "cv-runa " + tipo; i.setAttribute("aria-hidden", "true");
+  i.style.setProperty("--t", (-(Date.now() % 24000) / 1000).toFixed(2) + "s");
+  i.innerHTML = tipo === "aura"
+    ? '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" stroke-dasharray="2 9 14 9"/><circle cx="50" cy="50" r="39" stroke-dasharray="1 6"/></svg>'
+    : '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" stroke-width="5" stroke-dasharray="11 6"/><path d="M50 3l5 7-5 7-5-7zM97 50l-7 5-7-5 7-5zM50 97l-5-7 5-7 5 7zM3 50l7-5 7 5-7 5z"/></svg>';
+  cell.appendChild(i);
+}
+function cvFx(pos, lastMv, nueva){
+  const line = L(), cursor = line.cursor;
+  if(cvFxVivo){
+    if(cvFxVivo.line === line && cvFxVivo.cursor === cursor && Date.now() < cvFxVivo.hasta){ if(!cvFxVivo.el.isConnected) boardEl.appendChild(cvFxVivo.el); return; }
+    cvFxVivo.el.remove(); cvFxVivo = null;
+  }
+  if(!pos.board.cv || !nueva || !lastMv || !lastMv.from || cvQuieto()) return;
+  const prev = line.states[cursor - 1]; if(!prev || !prev.board.cv) return;
+  const [fr, fc] = lastMv.from, [tr, tc] = lastMv.to, pieza = prev.board[fr][fc]; if(!pieza) return;
+  const bando = pieza[0], tipo = pieza[1], { rows, cols } = displayOrder(8);
+  const centro = (r, c) => [cols.indexOf(c) * 100 + 50, rows.indexOf(r) * 100 + 50];
+  const vuelo = boardEl.querySelector(".fly-layer .fly"), llega = vuelo ? Math.round(parseFloat(vuelo.dataset.dur || 0) * 1000) : 0;
+  const NS = "http://www.w3.org/2000/svg";
+  const capa = document.createElement("div"); capa.className = "cv-fx"; capa.setAttribute("aria-hidden", "true");
+  const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 800 800");
+  const mk = (tag, at, padre) => { const e = document.createElementNS(NS, tag); for(const k in at) e.setAttribute(k, at[k]); (padre || svg).appendChild(e); return e; };
+  const anim = (e, frames, delay, dur, ease) => e.animate(frames, { delay, duration:dur, easing:ease || "ease-out", fill:"both" });
+  let fin = 0; const hasta = t => { fin = Math.max(fin, t); };
+  // el aura que llega con la Hechicera y las ataduras nuevas esperan a que la pieza aterrice
+  const casillas = boardEl.querySelectorAll(":scope > .cell");
+  const esperaRuna = (r, c, clase) => { const e = casillas[rows.indexOf(r) * 8 + cols.indexOf(c)], i = e && e.querySelector(":scope > .cv-runa." + clase);
+    if(i && llega) i.animate([{ opacity:0 }, { opacity:1 }], { delay:llega, duration:260, fill:"backwards" }); };
+  if(pieza[1] === "q" && !lastMv.suicide) esperaRuna(tr, tc, "aura");
+  // piezas caídas: copia que se queda en su casilla hasta que le llega el golpe
+  const br = boardEl.getBoundingClientRect();
+  const victima = (r, c, p) => {
+    const cell = boardEl.querySelectorAll(":scope > .cell")[rows.indexOf(r) * 8 + cols.indexOf(c)]; if(!cell) return null;
+    const cr = cell.getBoundingClientRect(), lado = cr.width * .84;
+    const sobre = document.createElement("div"); sobre.className = "fly-layer " + (cell.classList.contains("lgt") ? "lgt" : "drk");
+    const s = document.createElement("span"); s.className = "piece fairy fly " + p[0]; s.innerHTML = pieceMarkup(p[1]);
+    if(p[1] === "b" && cols.indexOf(c) < 4) s.classList.add("n-face-r");
+    s.style.cssText = "left:" + (cr.left - br.left - boardEl.clientLeft + (cr.width - lado) / 2) + "px;top:" + (cr.top - br.top - boardEl.clientTop + (cr.height - lado) / 2) + "px;width:" + lado + "px;height:" + lado + "px";
+    sobre.appendChild(s); capa.appendChild(sobre); return s;
+  };
+  const anillo = (x, y, color, t, r, ancho) => anim(mk("circle", { cx:x, cy:y, r:r || 46, fill:"none", stroke:color, "stroke-width":ancho || 7, class:"cvo" }),
+    [{ transform:"scale(.15)", opacity:0 }, { opacity:1, offset:.2 }, { transform:"scale(1.35)", opacity:0 }], t, 520);
+  const chispas = (x, y, color, t, n, alcance, sube) => { for(let i = 0; i < n; i++){
+    const a = i / n * Math.PI * 2 + (i % 3) * .4, d = alcance * (.55 + (i * 37 % 45) / 100);
+    anim(mk("circle", { cx:x, cy:y, r:4 + i % 4 * 2, fill:color, class:"cvo" }), [{ transform:"translate(0,0) scale(1)", opacity:0 }, { opacity:1, offset:.15 },
+      { transform:"translate(" + (Math.cos(a) * d).toFixed(1) + "px," + (Math.sin(a) * d - (sube || 0)).toFixed(1) + "px) scale(.2)", opacity:0 }], t + i % 4 * 25, 560);
+  } };
+  const trazo = (x1, y1, x2, y2, color, ancho, t, dur) => {
+    const largo = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const l = mk("line", { x1, y1, x2, y2, stroke:color, "stroke-width":ancho, "stroke-linecap":"round", "stroke-dasharray":largo });
+    anim(l, [{ strokeDashoffset:largo, opacity:1 }, { strokeDashoffset:0, opacity:1, offset:.4 }, { strokeDashoffset:0, opacity:.9, offset:.72 }, { strokeDashoffset:0, opacity:0 }], t, dur);
+  };
+  const caidas = lastMv.suicide ? [[fr, fc, pieza]] : (lastMv.caps || []);
+  const rey = kingPos(pos.board, bando);
+  let senescal = null; for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++) if(pos.board[r][c] === bando + "a") senescal = [r, c];
+  const sonados = new Set(); const suena = (k, t) => { if(!sonados.has(k)){ sonados.add(k); cvSonido(k, t); } };
+  caidas.forEach(([r, c, p], n) => {
+    const [x, y] = centro(r, c), v = victima(r, c, p), t = llega + n * 110;
+    // qué método la hizo caer (el Arlequín imita el de su víctima)
+    let modo = lastMv.suicide ? "sacrificio" : tipo === "k" ? (r === tr && c === tc ? "rey" : "senescal") : tipo === "a" ? "senescal" : tipo === "n" ? "dragon" : tipo === "r" ? "assassin" : tipo === "p" ? "pinza" : "";
+    if(tipo === "b") modo = { p:"pinza", r:"assassin", a:"senescal", n:"dragon", k:"rey" }[p[1]] || "rey";
+    let golpe = t + 120, muere = [{ transform:"scale(1)", opacity:1, filter:"brightness(1)" }, { transform:"scale(1.15)", opacity:1, filter:"brightness(2.2)", offset:.25 }, { transform:"scale(.5)", opacity:0, filter:"brightness(1)" }];
+    if(modo === "senescal"){   // dos rayos de luz, desde el Senescal (o el Arlequín) y desde su Rey, se cruzan sobre la víctima
+      const origenes = [tipo === "k" ? senescal : [tr, tc], rey].filter(Boolean);
+      origenes.forEach(o => { const [ox, oy] = centro(o[0], o[1]); trazo(ox, oy, x, y, "rgba(255,214,110,.55)", 20, t, 900); trazo(ox, oy, x, y, "#fff6d0", 6, t, 900); anillo(ox, oy, "#ffd66e", t, 40, 5); });
+      golpe = t + 380; anillo(x, y, "#fff2bd", golpe); chispas(x, y, "#ffe08a", golpe, 12, 70);
+    } else if(modo === "dragon"){   // estela de fuego por el vuelo y la víctima arde
+      if(!n){ const [ax, ay] = centro(fr, fc), [bx, by] = centro(tr, tc); for(let i = 0; i <= 12; i++) chispas(ax + (bx - ax) * i / 12, ay + (by - ay) * i / 12, i % 2 ? "#ff9b2f" : "#ff5a1f", Math.max(0, llega - 260) + i * 28, 3, 34, 26); }
+      golpe = t + 60;
+      chispas(x, y, "#ff5a1f", golpe, 14, 66, 30); chispas(x, y, "#ffc23d", golpe + 90, 12, 46, 48); anillo(x, y, "#ff7a1f", golpe, 42, 12);
+      muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1) sepia(0)" }, { transform:"translateY(-4%) scale(1.1)", opacity:1, filter:"brightness(1.6) sepia(1) saturate(9) hue-rotate(-25deg)", offset:.35 }, { transform:"translateY(-28%) scale(.7)", opacity:0, filter:"brightness(.25) sepia(1)" }];
+    } else if(modo === "assassin"){   // sale de la sombra un tajo y la víctima se hunde en ella
+      const [ax, ay] = centro(fr, fc); trazo(ax, ay, x, y, "rgba(12,6,20,.8)", 22, Math.max(0, t - 120), 620);
+      golpe = t + 160; trazo(x - 34, y - 34, x + 34, y + 34, "#e9e2ff", 7, golpe, 420);
+      for(let i = 0; i < 9; i++) anim(mk("circle", { cx:x + (i % 3 - 1) * 24, cy:y + 26 - i * 3, r:16 + i % 3 * 5, fill:"#14091f", class:"cvo" }), [{ transform:"translateY(0) scale(.2)", opacity:0 }, { opacity:.78, offset:.35 }, { transform:"translateY(-" + (20 + i * 5) + "px) scale(1.5)", opacity:0 }], golpe + i * 35, 620);
+      muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1)" }, { opacity:.85, filter:"brightness(.15)", offset:.4 }, { transform:"translateY(34%) scale(.9,.1)", opacity:0, filter:"brightness(0)" }];
+    } else if(modo === "pinza"){   // dos filos se cierran desde los lados, en la línea de la pinza
+      let dr = Math.sign(r - tr), dc = Math.sign(c - tc); if(Math.abs(r - tr) + Math.abs(c - tc) !== 1){ dr = 0; dc = 1; }
+      const [ax, ay] = centro(tr, tc); let ux = x - ax, uy = y - ay; const m = Math.hypot(ux, uy) || 1; ux /= m; uy /= m;
+      const ang = Math.atan2(uy, ux) * 180 / Math.PI;
+      [-1, 1].forEach(lado => { const g = mk("g", {}), filo = mk("path", { d:"M-26-34L14 0L-26 34L-10 0Z", fill:"#fff4c9", stroke:"#b5651d", "stroke-width":4, class:"cvo" }, g);
+        g.setAttribute("transform", "translate(" + x + " " + y + ") rotate(" + (lado < 0 ? ang : ang + 180) + ")");
+        anim(filo, [{ transform:"translateX(-80px)", opacity:0 }, { transform:"translateX(-60px)", opacity:1, offset:.3 }, { transform:"translateX(-6px)", opacity:1, offset:.7 }, { transform:"translateX(-6px)", opacity:0 }], t, 520, "cubic-bezier(.6,0,.9,.5)"); });
+      golpe = t + 340; chispas(x, y, "#fff0b0", golpe, 10, 60);
+      const eje = Math.abs(ux) > Math.abs(uy) ? "scale(.15,1.2)" : "scale(1.2,.15)";
+      muere = [{ transform:"scale(1)", opacity:1 }, { transform:eje, opacity:1, offset:.4 }, { transform:"scale(0)", opacity:0 }];
+    } else if(modo === "sacrificio"){
+      golpe = t + 80; anillo(x, y, "#b47cff", golpe); chispas(x, y, "#c89bff", golpe, 14, 55, 60);
+      muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1) sepia(0) hue-rotate(220deg) saturate(1) blur(0px)" }, { transform:"translateY(-18%) scale(1.05)", opacity:.7, filter:"brightness(1.5) sepia(1) hue-rotate(220deg) saturate(5) blur(0px)", offset:.5 }, { transform:"translateY(-55%) scale(.8)", opacity:0, filter:"brightness(2) sepia(1) hue-rotate(220deg) saturate(3) blur(3px)" }];
+    } else {   // el Rey (o el Arlequín contra el Rey): golpe directo
+      golpe = t; anillo(x, y, "#ffd66e", golpe, 48, 12); anillo(x, y, "#fff", golpe + 120, 40, 5); chispas(x, y, "#ffd66e", golpe, 14, 75);
+    }
+    if(tipo === "b" && !lastMv.suicide){   // el Arlequín firma con sus rombos de colores
+      for(let i = 0; i < 10; i++){ const a = i / 10 * Math.PI * 2; anim(mk("path", { d:"M" + x + " " + (y - 11) + "l8 11l-8 11l-8-11z", fill:["#d8343a", "#f2c14e", "#2f8f6b", "#6c4bc4"][i % 4], class:"cvo" }),
+        [{ transform:"translate(0,0) rotate(0deg)", opacity:0 }, { opacity:1, offset:.2 }, { transform:"translate(" + (Math.cos(a) * 66).toFixed(1) + "px," + (Math.sin(a) * 66).toFixed(1) + "px) rotate(200deg)", opacity:0 }], golpe + 60, 680); }
+      suena("arlequin", golpe);
+    }
+    suena(modo, golpe);
+    if(v) anim(v, muere, golpe, 560, "ease-in");
+    hasta(golpe + 800);
+  });
+  // la Hechicera: estallido de runas sobre cada pieza que ACABA de quedar paralizada
+  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){
+    const p = pos.board[r][c]; if(!p || !cvFrozen(pos.board, r, c)) continue;
+    const antes = (r === tr && c === tc) ? false : prev.board[r][c] === p && cvFrozen(prev.board, r, c);
+    if(antes) continue;
+    esperaRuna(r, c, "atada");
+    const [x, y] = centro(r, c), t = llega + 60;
+    for(let k = 0; k < 2; k++) anim(mk("circle", { cx:x, cy:y, r:44, fill:"none", stroke:k ? "#e6d3ff" : "#9b4dff", "stroke-width":k ? 3 : 9, "stroke-dasharray":k ? "4 8" : "18 8", class:"cvo" }),
+      [{ transform:"scale(1.7) rotate(0deg)", opacity:0 }, { opacity:1, offset:.3 }, { transform:"scale(.85) rotate(" + (k ? -140 : 140) + "deg)", opacity:0 }], t + k * 90, 760);
+    suena("paraliza", t); hasta(t + 1000);
+  }
+  if(!fin) return;
+  capa.appendChild(svg); boardEl.appendChild(capa);
+  const vivo = cvFxVivo = { el:capa, line, cursor, hasta:Date.now() + fin + 100 };
+  setTimeout(() => { capa.remove(); if(cvFxVivo === vivo) cvFxVivo = null; }, fin + 100);
+}
+
 function render(){
   // Reto de CLAUDIA: solo se juega la posicion actual (sin volver atras ni ramas).
   if(retoActive && (branch || game.cursor !== game.states.length - 1)){ branch = null; game.cursor = game.states.length - 1; }
@@ -13723,7 +13865,8 @@ function render(){
         span.innerHTML = pieceMarkup(p[1]);
         if(pos.board.cv){   // 2.557: figuras provisionales con inicial; las paralizadas, heladas
           if(CV_MARCA[p[1]]) span.insertAdjacentHTML("beforeend", '<b class="cv-tag" aria-hidden="true">' + CV_MARCA[p[1]] + "</b>");
-          if(cvFrozen(pos.board, r, c)) cell.classList.add("cv-frozen");
+          if(cvFrozen(pos.board, r, c)){ cell.classList.add("cv-frozen"); cvMarcaCelda(cell, "atada"); }
+          if(p[1] === "q") cvMarcaCelda(cell, "aura");
         }
         if(pos.board.al && pos.board.al[r + "," + c]){ span.classList.add("espejo"); cell.classList.add("avl"); }   // 2.531: la casilla del espectro queda limpia de huellas   // 2.513: Alicia, la pieza vive en el espejo (cristal)
         if(pos.board.tq){   // 2.430 · The Throneless Queen: solo su dueño ve la capucha de la Proscrita oculta; el desvelo la echa atrás
@@ -13892,6 +14035,7 @@ function render(){
   try{ hapEndWatch(); }catch(e){}   // 2.129   // 2.110: en Dark en línea la jugada oculta del rival también suena
   syncPieceSize();
   if(!vis) flyPieces();   // 2.294: el vuelo de La Senda en la partida (no en Dark Chess)
+  try{ cvFx(pos, lastMv, sfxAnim); }catch(e){ console.error(e); }   // 2.569
 
   renderNameplates();
   renderGraveyards();
@@ -15855,7 +15999,7 @@ const VARIANT_INFO = {
     "Al tocar una pieza, un número rojo marca los destinos que capturan (cuántas víctimas) y un borde punteado las piezas que caerían.",
     "Las capturas son automáticas. Una pieza paralizada se puede sacrificar (gasta el turno), menos el Rey.",
     "Se gana por mate o capturando al rey. El jaque se anuncia, pero no obliga a salir de él. Sin enroque, sin captura al paso y sin coronación.",
-    "Basada en Ultima (Baroque chess), de Robert Abbott (1962)." ], note:"Prototipo para dos personas en el mismo aparato, con figuras provisionales. CLAUDIA todavía no lo juega." },
+    "Basada en Ultima (Baroque chess), de Robert Abbott (1962)." ], note:"Prototipo para dos personas en el mismo aparato. CLAUDIA todavía no lo juega." },
   alicia: { art:"avalon", hof:"avalon", rules:[
     "Dos tableros superpuestos: el Reino (A) y Avalon (B). Todas las piezas empiezan en el Reino y Avalon está vacío.",
     "En tu turno eliges UNA pieza tuya, esté en el Reino o en Avalon, y la mueves con sus reglas de siempre dentro del mundo donde está.",
