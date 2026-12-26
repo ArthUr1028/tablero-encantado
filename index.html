@@ -8518,7 +8518,7 @@ function variantOf(board){
 }
 
 /* ---------- 2.557 · Covenants (basada en Ultima / Baroque chess, de Robert Abbott, 1962) ----------
-   Letras internas: k Rey · q La Hechicera · r La Assassin · b Arlequín · n Dragón · a Senescal · p Centinela. Bandera: board.cv (FEN «… cv»).
+   Letras internas: k Rey · q La Hechicera · r La Assassin · b Arlequín · n Dragón · a Senescal · p Cazador. Bandera: board.cv (FEN «… cv»).
    Una jugada lleva `caps` = [[fila, col, pieza], …] (puede capturar varias); `suicide` = pieza paralizada que se sacrifica (from == to). */
 const COVENANTS_START = "qnbkrbna/pppppppp/8/8/8/8/PPPPPPPP/QNBKRBNA w - - 0 1 cv";
 const CV_LETRA = { k:"K", q:"H", r:"A", b:"L", n:"D", a:"S", p:"C" };
@@ -15829,14 +15829,14 @@ let oracleForcedNote = false;
 /* 2.394 · Cada variante: reglas en pocas líneas, nota de lo que hay disponible, ilustración del Sanctuarium (art) y la ficha donde se cuenta su historia (hof; det = abre «Su variante» dentro de la ficha del maestro). */
 const VARIANT_INFO = {
   covenants: { rules:[
-    "El pacto de las tres sangres: hombres, hechiceras y dragones. Todas las piezas, salvo el Centinela y el Rey, se mueven como una dama y capturan cada una a su manera. Nadie captura ocupando la casilla, excepto el Rey (y el Arlequín contra el Rey).",
+    "El pacto de las tres sangres: hombres, hechiceras y dragones. Todas las piezas, salvo el Cazador y el Rey, se mueven como una dama y capturan cada una a su manera. Nadie captura ocupando la casilla, excepto el Rey (y el Arlequín contra el Rey).",
     "Rey (K): una casilla en cualquier dirección; captura como en el ajedrez.",
     "La Assassin (As): mata al alejarse en línea recta de un enemigo que tenía al lado.",
     "La Hechicera (H): no captura; paraliza a los enemigos que tiene al lado.",
     "Senescal (S): al llegar, golpea las dos casillas donde su fila y su columna se cruzan con las de su Rey. Mover el Rey no lo activa.",
     "Arlequín (Ar): captura a cada pieza con el método de esa pieza (al Rey, desde la casilla vecina). No puede capturar a otro Arlequín. Junto a la Hechicera rival, los dos quedan paralizados.",
     "Dragón (D): captura saltando por encima, incluso a varios en la misma línea si hay un hueco entre ellos; aterriza en casilla vacía.",
-    "Centinela (C): se mueve como torre; captura en pinza, dejando al enemigo entre él y otra pieza tuya. Meterse entre dos enemigos no lo captura.",
+    "Cazador (C): se mueve como torre; captura en pinza, dejando al enemigo entre él y otra pieza tuya. Meterse entre dos enemigos no lo captura.",
     "Al tocar una pieza, un número rojo marca los destinos que capturan (cuántas víctimas) y un borde punteado las piezas que caerían.",
     "Las capturas son automáticas. Una pieza paralizada se puede sacrificar (gasta el turno), menos el Rey.",
     "Se gana por mate o capturando al rey. El jaque se anuncia, pero no obliga a salir de él. Sin enroque, sin captura al paso y sin coronación.",
