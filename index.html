@@ -1141,6 +1141,10 @@
   .piece.espejo, body.relieve .piece.espejo, body.relieve #board :is(.cell, .fly-layer) .piece.espejo{ opacity:.5; filter:drop-shadow(0 0 .8px rgba(8,20,55,1)) drop-shadow(0 0 2px rgba(200,232,255,1)) drop-shadow(0 0 8px rgba(80,160,255,.9)) drop-shadow(0 0 16px rgba(60,130,255,.45)) !important; }   /* 2.525: espectro = fantasma (muy traslúcido, ligeramente desenfocado, con halo verde); el color de la pieza (blanca/negra) se conserva */
   .piece.espejo > svg{ filter:blur(.55px); -webkit-mask-image:linear-gradient(to top, transparent 6%, rgba(0,0,0,.22) 22%, rgba(0,0,0,.55) 40%, #000 60%, rgba(0,0,0,.82) 100%); mask-image:linear-gradient(to top, transparent 6%, rgba(0,0,0,.22) 22%, rgba(0,0,0,.55) 40%, #000 60%, rgba(0,0,0,.82) 100%); }
   .piece.espejo::before{ display:none; }
+  .piece .cv-tag{ position:absolute; right:2%; bottom:2%; z-index:3; font:700 clamp(8px,2.6vw,13px)/1 system-ui,sans-serif; color:#ffe9b0; background:rgba(30,18,8,.82); border-radius:4px; padding:1px 3px; pointer-events:none; }
+  #board .cell.cv-frozen{ outline:2px solid rgba(150,220,255,.95); outline-offset:-2px; }
+  #board .cell.cv-frozen > .piece{ filter:brightness(1.05) sepia(1) hue-rotate(160deg) saturate(3) drop-shadow(0 0 3px rgba(150,220,255,.95)); }
+  #cv-sacrificio{ display:block; margin:8px auto; } #cv-sacrificio[hidden]{ display:none; }
   /* 2.531 · Avalon no guarda huellas: bajo un espectro, la suciedad, las cicatrices, los restos y el grabado de la casilla casi desaparecen, para que se distinga bien. Al irse el espectro, la casilla recupera sus marcas. */
   .cell.avl > .mugre, .cell.avl > .scar, .cell.avl > .rubble, .cell.avl > .grab, .cell.avl > .polvo-trono{ opacity:.07 !important; }
   /* 2.523 · El cruce reutiliza la llegada de la pieza esclava de Asara (niebla que se alza y de la que emerge la pieza); la del espectro es verdeazul y más corta de volutas. */
@@ -6111,6 +6115,7 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
         <div class="graveyard" id="graveyard-bottom" aria-hidden="true"></div>
       </div>
       <div class="nameplate" id="nameplate-bottom" aria-hidden="true"></div>
+      <button class="btn mini" id="cv-sacrificio" type="button" hidden>Sacrificar pieza paralizada</button>
     </div>
 
     <!-- Ronda "tablero al máximo, info al costado" (V140, 2026-09-27):
@@ -6639,6 +6644,7 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
             <button type="button" id="variant-throneless" class="vpick-opt" data-v="throneless" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>The Throneless Queen</strong><em>La Corona Oculta</em></span></button>
             <button type="button" id="variant-gargola" class="vpick-opt" data-v="gargola" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>The Gargoyle's Shadow</strong><em>La piedra que no es de nadie</em></span></button>
             <button type="button" id="variant-alicia" class="vpick-opt" data-v="alicia" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Ghosts of Avalon</strong><em>Cruza la bruma de Avalon</em></span></button>
+            <button type="button" id="variant-covenants" class="vpick-opt" data-v="covenants" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Covenants</strong><em>El pacto de las tres sangres</em></span></button>
             <button type="button" id="variant-shatranj" class="vpick-opt" data-v="shatranj" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Shatranj</strong><em>El más antiguo</em></span></button>
           </div>
         </div>
@@ -8483,6 +8489,7 @@ function promoTypes(cols){ return cols >= 10 ? ["q","r","b","n","a","c"] : ["q",
 // espíritu que el resto del motor: "nada queda fijo, todo se deriva del
 // tablero real".
 function variantOf(board){
+  if(board.cv) return "covenants";   // 2.557
   if(board.al) return "alicia";   // 2.513
   if(board.atom) return "atomic";   // 2.367: Atomic (las capturas explotan)
   if(board.gg) return "gargola";   // 2.496
@@ -8505,6 +8512,125 @@ function variantOf(board){
   if(hasAmazon) return hasWhiteKing ? "amazonas" : "maharaja";
   return "clasico";
 }
+
+/* ---------- 2.557 · Covenants (basada en Ultima / Baroque chess, de Robert Abbott, 1962) ----------
+   Letras internas: k Rey · q La Hechicera · r La Assassin · b Arlequín · n Dragón · a Senescal · p Centinela. Bandera: board.cv (FEN «… cv»).
+   Una jugada lleva `caps` = [[fila, col, pieza], …] (puede capturar varias); `suicide` = pieza paralizada que se sacrifica (from == to). */
+const COVENANTS_START = "qnbkrbna/pppppppp/8/8/8/8/PPPPPPPP/QNBKRBNA w - - 0 1 cv";
+const CV_LETRA = { k:"K", q:"H", r:"A", b:"L", n:"D", a:"S", p:"" };
+const CV_MARCA = { q:"H", r:"As", b:"Ar", n:"D", a:"S", p:"C" };
+const CV_DIRS = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+const cvIn = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+function cvNextTo(b, r, c, piece){ return CV_DIRS.some(([dr, dc]) => cvIn(r+dr, c+dc) && b[r+dr][c+dc] === piece); }
+function cvFrozen(b, r, c){
+  const p = b[r][c]; if(!p) return false;
+  const opp = p[0] === "w" ? "b" : "w";
+  return cvNextTo(b, r, c, opp + "q") || (p[1] === "q" && cvNextTo(b, r, c, opp + "b"));
+}
+function cvPseudo(s, R, C){
+  const b = s.board, p = b[R][C]; if(!p) return [];
+  const me = p[0], opp = me === "w" ? "b" : "w", t = p[1], out = [];
+  if(cvFrozen(b, R, C)){
+    if(t !== "k") out.push({ from:[R,C], to:[R,C], capture:null, suicide:true });
+    return out;
+  }
+  let king = null;
+  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++) if(b[r][c] === me + "k") king = [r, c];
+  const add = (tr, tc, dr, dc, jumped) => {
+    const caps = [], seen = new Set();
+    const cap = (r, c) => { const k = r*8 + c; if(!seen.has(k)){ seen.add(k); caps.push([r, c, b[r][c]]); } };
+    const foe = (r, c, type) => cvIn(r, c) && b[r][c] === opp + type && !(r === R && c === C);
+    const mine = (r, c) => cvIn(r, c) && !(r === R && c === C) && b[r][c] && b[r][c][0] === me;
+    for(const [r, c] of jumped) cap(r, c);
+    if(t === "k"){ if(b[tr][tc]) cap(tr, tc); }
+    if(t === "b" && b[tr][tc]) cap(tr, tc);
+    if((t === "p" || t === "b") && (!dr || !dc))   // pinza: pieza rival entre la que llega y otra propia, en línea recta
+      for(const [er, ec] of CV_DIRS.slice(0, 4)){
+        const r = tr+er, c = tc+ec;
+        if(cvIn(r, c) && b[r][c] && b[r][c][0] === opp && (t === "p" || b[r][c][1] === "p") && mine(r+er, c+ec)) cap(r, c);
+      }
+    if(t === "r" || t === "b"){   // retirada: se aleja en línea recta de la víctima que tenía al lado
+      const r = R-dr, c = C-dc;
+      if(cvIn(r, c) && b[r][c] && b[r][c][0] === opp && (t === "r" || b[r][c][1] === "r")) cap(r, c);
+    }
+    if((t === "a" || t === "b") && king)   // golpe en los dos cruces con su Rey
+      for(const [r, c] of [[tr, king[1]], [king[0], tc]])
+        if((r !== tr || c !== tc) && cvIn(r, c) && b[r][c] && b[r][c][0] === opp && (t === "a" || b[r][c][1] === "a")) cap(r, c);
+    out.push({ from:[R,C], to:[tr,tc], capture: caps.length ? caps[0][2] : null, caps });
+  };
+  if(t === "k"){
+    for(const [dr, dc] of CV_DIRS){
+      const r = R+dr, c = C+dc;
+      if(cvIn(r, c) && (!b[r][c] || b[r][c][0] === opp)) add(r, c, dr, dc, []);
+    }
+    return out;
+  }
+  for(const [dr, dc] of (t === "p" ? CV_DIRS.slice(0, 4) : CV_DIRS)){
+    let r = R+dr, c = C+dc, jumped = [], steps = 1;
+    while(cvIn(r, c)){
+      const q = b[r][c];
+      if(!q){ add(r, c, dr, dc, jumped.slice()); }
+      else {
+        if(t === "b" && steps === 1 && q === opp + "k") add(r, c, dr, dc, []);
+        const salta = q[0] === opp && (t === "n" || (t === "b" && q[1] === "n"));
+        if(!salta || !cvIn(r+dr, c+dc) || b[r+dr][c+dc]) break;
+        jumped.push([r, c]);
+      }
+      r += dr; c += dc; steps++;
+    }
+  }
+  return out;
+}
+function cvApply(s, mv){
+  const n = cloneState(s), b = n.board, [fr, fc] = mv.from, [tr, tc] = mv.to, p = b[fr][fc];
+  if(mv.suicide) b[fr][fc] = "";
+  else {
+    for(const [r, c] of (mv.caps || [])) b[r][c] = "";
+    b[fr][fc] = ""; b[tr][tc] = p;
+  }
+  n.ep = null;
+  n.half = (mv.capture || mv.suicide) ? 0 : n.half + 1;
+  if(s.turn === "b") n.full++;
+  n.turn = s.turn === "w" ? "b" : "w";
+  return n;
+}
+function cvMoves(s){
+  const out = [];
+  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){
+    const p = s.board[r][c];
+    if(p && p[0] === s.turn) out.push(...cvPseudo(s, r, c));
+  }
+  return out;
+}
+const cvTakesKing = mv => !!mv.caps && mv.caps.some(x => x[2][1] === "k");
+// ¿El bando `by` puede capturar ahora mismo al rey contrario?
+function cvThreat(s, by){ return cvMoves(Object.assign({}, s, { turn: by })).some(cvTakesKing); }
+function cvOutcome(s, prev, repeticiones){
+  const opp = s.turn === "w" ? "b" : "w";
+  if(!kingPos(s.board, s.turn)) return "checkmate";   // rey capturado: pierde quien tiene el turno
+  if(!kingPos(s.board, opp)) return "nokings";
+  if(s.board.every(row => row.every(p => !p || p[1] === "k"))) return "material";
+  const mias = cvMoves(s);
+  if(!mias.length) return cvThreat(s, opp) ? "checkmate" : "stalemate";   // rey paralizado y amenazado sin nada que hacer: mate
+  if(mias.some(cvTakesKing)) return "normal";
+  const chk = cvThreat(s, opp);
+  if(chk && mias.every(m => cvThreat(cvApply(s, m), opp))) return "checkmate";
+  if(s.half >= 100) return "draw50";
+  if(repeticiones(s, prev) >= 3) return "draw3";
+  return chk ? "check" : "normal";
+}
+function cvSAN(s, mv, legal){
+  const p = s.board[mv.from[0]][mv.from[1]], t = p[1];
+  if(mv.suicide) return CV_LETRA[t] + sqName(mv.from) + "†";
+  let str = CV_LETRA[t];
+  const amb = legal.filter(m => !m.suicide && !sameSq(m.from, mv.from) && sameSq(m.to, mv.to) && s.board[m.from[0]][m.from[1]] === p);
+  if(amb.length) str += !amb.some(m => m.from[1] === mv.from[1]) ? FILES[mv.from[1]] : !amb.some(m => m.from[0] === mv.from[0]) ? String(8 - mv.from[0]) : sqName(mv.from);
+  str += sqName(mv.to);
+  if(mv.caps && mv.caps.length) str += "x" + mv.caps.map(x => sqName([x[0], x[1]])).join(",");
+  return str;
+}
+// Una jugada con varias capturas, vista como una captura por víctima (huellas y trozos en su casilla)
+const cvCapturas = m => m && m.caps && m.caps.length ? m.caps.map(x => Object.assign({}, m, { to:[x[0], x[1]], capture:x[2], caps:null })) : [m];
 
 const inB = (r,c,cols) => r>=0 && r<8 && c>=0 && c<cols;
 const sqName = ([r,c]) => FILES[c] + (8-r);
@@ -8557,6 +8683,7 @@ function parseFEN(fen){
   while(board.length < 8) board.push(Array(cols).fill(""));
   if(seirPk === null && gflags === "dark") board.dark = true;   // 2.103: «… 0 1 dark»
   if(seirPk === null && gflags === "atomic") board.atom = true;
+  if(seirPk === null && gflags === "cv") board.cv = true;   // 2.557
   if(seirPk === null && typeof gflags === "string" && gflags.startsWith("al:")) board.al = alParse(gflags.slice(3));   // 2.513: «… 0 1 al:c3.e4» = casillas con la pieza en el espejo
   if(seirPk === null && typeof gflags === "string" && gflags.startsWith("gg:")) board.gg = ggParse(gflags.slice(3));   // 2.496: «… 0 1 gg:e4w»   // 2.367: «… 0 1 atomic»
   if(seirPk === null && typeof gflags === "string" && gflags.startsWith("tq:")) board.tq = tqParse(gflags.slice(3));   // 2.430: «… 0 1 tq:e2.d7»
@@ -8623,13 +8750,14 @@ function toFEN(s){
     for(const col of ["w", "b"]) for(const t of ["q","r","b","n","p"]) h += (col === "w" ? t.toUpperCase() : t).repeat(s.board.zh[col][t]);
     boardStr += "[" + h + "]";
   }
-  return `${boardStr} ${s.turn} ${cast} ${s.ep ? sqName(s.ep) : "-"} ${s.half} ${s.full}` + (s.board.dark ? " dark" : "") + (s.board.atom ? " atomic" : "") + (s.board.al ? " al:" + alStr(s.board.al) : "") + (s.board.gg ? " gg:" + ggStr(s.board.gg) : "") + (s.board.tq ? " tq:" + tqStr(s.board.tq) : "") + (s.board.zh ? " zh" : "");
+  return `${boardStr} ${s.turn} ${cast} ${s.ep ? sqName(s.ep) : "-"} ${s.half} ${s.full}` + (s.board.dark ? " dark" : "") + (s.board.atom ? " atomic" : "") + (s.board.cv ? " cv" : "") + (s.board.al ? " al:" + alStr(s.board.al) : "") + (s.board.gg ? " gg:" + ggStr(s.board.gg) : "") + (s.board.tq ? " tq:" + tqStr(s.board.tq) : "") + (s.board.zh ? " zh" : "");
 }
 const cloneBoard = b => {
   const n = b.map(r=>r.slice());
   if(b.al) n.al = { ...b.al };   // 2.513: Alicia
   if(b.dark) n.dark = true;   // 2.103
   if(b.atom) n.atom = true;   // 2.367
+  if(b.cv) n.cv = true;   // 2.557
   if(b.gg) n.gg = { sq: b.gg.sq ? b.gg.sq.slice() : null, by: b.gg.by };   // 2.496
   if(b.tq) n.tq = { w: b.tq.w ? b.tq.w.slice() : null, b: b.tq.b ? b.tq.b.slice() : null };   // 2.430
   if(b.seir) n.seir = { w: { ...b.seir.w }, b: { ...b.seir.b } };   // V257
@@ -8698,6 +8826,7 @@ function kingPos(b, color){
   return fallback;
 }
 function inCheck(s, color){
+  if(s.board.cv) return cvThreat(s, color === "w" ? "b" : "w");   // 2.557: se anuncia, no obliga
   if(s.board.al) return false;   // 2.516: Alicia no tiene jaque; se gana capturando al rey
   if(s.board.gg) return false;   // 2.496: con la Gárgola tampoco hay jaque
   if(s.board.dark) return false;   // 2.103: en Dark Chess no hay jaque; se pierde al perder el rey
@@ -8721,6 +8850,7 @@ function kingPathClear(b, rank, from, to, opp){
 }
 
 function pseudoMoves(s, R, C){
+  if(s.board.cv) return cvPseudo(s, R, C);   // 2.557
   if(s.board.al) return alPseudo(s, R, C);   // 2.513
   const b = s.board, p = b[R][C], cols = b[0].length;
   if(!p) return [];
@@ -8808,7 +8938,7 @@ function pseudoMoves(s, R, C){
   return out;
 }
 
-function applyMove(s, mv){ return s.board.al ? alApply(s, mv) : applyMoveBase(s, mv); }
+function applyMove(s, mv){ return s.board.cv ? cvApply(s, mv) : s.board.al ? alApply(s, mv) : applyMoveBase(s, mv); }
 function applyMoveBase(s, mv){
   const n = cloneState(s);
   const b = n.board;
@@ -8927,6 +9057,7 @@ function uciOf(mv, seir){
 }
 const moveUci = (mv, board) => uciOf(mv, !!(board && board.seir)) + (mv.unveil ? "!" : "") + (mv.gg ? "^" + sqName(mv.gg) : "");   // 2.441: «d4e5!» = captura y desvelo
 function legalMoves(s){
+  if(s.board.cv) return cvMoves(s);   // 2.557
   if(s.board.al) return alMoves(s);   // 2.516
   if(s.board.gg) return ggMoves(s);   // 2.496
   const out = [];
@@ -9070,6 +9201,7 @@ function repCount(s, prev){
   return n;
 }
 function outcome(s, prev){
+  if(s.board.cv) return cvOutcome(s, prev, repCount);   // 2.557
   if(s.darkLit) return "normal";   // 2.109: posición dibujada desde las observaciones de una partida oscura en línea: el cliente no conoce al rival, no hay nada que juzgar
   if(s.board.al){   // 2.516 · Alicia: gana quien captura al rey; quien se queda sin jugadas pierde (se codifica como «checkmate»: pierde quien tiene el turno)
     if(!kingPos(s.board, s.turn)) return "checkmate";
@@ -9134,6 +9266,7 @@ function shatReason(s){
   return "ahogado";
 }
 function toSAN(s, mv, legal){
+  if(s.board.cv) return cvSAN(s, mv, legal);   // 2.557
   if(mv.reveal) return "Q*" + sqName(mv.to);   // 2.430: El Desvelo («Q*e2»)
   if(mv.drop) return mv.drop.toUpperCase() + "@" + sqName(mv.to);   // 2.319: Crazyhouse
   if(mv.castle === "K") return "O-O" + gateSuffix(mv);
@@ -12324,7 +12457,8 @@ function rubbleState(fogV){
   if(!HUELLAS.isOn() || LITE.isOn() || currentMode === "free") return null;
   const atomic = variante === "atomic";
   const mvs = capturedMoves(), nCols = liveState().board[0].length, celdas = new Map(), marcas = new Map(), nuevos = [], polvo = [];
-  mvs.forEach((m, i) => {
+  const golpes = []; mvs.forEach((mm, ii) => cvCapturas(mm).forEach(x => golpes.push([x, ii])));   // 2.557
+  golpes.forEach(([m, i]) => {
     if(m && (m.reveal || m.unveil) && m.to){   // 2.438 · El Desvelo: el disfraz roto deja sus trozos como cualquier pieza caída (sin cicatriz: nadie golpeó)
       const st = branch && i >= branch.diverge ? branch.states[i - branch.diverge] : game.states[i];
       const color = st && st.turn, age = mvs.length - 1 - i;
@@ -13041,7 +13175,7 @@ function capturedByColor(){
   // negras) — y viceversa. Nombrado por el color de la pieza capturada, no
   // por quien capturó, para que no haya que recordar la inversión al leerlo.
   const takenFromWhite = [], takenFromBlack = [];
-  for(const mv of capturedMoves()){
+  for(const mv of capturedMoves().flatMap(cvCapturas)){
     if(!mv || !mv.capture) continue;   // 2.109: en Dark en línea, la jugada oculta del rival es null
     (mv.capture[0] === "w" ? takenFromWhite : takenFromBlack).push(mv.capture[1]);
   }
@@ -13274,6 +13408,8 @@ function render(){
       : legalMoves(pos).filter(m => sameSq(m.from, selected) && !m.reveal).map(m => m.to);   // 2.430: «revelar» no es un destino
   }
   const oc = outcome(pos);
+  { const sb = document.getElementById("cv-sacrificio");   // 2.557
+    sb.hidden = !(pos.board.cv && currentMode === "play" && selected && !selected.drop && !END_OC.includes(oc) && legalMoves(pos).some(m => m.suicide && sameSq(m.from, selected))); }
   let checkSq = null;
   if((oc === "check" || oc === "checkmate") && inCheck(pos, pos.turn)) checkSq = kingPos(pos.board, pos.turn);
   // 2.400: casilla donde acaba la partida: la del rey vencido o, si ya no está (explotó o lo capturaron), la de la última jugada
@@ -13517,9 +13653,10 @@ function render(){
         if(isC || gp) cell.classList.add("atom-boom");   // modo ligero: marca fija donde explotó (sin animación)
       }
       // V207: si esta jugada capturó, la pieza capturada se desmorona sobre su casilla (la del destino; en una captura al paso, la del peón).
+      const caidaCv = animFrom && lastMv && lastMv.caps ? lastMv.caps.find(x => x[0] === r && x[1] === c) : null;   // 2.557
       if(animFrom && lastMv && lastMv.capture){
         const vr = lastMv.ep ? lastMv.from[0] : lastMv.to[0], vc = lastMv.to[1];
-        if(r === vr && c === vc){
+        if(lastMv.caps ? !!caidaCv : (r === vr && c === vc)){
           boardQuake(40);   // 2.112: sacudida en TODA captura (aunque la casilla quede en niebla, como el sonido); un instante tras el golpe de piedra
           // 2.376: (la marca lastMv.hidden nunca se ponía: ahora se decide por el color de la víctima) // 2.196: la pieza TUYA capturada en Dark se rompe aunque su casilla no esté protegida (queda en la niebla: la pieza enemiga que capturó no se muestra).
           // 2.375: la dirección del golpe = de la casilla de origen a la de destino de la pieza que captura (en pantalla, con el tablero girado). En Dark también (pista indirecta).
@@ -13529,7 +13666,7 @@ function render(){
             if(sx || sy) shotDir = { x: sx, y: sy };
           }
           if(rubble && !rbQuieto() && (!fogV || seen(r, c))){ /* 2.407: con huellas, la pieza se rompe en spawnShatter() y sus trozos son los que se quedan */ }
-          else if(seen(r, c) || (fogV && lastMv.capture[0] === fogV)) spawnCrumble(ri, ci, nCols, lastMv.capture, pos.board.atom ? 2 : 1, pos.board.atom && atomBlast ? { dc: ci - atomBlast.ec, dr: ri - atomBlast.er } : null, shotDir);
+          else if(seen(r, c) || (fogV && lastMv.capture[0] === fogV)) spawnCrumble(ri, ci, nCols, caidaCv ? caidaCv[2] : lastMv.capture, pos.board.atom ? 2 : 1, pos.board.atom && atomBlast ? { dc: ci - atomBlast.ec, dr: ri - atomBlast.er } : null, shotDir);
         }
       }
 
@@ -13556,6 +13693,10 @@ function render(){
         const span = document.createElement("span");
         span.className = "piece " + p[0] + (FAIRY[p[1]] ? " fairy" : "") + (pos.board.zh && pos.board.zh.sl && pos.board.zh.sl[r + "," + c] ? " slave dm" + ((r * 3 + c) % 3) : "");   // 2.322: esclavo = pieza dañada (3 variantes de grietas según la casilla)
         span.innerHTML = pieceMarkup(p[1]);
+        if(pos.board.cv){   // 2.557: figuras provisionales con inicial; las paralizadas, heladas
+          if(CV_MARCA[p[1]]) span.insertAdjacentHTML("beforeend", '<b class="cv-tag" aria-hidden="true">' + CV_MARCA[p[1]] + "</b>");
+          if(cvFrozen(pos.board, r, c)) cell.classList.add("cv-frozen");
+        }
         if(pos.board.al && pos.board.al[r + "," + c]){ span.classList.add("espejo"); cell.classList.add("avl"); }   // 2.531: la casilla del espectro queda limpia de huellas   // 2.513: Alicia, la pieza vive en el espejo (cristal)
         if(pos.board.tq){   // 2.430 · The Throneless Queen: solo su dueño ve la capucha de la Proscrita oculta; el desvelo la echa atrás
           const hq = pos.board.tq[p[0]];
@@ -13783,7 +13924,7 @@ function renderStatus(pos, oc){
   if(oc === "nokings"){ txt = "Coloca ambos reyes para jugar"; statusEl.classList.add("draw"); }
   else if(oc === "checkmate"){
     const why = isShat(pos.board) ? shatReason(pos) : "mate";
-    if(pos.board.dark || pos.board.gg) txt = "¡Rey capturado! Ganan " + winner;   // 2.103
+    if(pos.board.dark || pos.board.gg || (pos.board.cv && !kingPos(pos.board, pos.turn))) txt = "¡Rey capturado! Ganan " + winner;   // 2.103
     else txt = why === "ahogado" ? "Rey ahogado — en el shatranj pierde quien no puede mover: ganan " + winner
         : why === "reysolo" ? "Rey solo — ganan " + winner
         : "Jaque mate — ganan " + winner;
@@ -15229,7 +15370,7 @@ document.getElementById("mode-free").onclick = () => setMode("free");
    más abajo), así que cargar un FEN, una partida de la Biblioteca o una
    del Salón de la Fama cambia de variante sola. Aquí solo arrancamos una
    posición inicial nueva en el ancho pedido. */
-const VARIANT_START = { alicia: ALICIA_START, clasico: START, capablanca: CAPABLANCA_START, maharaja: MAHARAJA_START, amazonas: AMAZONAS_START, shatranj: SHATRANJ_START, seirawan: SEIRAWAN_START, crazyhouse: ZH_START, atomic: ATOMIC_START, throneless: TQ_START, dark: DARK_START, gargola: GG_START };
+const VARIANT_START = { covenants: COVENANTS_START, alicia: ALICIA_START, clasico: START, capablanca: CAPABLANCA_START, maharaja: MAHARAJA_START, amazonas: AMAZONAS_START, shatranj: SHATRANJ_START, seirawan: SEIRAWAN_START, crazyhouse: ZH_START, atomic: ATOMIC_START, throneless: TQ_START, dark: DARK_START, gargola: GG_START };
 /* V208 · «Entrar a la batalla» empieza SIEMPRE con ajedrez clásico en su posición inicial (en Partida), sin importar lo que hubiera quedado
    guardado de la visita anterior. Única excepción: un reto de CLAUDIA o una partida en vivo en curso, que no se deben pisar. */
 function startFreshClassic(){
@@ -15648,6 +15789,7 @@ function switchVariant(target){
   darkReveal = false;
   // 2.142: CLAUDIA ya juega Dark a ciegas, así que cambiar a Dark conserva al rival elegido (antes se apagaba)
   newGame(VARIANT_START[target], keepMeta);
+  if(target === "covenants" && vsMachine && !liveGame && !retoActive){ vsMachine = false; persistMachinePrefs(); try{ applyAutoNames(); }catch(e){} }   // 2.557
   if(target === "throneless" && !vsMachine && !liveGame && !retoActive){ vsMachine = true; persistMachinePrefs(); try{ applyAutoNames(); }catch(e){} }   // 2.430: el secreto vive en este aparato: solo contra CLAUDIA
   renderPalette();
   persist(); render();
@@ -15662,6 +15804,8 @@ document.getElementById("variant-atomic").onclick = () => { if(variantOf(liveSta
 document.getElementById("variant-dark").onclick = () => { if(variantOf(liveState().board) !== "dark") switchVariant("dark"); };   // 2.103
 document.getElementById("dark-reveal").onclick = () => { darkReveal = !darkReveal; render(); };
 document.getElementById("variant-throneless").onclick = () => { if(variantOf(liveState().board) !== "throneless") switchVariant("throneless"); };   // 2.430
+document.getElementById("cv-sacrificio").onclick = () => { if(selected) tryMove(selected, selected.slice()); };   // 2.557
+document.getElementById("variant-covenants").onclick = () => { if(variantOf(liveState().board) !== "covenants") switchVariant("covenants"); };
 document.getElementById("variant-alicia").onclick = () => { if(variantOf(liveState().board) !== "alicia") switchVariant("alicia"); };   // 2.513
 document.getElementById("variant-gargola").onclick = () => { if(variantOf(liveState().board) !== "gargola") switchVariant("gargola"); };   // 2.496
 document.getElementById("variant-shatranj").onclick = () => { if(variantOf(liveState().board) !== "shatranj") switchVariant("shatranj"); };
@@ -15671,6 +15815,18 @@ document.getElementById("variant-shatranj").onclick = () => { if(variantOf(liveS
 let oracleForcedNote = false;
 /* 2.394 · Cada variante: reglas en pocas líneas, nota de lo que hay disponible, ilustración del Sanctuarium (art) y la ficha donde se cuenta su historia (hof; det = abre «Su variante» dentro de la ficha del maestro). */
 const VARIANT_INFO = {
+  covenants: { rules:[
+    "El pacto de las tres sangres: hombres, hechiceras y dragones. Todas las piezas, salvo el Centinela y el Rey, se mueven como una dama y capturan cada una a su manera. Nadie captura ocupando la casilla, excepto el Rey (y el Arlequín contra el Rey).",
+    "Rey (K): una casilla en cualquier dirección; captura como en el ajedrez.",
+    "La Assassin (As): mata al alejarse en línea recta de un enemigo que tenía al lado.",
+    "La Hechicera (H): no captura; paraliza a los enemigos que tiene al lado.",
+    "Senescal (S): al llegar, golpea las dos casillas donde su fila y su columna se cruzan con las de su Rey. Mover el Rey no lo activa.",
+    "Arlequín (Ar): captura a cada pieza con el método de esa pieza (al Rey, desde la casilla vecina). No puede capturar a otro Arlequín. Junto a la Hechicera rival, los dos quedan paralizados.",
+    "Dragón (D): captura saltando por encima, incluso a varios en la misma línea si hay un hueco entre ellos; aterriza en casilla vacía.",
+    "Centinela (C): se mueve como torre; captura en pinza, dejando al enemigo entre él y otra pieza tuya. Meterse entre dos enemigos no lo captura.",
+    "Las capturas son automáticas. Una pieza paralizada se puede sacrificar (gasta el turno), menos el Rey.",
+    "Se gana por mate o capturando al rey. El jaque se anuncia, pero no obliga a salir de él. Sin enroque, sin captura al paso y sin coronación.",
+    "Basada en Ultima (Baroque chess), de Robert Abbott (1962)." ], note:"Prototipo para dos personas en el mismo aparato, con figuras provisionales. CLAUDIA todavía no lo juega." },
   alicia: { art:"avalon", hof:"avalon", rules:[
     "Dos tableros superpuestos: el Reino (A) y Avalon (B). Todas las piezas empiezan en el Reino y Avalon está vacío.",
     "En tu turno eliges UNA pieza tuya, esté en el Reino o en Avalon, y la mueves con sus reglas de siempre dentro del mundo donde está.",
@@ -15819,7 +15975,7 @@ function updateModalitySelectorsUI(){
   // Libre" en vez de tener su propia lista aparte.
   const inPlay = currentMode === "play" && !liveLocked() && !retoActive;
   const ids = [
-    "variant-clasica", "variant-capablanca", "variant-maharaja", "variant-amazonas", "variant-shatranj", "variant-seirawan", "variant-crazyhouse", "variant-atomic", "variant-dark", "variant-gargola",
+    "variant-clasica", "variant-capablanca", "variant-maharaja", "variant-amazonas", "variant-shatranj", "variant-seirawan", "variant-crazyhouse", "variant-atomic", "variant-dark", "variant-gargola", "variant-covenants",
     "rival-humano", "rival-maquina", "machine-side-w", "machine-side-b", "machine-level",
     "clock-toggle", "clock-off", "clock-preset", "clock-custom-min", "clock-custom-inc",
     "fen-load", "pgn-import"
@@ -15834,6 +15990,7 @@ function updateModalitySelectorsUI(){
     if(el) el.disabled = !!retoActive || liveLocked();
   }
   try{ updateModalityGuideUI(); }catch(e){}
+  { let cv = false; try{ cv = !!liveState().board.cv; }catch(e){} if(cv){ const m = document.getElementById("rival-maquina"); if(m) m.disabled = true; } }   // 2.557
   const clr = document.getElementById("btn-clear");   // V187: Vaciar tablero vive solo en modo libre
   if(clr) clr.disabled = currentMode !== "free" || liveLocked() || !!retoActive;
 }
@@ -15843,7 +16000,7 @@ function updateModalityGuideUI(){
   const $ = id => document.getElementById(id);
   const free = currentMode === "free";
   let v = "clasico"; try{ v = variantOf(liveState().board); }catch(e){}
-  const VN = { alicia:"Ghosts of Avalon", clasico:"Clásico", capablanca:"Capablanca", maharaja:"Maharajá", amazonas:"Amazonas", shatranj:"Shatranj", seirawan:"Seirawan", crazyhouse:"Asara", atomic:"Atomic", throneless:"The Throneless Queen", gargola:"The Gargoyle's Shadow", dark:"Dark Chess" };
+  const VN = { covenants:"Covenants", alicia:"Ghosts of Avalon", clasico:"Clásico", capablanca:"Capablanca", maharaja:"Maharajá", amazonas:"Amazonas", shatranj:"Shatranj", seirawan:"Seirawan", crazyhouse:"Asara", atomic:"Atomic", throneless:"The Throneless Queen", gargola:"The Gargoyle's Shadow", dark:"Dark Chess" };
   if($("mode-hint")) $("mode-hint").textContent = free
     ? "Coloca y mueve las piezas para montar una posición. Copia su FEN para compartirla, o pulsa «Jugar desde esta posición»."
     : "Partida con turnos, jugadas anotadas y, si quieres, reloj.";
@@ -15877,7 +16034,7 @@ function updatePanelVisibility(variant){
   // como "inservible". A partir de la Versión 82 el panel entero
   // desaparece en esta variante en vez de mostrarse inerte; reaparece
   // solo al volver a Clásico o Capablanca.
-  document.getElementById("panel-oracle").hidden = variant === "maharaja" || variant === "shatranj";   // V265: ya sí en Tablero libre (analiza cualquier posición válida)
+  document.getElementById("panel-oracle").hidden = variant === "maharaja" || variant === "shatranj" || variant === "covenants";   // V265: ya sí en Tablero libre (analiza cualquier posición válida)
   // V155: el análisis de partida es solo para el clásico y para partidas (no Modo Libre).
   document.getElementById("panel-analysis").hidden = variant !== "clasico";
 }
@@ -15904,6 +16061,8 @@ function updateVariantUI(variant){
   if(btnTq) btnTq.setAttribute("aria-pressed", String(variant === "throneless"));   // 2.430
   const btnAl = document.getElementById("variant-alicia");
   if(btnAl) btnAl.setAttribute("aria-pressed", String(variant === "alicia"));   // 2.513
+  const btnCv = document.getElementById("variant-covenants");
+  if(btnCv) btnCv.setAttribute("aria-pressed", String(variant === "covenants"));   // 2.557
   const btnGg = document.getElementById("variant-gargola");
   if(btnGg) btnGg.setAttribute("aria-pressed", String(variant === "gargola"));   // 2.496
   const dkRev = document.getElementById("dark-reveal");
@@ -15917,7 +16076,7 @@ function updateVariantUI(variant){
   // Modo Maharajá — decisión explícita de Arthur, sin motor de análisis en
   // esta variante por ahora.
   const liveBlock = liveFocusActive();
-  const oracleOff = (vsMachine && currentMode === "play") || variant === "maharaja" || variant === "shatranj" || variant === "dark" || variant === "alicia" || liveBlock;
+  const oracleOff = (vsMachine && currentMode === "play") || variant === "maharaja" || variant === "shatranj" || variant === "dark" || variant === "alicia" || variant === "covenants" || liveBlock;
   const oSideSeg = document.getElementById("oracle-side");
   if(oSideSeg) oSideSeg.querySelectorAll("button").forEach(b => b.disabled = !!oracleOff);
   if(oracleOff){
@@ -15948,9 +16107,11 @@ function updateMachineUI(variant){
   const isAmz = variant === "amazonas";
   const rivalHumanoBtn = document.getElementById("rival-humano");
   const rivalMaquinaBtn = document.getElementById("rival-maquina");
+  if(variant === "covenants" && vsMachine){ vsMachine = false; persistMachinePrefs(); }   // 2.557: todavía sin claudIA
   const panel = document.getElementById("machine-panel");
   if(!rivalHumanoBtn || !rivalMaquinaBtn || !panel) return;
   rivalMaquinaBtn.disabled = false;   // 2.142: CLAUDIA ya juega Dark Chess (a ciegas)
+  if(variant === "covenants") rivalMaquinaBtn.disabled = true;   // 2.557
   rivalHumanoBtn.setAttribute("aria-pressed", String(!vsMachine));
   rivalMaquinaBtn.setAttribute("aria-pressed", String(vsMachine));
   panel.hidden = !vsMachine;
@@ -16168,7 +16329,7 @@ sb.auth.getSession().then(({ data }) => {
    conecta la partida creada al tablero en vivo — aceptar un reto solo crea
    la fila en `games` con status "en_curso"; jugarla de verdad llega en el
    paso 4 (sincronización por Realtime). */
-const VARIANT_LABEL = { alicia: "Ghosts of Avalon", gargola: "The Gargoyle's Shadow", clasico: "Clásico", capablanca: "Capablanca", maharaja: "Maharajá", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
+const VARIANT_LABEL = { covenants: "Covenants", alicia: "Ghosts of Avalon", gargola: "The Gargoyle's Shadow", clasico: "Clásico", capablanca: "Capablanca", maharaja: "Maharajá", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
 
 const clubPanelEl = document.getElementById("panel-club");
 const clubJoinerEl = document.getElementById("club-joiner");
@@ -17265,7 +17426,7 @@ const ACH_INFO = {
   reto_claudia_club:   { icon: "\u{1F916}", name: "Reto CLAUDIA · Praeceptor",   rule: "Vencer a CLAUDIA en el reto (Maharaj\u00e1 o Amazonas)", img: RETO_CLUB_IMG },
   reto_claudia_fuerte: { icon: "\u{1F9BE}", name: "Reto CLAUDIA · Senescallus", rule: "Vencer a CLAUDIA en el reto (Cl\u00e1sico o Capablanca)", img: RETO_FUERTE_IMG }
 };
-const MUS_VARIANT = { alicia: "Ghosts of Avalon", gargola: "The Gargoyle's Shadow", clasico: "Cl\u00e1sico", capablanca: "Capablanca", maharaja: "Maharaj\u00e1", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
+const MUS_VARIANT = { covenants: "Covenants", alicia: "Ghosts of Avalon", gargola: "The Gargoyle's Shadow", clasico: "Cl\u00e1sico", capablanca: "Capablanca", maharaja: "Maharaj\u00e1", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
 /* V212 \u00b7 Reto de CLAUDIA: cada victoria es una insignia propia (tabla reto_victorias), con su modalidad en el nombre.
    Mismo arte por nivel que antes (acero azulado = antes Club, ahora Praeceptor; dorado = antes Fuerte, ahora Senescallus). Las dos insignias antiguas
    (reto_claudia_club/fuerte) ya pasaron a esa tabla con 14_reto_victorias.sql: si la tabla responde, no se repiten. */
