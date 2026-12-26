@@ -1144,8 +1144,11 @@
   .piece.w{ --cv-calado:var(--basalt); --cv-ojos:var(--marble); }   /* 2.564: el Assassin blanco lleva la capucha calada */
   .piece .cv-tag{ position:absolute; right:2%; bottom:2%; z-index:3; font:700 clamp(8px,2.6vw,13px)/1 system-ui,sans-serif; color:#ffe9b0; background:rgba(30,18,8,.82); border-radius:4px; padding:1px 3px; pointer-events:none; }
   /* 2.569 · Parálisis arcana: la casilla atada se tiñe de violeta con un aro de cadenas; la Hechicera lleva su aura de runas */
-  #board .cell.cv-frozen{ outline:2px solid rgba(178,118,255,.95); outline-offset:-2px; }
-  #board .cell.cv-frozen > .piece{ filter:brightness(.92) saturate(.8) drop-shadow(0 0 3px rgba(170,100,255,1)) drop-shadow(0 0 7px rgba(130,60,230,.85)); }
+  #board .cell.cv-frozen{ outline:1px solid rgba(178,118,255,.7); outline-offset:-1px; }
+  body #board .cell.cv-frozen > .piece.piece{ opacity:.66; filter:drop-shadow(0 0 .7px rgba(36,6,66,1)) drop-shadow(0 0 1.5px rgba(232,212,255,1)) drop-shadow(0 0 5px rgba(164,82,255,.9)) drop-shadow(0 0 10px rgba(130,56,240,.4)); }
+  body #board .cell.cv-frozen > .piece.piece.b{ filter:drop-shadow(0 0 1px rgba(240,226,255,1)) drop-shadow(0 0 1px rgba(240,226,255,1)) drop-shadow(0 0 5px rgba(164,82,255,.9)) drop-shadow(0 0 10px rgba(130,56,240,.4)); }
+  body #board .cell.cv-frozen > .piece.piece > svg{ filter:blur(.2px); -webkit-mask-image:linear-gradient(to top, rgba(0,0,0,.25) 6%, rgba(0,0,0,.75) 34%, #000 55%); mask-image:linear-gradient(to top, rgba(0,0,0,.25) 6%, rgba(0,0,0,.75) 34%, #000 55%); }
+  body #board .cell.cv-frozen > .piece.piece::before{ display:none; }
   #board .cell > .cv-runa{ position:absolute; inset:0; pointer-events:none; }
   #board .cv-runa svg{ width:100%; height:100%; fill:none; animation:cvGira 24s linear var(--t,0s) infinite; }
   #board .cv-runa.aura{ z-index:1; background:radial-gradient(circle, rgba(160,80,255,.8) 0, rgba(130,55,230,.6) 45%, rgba(120,50,220,0) 74%); animation:cvLate 3s ease-in-out var(--t,0s) infinite; }
@@ -13500,6 +13503,14 @@ const CVP = (function(){
       ax = x; ay = y;
     });
   }
+  function aguja(x, y){   // cruz torcida de dos agujas que salta de sitio mientras dura
+    const a = azar(0, 3.1416), L = azar(13, 26);
+    p({ k:"aguja", x:x, y:y, vida:azar(170, 390), a:1, col:Math.random() < .8 ? "172,86,255" : "110,255,190", L, l:L * azar(.35, .7), ang:a, ang2:a + azar(1.1, 2), salta:0, ox:0, oy:0 });
+  }
+  function rombo(x, y, len, w, ang){
+    const c = Math.cos(ang), s = Math.sin(ang);
+    cx.moveTo(x - c * len, y - s * len); cx.lineTo(x - s * w, y + c * w); cx.lineTo(x + c * len, y + s * len); cx.lineTo(x + s * w, y - c * w); cx.closePath();
+  }
   function velo(x, y, t0, vida, a){ p({ k:"velo", x, y, t0, vida, a:a || .55 }); }
   // ---- bucle ----
   function dibuja(q, u, t){
@@ -13512,7 +13523,13 @@ const CVP = (function(){
       cx.globalAlpha = 1; cx.globalCompositeOperation = "source-over"; cx.fillStyle = d; cx.fillRect(0, 0, 800, 800); return;
     }
     cx.globalAlpha = Math.min(1, a);
-    if(q.k === "niebla"){
+    if(q.k === "aguja"){
+      if(t > q.salta){ q.salta = t + azar(45, 90); q.ox = azar(-7, 7); q.oy = azar(-7, 7); q.luz = azar(.35, 1); }
+      const x = q.x + q.ox, y = q.y + q.oy, pinta = (col, f, w) => { cx.fillStyle = col; cx.beginPath(); rombo(x, y, q.L * f, w, q.ang); rombo(x, y, q.l * f, w * .75, q.ang2); cx.fill(); };
+      cx.globalCompositeOperation = "source-over"; cx.globalAlpha = Math.min(1, a * q.luz * .6); pinta("rgb(" + q.col + ")", 1.25, 3.4);
+      cx.globalAlpha = Math.min(1, a * q.luz); pinta("rgb(" + q.col + ")", 1, 1.7);
+      cx.globalCompositeOperation = "lighter"; pinta("rgb(248,240,255)", .72, .7);
+    } else if(q.k === "niebla"){
       cx.globalCompositeOperation = "source-over"; cx.save(); cx.translate(q.x, q.y); cx.rotate(q.rot); cx.drawImage(niebla(q.col), -s, -s, s * 2, s * 2); cx.restore();
     } else if(q.k === "chispa"){
       cx.globalCompositeOperation = "source-over"; cx.lineCap = "round"; cx.strokeStyle = "rgb(" + q.col + ")"; cx.lineWidth = s;
@@ -13539,7 +13556,8 @@ const CVP = (function(){
     }
     for(const h of atadas){
       if(h.desde > t) continue;
-      if(Math.random() < dt / 300) p({ k:"niebla", x:h.x + azar(-26, 26), y:h.y + azar(14, 36), vx:azar(-14, 14), vy:azar(-12, 0), vida:azar(1100, 1800), s0:18, s1:azar(36, 50), a:azar(.5, .8), col:"112,48,200", rot:azar(0, 6), giro:azar(-.5, .5) });
+      if(Math.random() < dt / 520) p({ k:"niebla", x:h.x + azar(-30, 30), y:h.y + azar(32, 46), vx:azar(-14, 14), vy:azar(-8, 0), vida:azar(1100, 1800), s0:12, s1:azar(24, 34), a:azar(.35, .55), col:"112,48,200", rot:azar(0, 6), giro:azar(-.5, .5) });
+      if(Math.random() < dt / 190) aguja(h.x + azar(-40, 40), h.y + azar(-42, 40));
       if(Math.random() < dt / 180) p({ x:h.x + azar(-38, 38), y:h.y + azar(0, 38), vy:azar(-55, -25), vida:azar(500, 900), s0:5, s1:1, col:"196,140,255", titila:1 });
     }
   }
@@ -13580,7 +13598,7 @@ const CVP = (function(){
     },
     calla(){ parts = []; emis = []; },
     quita(){ parts = []; emis = []; brujas = []; atadas = []; if(lienzo) lienzo.remove(); if(raf) cancelAnimationFrame(raf); raf = 0; antes = 0; },
-    rescoldo, emisor, cada, chispas, destello, humo, llama, flamazo, fatuo, velo, p, azar
+    aguja, rescoldo, emisor, cada, chispas, destello, humo, llama, flamazo, fatuo, velo, p, azar
   };
 })();
 
@@ -13732,6 +13750,8 @@ function cvFx(pos, lastMv, nueva, rubble){
     if(!velado){ velado = true; if(modo !== "assassin") CVP.velo(x, y, T + Math.max(0, golpe - 260), 1500, modo === "sacrificio" ? .62 : .5); else velado = false; }
     suena(modo, golpe);
     if(v) v.animate([muere[0], Object.assign({}, muere[1], { opacity:1, offset:.8 }), Object.assign({}, muere[1], { opacity:0, offset:1 })], { delay:Math.max(0, golpe - 40), duration:150, easing:"ease-in", fill:"both" });
+    const velada = cvFrozen(prev.board, r, c);
+    if(velada) muere = muere.map(k => Object.assign({}, k, { opacity:(k.opacity == null ? 1 : k.opacity) * .66 }));
     if(v && modo === "assassin") v.animate([{ filter:"none", transform:"scale(1)" }, { filter:"grayscale(1) brightness(.75)", transform:"scale(.98)", offset:.45 }, { filter:"grayscale(1) brightness(.3)", transform:"scale(.88)" }], { duration:Math.max(1, golpe - 40), easing:"ease-in" });
     rompe(r, c, golpe);
     hasta(golpe + dura + 100);
@@ -13748,6 +13768,10 @@ function cvFx(pos, lastMv, nueva, rubble){
     CVP.fatuo(bruja.x, bruja.y, x, y, T + t, 420, "172,84,255", { curva:70, tam:18 }); CVP.fatuo(bruja.x, bruja.y, x, y, T + t + 60, 360, "110,255,184", { curva:-70, tam:13 });
     CVP.emisor(T + llegan, 520, (e, dt, u) => [0, 3.1416].forEach(f => { const a = u * 11 + f, rad = 52 - u * 16, px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad * .55 + 30 - u * 55;
       CVP.p({ x:px, y:py, vida:360, s0:12, s1:1, col:f ? "110,255,184" : "172,84,255" }); CVP.p({ x:px, y:py, vida:60, s0:6, s1:6, col:"245,240,255", add:1 }); }));
+    CVP.emisor(T + llegan - 90, 800, (e, dt, u) => { for(let i = CVP.cada(e, dt, 95 * (1 - u * .7)); i > 0; i--){ const a = azar(0, 6.283), rad = azar(18, 58); CVP.aguja(x + Math.cos(a) * rad, y + Math.sin(a) * rad); } });
+    // la pieza sigue entera hasta que la alcanzan; entonces se vuelve traslúcida
+    const celda = casillas[rows.indexOf(r) * 8 + cols.indexOf(c)], pz = celda && celda.querySelector(":scope > .piece");
+    if(pz) pz.animate([{ opacity:1, filter:"none" }, { opacity:1, filter:"none", offset:llegan / (llegan + 380) }, { opacity:.66 }], { duration:llegan + 380 });
     CVP.destello(x, y, "140,62,236", T + llegan, 56, 420); CVP.chispas(x, y, "200,150,255", T + llegan, 24, 260, 180); CVP.humo(x, y + 10, "96,40,180", T + llegan, 8, 58, 6);
     suena("paraliza", llegan);
   });
@@ -14075,7 +14099,7 @@ function render(){
         span.innerHTML = pieceMarkup(p[1]);
         if(pos.board.cv){   // 2.557: figuras provisionales con inicial; las paralizadas, heladas
           if(CV_MARCA[p[1]]) span.insertAdjacentHTML("beforeend", '<b class="cv-tag" aria-hidden="true">' + CV_MARCA[p[1]] + "</b>");
-          if(cvFrozen(pos.board, r, c)){ cell.classList.add("cv-frozen"); cvMarcaCelda(cell, "atada"); }
+          if(cvFrozen(pos.board, r, c)){ cell.classList.add("cv-frozen"); }
           if(p[1] === "q") cvMarcaCelda(cell, "aura");
         }
         if(pos.board.al && pos.board.al[r + "," + c]){ span.classList.add("espejo"); cell.classList.add("avl"); }   // 2.531: la casilla del espectro queda limpia de huellas   // 2.513: Alicia, la pieza vive en el espejo (cristal)
