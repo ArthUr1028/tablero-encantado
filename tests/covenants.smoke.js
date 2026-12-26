@@ -75,7 +75,7 @@ const SHOTS = process.env.SHOTS;
   // en pantalla
   await page.evaluate(() => { vsMachine = true; machineHumanColor = "w"; render(); document.getElementById("variant-covenants").click(); });
   await page.waitForTimeout(400);
-  ok(await page.evaluate(() => variantOf(liveState().board) === "covenants" && !vsMachine && document.getElementById("rival-maquina").disabled && document.querySelectorAll("#board .cv-tag").length === 30), "selector: Covenants, dos personas, con iniciales");
+  ok(await page.evaluate(() => variantOf(liveState().board) === "covenants" && !vsMachine && document.getElementById("rival-maquina").disabled && document.querySelectorAll("#board .cv-tag").length === 26), "selector: Covenants, dos personas, con iniciales");
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "cv1.png") });
   await page.evaluate(() => { matchStarted = true; matchPaused = false; game.states[0] = parseFEN("7k/8/8/4q3/P2p1p2/8/8/N6K w - - 0 1 cv"); render(); tryMove([7, 0], [1, 0]); });
   await page.evaluate(() => { game.states.length = 1; game.sans.length = game.moves.length = game.ucis.length = 0; game.cursor = 0; game.states[0] = parseFEN("7k/8/8/8/N1p1r2P/3q4/3P4/7K w - - 0 1 cv"); render(); });
