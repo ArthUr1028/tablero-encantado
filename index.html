@@ -8556,7 +8556,7 @@ function cvPseudo(s, R, C){
   const b = s.board, p = b[R][C]; if(!p) return [];
   const me = p[0], opp = me === "w" ? "b" : "w", t = p[1], out = [];
   if(cvFrozen(b, R, C)){
-    if(t !== "k") out.push({ from:[R,C], to:[R,C], capture:null, suicide:true });
+    if(t !== "k") out.push({ from:[R,C], to:[R,C], capture:null, suicide:true, pieza:p });
     return out;
   }
   let king = null;
@@ -8662,7 +8662,9 @@ function cvSAN(s, mv, legal){
   return str;
 }
 // Una jugada con varias capturas, vista como una captura por víctima (huellas y trozos en su casilla)
-const cvCapturas = m => m && m.caps && m.caps.length ? m.caps.map(x => Object.assign({}, m, { to:[x[0], x[1]], capture:x[2], caps:null })) : [m];
+const cvCapturas = m => m && m.suicide && m.pieza ? [Object.assign({}, m, { capture:m.pieza, azar:true })]
+  : m && m.caps && m.caps.length ? m.caps.map(x => Object.assign({}, m, { to:[x[0], x[1]], capture:x[2], caps:null, golpe:[m.to[0] - m.from[0], m.to[1] - m.from[1]] })) : [m];
+const cvEspera = new Map();   // 2.571: semilla de los trozos → segundos que tarda el golpe en alcanzar a la pieza
 
 const inB = (r,c,cols) => r>=0 && r<8 && c>=0 && c<cols;
 const sqName = ([r,c]) => FILES[c] + (8-r);
@@ -12259,10 +12261,13 @@ function rubbleFrags(m, ply, nCols, ov){   // 2.409: ov = otra pieza destruida p
   const nX = ov ? ov.nX : type === "q" ? 2 : 1, nM = ov ? ov.nM : type === "p" ? 2 : 3, nS = ov ? ov.nS : type === "p" ? 5 : 6;
   const lista = grandes.slice(0, nX).map(sh => ["x", sh]).concat(mezcla(grandes.slice(nX)).slice(0, nM).map(sh => ["m", sh]), finos.slice(0, nS).map(sh => ["s", sh]));
   const ang0 = ov && ov.ang !== null ? ov.ang : !ov && !m.azar && m.from && (m.from[0] !== m.to[0] || m.from[1] !== m.to[1]) ? Math.atan2(m.to[0] - m.from[0], m.to[1] - m.from[1]) : R(0, Math.PI * 2);   // dirección del golpe
+  const atacante = m.golpe ? scarAttacker(m, ply) : "", vuela = !!m.golpe && (atacante === "n" || (atacante === "b" && type === "n"));   // 2.571
+  const angVuelo = vuela ? Math.atan2(m.golpe[0], m.golpe[1]) : 0;
   return lista.map(([k, sh], i) => {
     const K = RB_KIND[k];
     const ang = (ov && ov.abre === null ? R(0, Math.PI * 2) : ang0 + R(-1, 1) * (ov ? ov.abre : K.abre) + (k === "s" && rnd() < .15 ? Math.PI : 0)), d = R(K.alcance[0], K.alcance[1]);   // alguna esquirla salta hacia atrás
-    let x = c0 + .5 + Math.cos(ang) * d, y = r0 + .55 + Math.sin(ang) * d;
+    const av = angVuelo + (ang - ang0) * .22, dv = .55 + d * 1.25;
+    let x = c0 + .5 + (vuela ? Math.cos(av) * dv : Math.cos(ang) * d), y = r0 + .55 + (vuela ? Math.sin(av) * dv : Math.sin(ang) * d);
     x = Math.abs(x); if(x > nCols) x = 2 * nCols - x;   // rebota en el borde del tablero
     y = Math.abs(y); if(y > 8) y = 16 - y;
     const c = clamp(Math.floor(x), 0, nCols - 1), r = clamp(Math.floor(y), 0, 7);
@@ -12272,7 +12277,7 @@ function rubbleFrags(m, ply, nCols, ov){   // 2.409: ov = otra pieza destruida p
       if(dist < .34){ const a = dist > .03 ? Math.atan2(dv, du) : R(0, Math.PI * 2); u = clamp(.5 + Math.cos(a) * .37, .17, .83); v = clamp(.5 + Math.sin(a) * .37, .2, .82); }
     }
     return { id: seed + ":" + i, seed, ply, k, color, type, sh, r, c, u, v, r0, c0,
-      espera: ov ? ov.espera : 0, rot: R(-160, 160), talla: R(K.talla[0], K.talla[1]), dur: R(K.dur[0], K.dur[1]),
+      espera: ov ? ov.espera : cvEspera.get(seed) || 0, cv: !!(m.golpe || m.suicide), rot: R(-160, 160), talla: R(K.talla[0], K.talla[1]), dur: R(K.dur[0], K.dur[1]),
       giro: R(K.giro[0], K.giro[1]) * (Math.cos(ang) < 0 ? -1 : 1),
       vida: K.vida ? Math.floor(R(K.vida[0], K.vida[1] + 1)) : Infinity };
   });
@@ -12803,7 +12808,7 @@ function spawnShatter(frags, rows, cols, dest){   // 2.418: dest = { el, pinta }
     let fin = 0;
     const enteras = new Set();
     frags.forEach(f => {   // Atomic: la pieza vecina sigue en pie hasta que la alcanza la onda
-      if(!f.espera || f.desvelo || enteras.has(f.seed)) return;   // en el Desvelo la figura entera ya la pinta tqDesveloFx enteras.add(f.seed);
+      if(!f.espera || f.desvelo || f.cv || enteras.has(f.seed)) return;   // en el Desvelo la figura entera ya la pinta tqDesveloFx enteras.add(f.seed);
       const e = document.createElement("div"); e.className = "rb-entera";
       e.style.left = (cols.indexOf(f.c0) / nCols * 100) + "%"; e.style.top = (rows.indexOf(f.r0) / 8 * 100) + "%"; e.style.width = (100 / nCols) + "%"; e.style.height = "12.5%";
       e.innerHTML = '<span class="piece ' + f.color + (FAIRY[f.type] ? " fairy" : "") + '">' + pieceMarkup(f.type) + "</span>";
@@ -12834,7 +12839,7 @@ function spawnShatter(frags, rows, cols, dest){   // 2.418: dest = { el, pinta }
       fin = Math.max(fin, sale + f.dur);
       setTimeout(() => { try{ caja.remove(); }catch(e){} }, (sale + f.dur) * 1000 + 40);
     });
-    const nube = document.createElement("i"); nube.className = "rb-polvo"; nube.style.setProperty("--rb-d", ".1s");
+    const nube = document.createElement("i"); nube.className = "rb-polvo"; nube.style.setProperty("--rb-d", ((frags[0].cv ? frags[0].espera : 0) + .1).toFixed(2) + "s");
     nube.style.left = ((cols.indexOf(frags[0].c0) + .5) / nCols * 100) + "%"; nube.style.top = ((rows.indexOf(frags[0].r0) + .65) / 8 * 100) + "%"; nube.style.width = (130 / nCols) + "%"; nube.style.height = "10%";
     g.appendChild(nube);
     setTimeout(() => { try{ g.remove(); }catch(e){} }, fin * 1000 + 500);
@@ -13591,12 +13596,13 @@ function cvMarcaCelda(cell, tipo){
     : '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" stroke-width="5" stroke-dasharray="11 6"/><path d="M50 3l5 7-5 7-5-7zM97 50l-7 5-7-5 7-5zM50 97l-5-7 5-7 5 7zM3 50l7-5 7 5-7 5z"/></svg>';
   cell.appendChild(i);
 }
-function cvFx(pos, lastMv, nueva){
+function cvFx(pos, lastMv, nueva, rubble){
   const line = L(), cursor = line.cursor;
   if(cvFxVivo){
     if(cvFxVivo.line === line && cvFxVivo.cursor === cursor && Date.now() < cvFxVivo.hasta){ if(!cvFxVivo.el.isConnected) boardEl.appendChild(cvFxVivo.el); }
     else { cvFxVivo.el.remove(); cvFxVivo = null; }
   }
+  if(crumbLayerEl) crumbLayerEl.style.zIndex = pos.board.cv ? "8" : "";   // 2.571: los trozos vuelan por encima del fuego y el humo
   if(!pos.board.cv || cvQuieto()){ CVP.quita(); cvFxTurno = ""; return; }
   const { rows, cols } = displayOrder(8);
   const centro = (r, c) => [cols.indexOf(c) * 100 + 50, rows.indexOf(r) * 100 + 50];
@@ -13637,6 +13643,19 @@ function cvFx(pos, lastMv, nueva){
   const sonados = new Set(); const suena = (k, t) => { if(!sonados.has(k)){ sonados.add(k); cvSonido(k, t); } };
   let fin = 0, velado = false; const hasta = t => { fin = Math.max(fin, t); };
   const [ax, ay] = centro(fr, fc), [bx, by] = centro(tr, tc);
+  // los trozos (y las marcas de la casilla) aguardan al golpe; después quedan en el tablero como en las demás variantes
+  const rotas = new Set();
+  const rompe = (r, c, ms) => {
+    rotas.add(r + "," + c);
+    boardQuake(ms);
+    if(!rubble) return;
+    const frags = rubble.nuevos.filter(f => f.r0 === r && f.c0 === c); if(!frags.length) return;
+    frags.forEach(f => { f.espera = ms / 1000; cvEspera.set(f.seed, f.espera); });
+    spawnShatter(frags, rows, cols);
+    frags.forEach(f => { const e = boardEl.querySelector('.rubble [data-id="' + f.id + '"]'); if(e){ e.classList.add("rb-vuela-aun"); e.style.setProperty("--rb-d", (RB_SALIDA + f.espera + f.dur).toFixed(2) + "s"); } });
+    const cell = casillas[rows.indexOf(r) * 8 + cols.indexOf(c)];
+    if(cell) cell.querySelectorAll(":scope > .scar").forEach(e => e.animate([{ opacity:0 }, { opacity:0 }], { duration:ms + 80 }));
+  };
   caidas.forEach(([r, c, p], n) => {
     // qué método la hizo caer (el Arlequín imita el de su víctima)
     let modo = lastMv.suicide ? "sacrificio" : tipo === "k" ? (r === tr && c === tc ? "rey" : "senescal") : tipo === "a" ? "senescal" : tipo === "n" ? "dragon" : tipo === "r" ? "assassin" : tipo === "p" ? "pinza" : "";
@@ -13661,16 +13680,10 @@ function cvFx(pos, lastMv, nueva){
       golpe = Math.round(paso * parte * .8) + 60; CVP.flamazo(x, y, T + golpe); CVP.rescoldo(x, y, "255,128,24", T + golpe + 200, 26);
       muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1) sepia(0) saturate(1)" }, { transform:"translateY(-4%) scale(1.16)", opacity:1, filter:"brightness(1.7) sepia(1) saturate(9)", offset:.3 }, { transform:"translateY(-30%) scale(.6)", opacity:0, filter:"brightness(.15) sepia(1) saturate(1)" }];
       dura = 620;
-    } else if(modo === "assassin"){   // una niebla negra la envuelve, los fatuos pálidos la rondan y cae el tajo
-      golpe = t + 420;
-      CVP.humo(x, y + 8, "12,5,22", T + Math.max(0, t - 160), 16, 68, 8); CVP.humo(x, y + 14, "52,18,84", T + t, 8, 62, 4);
-      [[-95, -55], [100, -20], [-20, 105]].forEach(([dx, dy], i) => CVP.fatuo(x + dx, y + dy, x, y, T + t + i * 60, golpe - t - i * 60, i === 1 ? "170,110,255" : "110,255,184", { curva:80, tam:13, acelera:1 }));
-      CVP.emisor(T + golpe, 130, (e, dt, u) => { for(let i = 0; i < 7; i++){ const q = Math.min(1, u + i * .03); CVP.p({ x:x - 62 + 124 * q, y:y - 62 + 124 * q, vida:230, s0:15 - Math.abs(q - .5) * 20, s1:1, col:"226,214,255" }); CVP.p({ x:x - 62 + 124 * q, y:y - 62 + 124 * q, vida:170, s0:6, s1:1, col:"255,255,255", add:1 }); } });
-      CVP.chispas(x, y, "200,170,255", T + golpe + 90, 26, 300); CVP.destello(x, y, "128,60,220", T + golpe + 90, 46, 300);
-      CVP.humo(x, y, "10,4,18", T + golpe + 120, 9, 70, 40); CVP.rescoldo(x, y, "140,90,255", T + golpe + 100, 22);
-      CVP.fatuo(x, y, x + azar(-40, 40), y - 165, T + golpe + 200, 700, "150,255,205", { tam:12, onda:22 });
-      muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1)" }, { opacity:.9, filter:"brightness(.2)", offset:.5 }, { transform:"translateY(34%) scale(.9,.1)", opacity:0, filter:"brightness(0)" }];
-      golpe = t + 420;
+    } else if(modo === "assassin"){   // 2.571: solo una nube de humo negro que la envuelve y se la traga
+      golpe = t + 340;
+      for(let i = 0; i < 66; i++){ const sale = i < 30 ? Math.max(0, t - 120) + azar(0, 260) : golpe + azar(-60, 380), arriba = azar(25, 130);
+        CVP.p({ k:"niebla", x:x + azar(-34, 34), y:y + azar(-4, 40), vx:azar(-75, 75), vy:-arriba, roce:.5, t0:T + sale, vida:azar(750, 1500), s0:azar(14, 26), s1:azar(44, 78), a:azar(.6, 1), col:i % 3 ? "8,7,9" : "46,42,48", rot:azar(0, 6), giro:azar(-2, 2) }); }
     } else if(modo === "pinza"){   // dos cometas de fuego cierran la pinza y saltan las chispas del choque
       let dr = Math.sign(r - tr), dc = Math.sign(c - tc); if(Math.abs(r - tr) + Math.abs(c - tc) !== 1){ dr = 0; dc = 1; }
       let ux = x - bx, uy = y - by; const m = Math.hypot(ux, uy) || 1; ux /= m; uy /= m;
@@ -13698,11 +13711,13 @@ function cvFx(pos, lastMv, nueva){
       colores.forEach((col, i) => { CVP.chispas(x, y, col, T + golpe, 16, 360); CVP.rescoldo(x, y, col, T + golpe + i * 90, 9); });
       suena("arlequin", golpe);
     }
-    if(!velado){ velado = true; CVP.velo(x, y, T + Math.max(0, golpe - 260), 1500, modo === "assassin" || modo === "sacrificio" ? .62 : .5); }
+    if(!velado){ velado = true; if(modo !== "assassin") CVP.velo(x, y, T + Math.max(0, golpe - 260), 1500, modo === "sacrificio" ? .62 : .5); else velado = false; }
     suena(modo, golpe);
-    if(v) v.animate(muere, { delay:golpe, duration:dura, easing:"ease-in", fill:"both" });
+    if(v) v.animate([muere[0], Object.assign({}, muere[1], { opacity:1, offset:.8 }), Object.assign({}, muere[1], { opacity:0, offset:1 })], { delay:Math.max(0, golpe - 40), duration:150, easing:"ease-in", fill:"both" });
+    rompe(r, c, golpe);
     hasta(golpe + dura + 100);
   });
+  caidas.forEach(([r, c]) => { if(!rotas.has(r + "," + c)) rompe(r, c, 40); });
   // la Hechicera: dos fatuos la recorren hasta cada pieza que ACABA de quedar paralizada y la envuelven
   ata.forEach(h => {
     const { r, c, x, y } = h, p = pos.board[r][c];
@@ -13950,7 +13965,7 @@ function render(){
   if(crumbLayerEl){   // al retroceder, empezar otra partida o apagar las huellas, no queda nada volando
     crumbLayerEl.querySelectorAll(".huella").forEach(g => { if(!rubble || (!animFrom && !rubble.nuevos.some(f => String(f.seed) === g.dataset.seed))) g.remove(); });
   }
-  if(rubble && animFrom){   // 2.409 · en Dark solo vuelan y se deshacen los trozos que caen en casillas a tu alcance
+  if(rubble && animFrom && !(pos.board.cv && !cvQuieto())){   // 2.409 · en Dark solo vuelan y se deshacen los trozos que caen en casillas a tu alcance
     spawnShatter(rubble.nuevos.filter(f => seen(f.r, f.c)), rows, cols); spawnDust(rubble.polvo.filter(f => seen(f.r, f.c)), rows, cols); }
   for(let ri=0; ri<8; ri++){
     for(let ci=0; ci<nCols; ci++){
@@ -14000,7 +14015,7 @@ function render(){
       if(animFrom && lastMv && lastMv.capture){
         const vr = lastMv.ep ? lastMv.from[0] : lastMv.to[0], vc = lastMv.to[1];
         if(lastMv.caps ? !!caidaCv : (r === vr && c === vc)){
-          boardQuake(40);   // 2.112: sacudida en TODA captura (aunque la casilla quede en niebla, como el sonido); un instante tras el golpe de piedra
+          if(!(pos.board.cv && !cvQuieto())) boardQuake(40);   // 2.112: sacudida en TODA captura (aunque la casilla quede en niebla, como el sonido); un instante tras el golpe de piedra
           // 2.376: (la marca lastMv.hidden nunca se ponía: ahora se decide por el color de la víctima) // 2.196: la pieza TUYA capturada en Dark se rompe aunque su casilla no esté protegida (queda en la niebla: la pieza enemiga que capturó no se muestra).
           // 2.375: la dirección del golpe = de la casilla de origen a la de destino de la pieza que captura (en pantalla, con el tablero girado). En Dark también (pista indirecta).
           let shotDir = null;
@@ -14210,7 +14225,7 @@ function render(){
   try{ hapEndWatch(); }catch(e){}   // 2.129   // 2.110: en Dark en línea la jugada oculta del rival también suena
   syncPieceSize();
   if(!vis) flyPieces();   // 2.294: el vuelo de La Senda en la partida (no en Dark Chess)
-  try{ cvFx(pos, lastMv, sfxAnim); }catch(e){ console.error(e); }   // 2.569
+  try{ cvFx(pos, lastMv, sfxAnim, rubble, rows, cols); }catch(e){ console.error(e); }   // 2.569
 
   renderNameplates();
   renderGraveyards();

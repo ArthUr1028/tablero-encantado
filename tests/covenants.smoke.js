@@ -81,6 +81,7 @@ const SHOTS = process.env.SHOTS;
   await page.evaluate(() => { matchStarted = true; matchPaused = false; game.states[0] = parseFEN("7k/8/8/4q3/P2p1p2/8/8/N6K w - - 0 1 cv"); render(); tryMove([7, 0], [1, 0]); });
   await page.evaluate(() => { game.states.length = 1; game.sans.length = game.moves.length = game.ucis.length = 0; game.cursor = 0; game.states[0] = parseFEN("7k/8/8/8/N1p1r2P/3q4/3P4/7K w - - 0 1 cv"); render(); });
   await page.evaluate(() => tryMove([4, 0], [4, 5]));
+  ok(await page.evaluate(() => !!document.querySelector("#board .cv-fx") && !!document.querySelector("#board .cv-lienzo") && !!document.querySelector("#crumble-layer .huella")), "la captura anima y rompe las piezas");
   await page.waitForTimeout(500);
   ok(await page.evaluate(() => game.sans[0] === "Df4xc4,e4" && !liveState().board[4][2] && !liveState().board[4][4] && capturedByColor().b.length === 2), "el Dragón captura dos y van al cementerio: " + await page.evaluate(() => game.sans.join(" ")));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "cv2.png") });
