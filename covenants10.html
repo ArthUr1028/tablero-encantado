@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Covenants 10×8 · prototipo</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#1b120d;color:#f7e5b8;font:15px/1.4 system-ui,sans-serif;padding:8px;display:flex;flex-direction:column;align-items:center;gap:8px;min-height:100vh}
+  h1{font:600 18px Georgia,serif}
+  #estado{font-weight:600;min-height:1.4em;text-align:center}
+  #tablero{display:grid;grid-template-columns:repeat(10,1fr);width:min(100%,900px,calc((100vh - 190px)*1.25));min-width:300px;border:3px solid #4a3323;touch-action:manipulation}
+  .c{aspect-ratio:1;position:relative;cursor:pointer;border:0;padding:0;background:linear-gradient(160deg,#664c38,#503927)}
+  .c.l{background:linear-gradient(160deg,#c4b69b,#ad9d80)}
+  .c img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .c.ult::before{content:"";position:absolute;inset:0;background:rgba(240,160,50,.28)}
+  .c.sel{box-shadow:inset 0 0 0 3px #ffb43c}
+  .c.fro::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(160,80,255,.75),rgba(120,50,220,.25) 75%);animation:late 3s ease-in-out infinite}
+  .c.fro img{opacity:.66;filter:drop-shadow(0 0 4px #a452ff)}
+  .c.des::after{content:"";position:absolute;left:38%;top:38%;width:24%;height:24%;border-radius:50%;background:rgba(40,140,70,.85)}
+  .c.cap::after{content:"";position:absolute;inset:4%;border:3px solid #e8392c;border-radius:50%}
+  .c.vic{box-shadow:inset 0 0 0 3px #e8392c}
+  .c.boom{animation:boom .7s ease-out}
+  .c small{position:absolute;left:2px;bottom:0;font-size:9px;opacity:.75;color:#1b120d}
+  .c:not(.l) small{color:#f7e5b8}
+  @keyframes late{50%{opacity:.6}}
+  @keyframes boom{0%{filter:brightness(2.8) saturate(2)}100%{filter:none}}
+  .fila{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center}
+  button.b{background:#3a2418;color:#f7e5b8;border:1px solid #8a6a45;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+  button.b:disabled{opacity:.4}
+  #jugadas{width:min(100%,900px);font-size:13px;opacity:.85;word-wrap:break-word}
+  label{font-size:13px;display:flex;gap:6px;align-items:center}
+</style></head><body>
+<h1>Covenants 10×8 · prototipo</h1>
+<div id="estado" role="status"></div>
+<div id="tablero"></div>
+<div class="fila">
+  <button class="b" id="sac" hidden>Sacrificar pieza paralizada</button>
+  <button class="b" id="atras">Deshacer</button>
+  <button class="b" id="nueva">Nueva partida</button>
+  <button class="b" id="copiar">Copiar jugadas</button>
+  <button class="b" id="voz">Sonido: sí</button>
+</div>
+<label><input type="checkbox" id="mitad"> El Rey activa solo al Senescal de la mitad donde se encuentra</label>
+<div id="jugadas"></div>
+<script src="covenants10/motor.js"></script>
+<script>
+(function(){
+  const M = window.CV10, $ = id => document.getElementById(id);
+  let estados, sans, ultimas, sel = null, sonido = true;
+  const op = () => ({ mitad: $("mitad").checked });
+  const S = () => estados[estados.length - 1];
+  const R = "sonidos/covenants/", audios = {};
+  function toca(archivo, ms){
+    if(!sonido) return;
+    const ruta = archivo.includes("/") ? archivo : R + archivo;
+    setTimeout(() => { const a = (audios[ruta] || (audios[ruta] = new Audio(ruta + ".mp3"))).cloneNode(); a.play().catch(() => {}); }, ms || 0);
+  }
+  const PASO = { q:"hechicera", p:"cazador", r:"assassin-pasos", b:"arlequin-campanillas", a:"senescal-pasos", n:"dragon-vuelo", k:"sonidos/piezas/k" };
+  const GOLPE = { b:"arlequin", n:"dragon", r:"assassin", p:"lanzas" };
+  function suena(antes, mv, despues){
+    const t = antes.board[mv.from[0]][mv.from[1]][1];
+    if(mv.suicide) return toca("sacrificio");
+    const cruces = t === "a" ? mv.caps.length : t === "k" && mv.caps.some(([r, c]) => r !== mv.to[0] || c !== mv.to[1]);
+    if(!(t === "n" && mv.caps.length)) toca(PASO[t]);
+    if(mv.caps.length){
+      if(cruces) toca("senescal", 250);
+      else if(GOLPE[t]) toca(GOLPE[t], t === "n" || t === "r" ? 0 : 340);
+      else toca("sonidos/piezas/k", 340);
+    }
+    // encantamiento: alguna pieza pasa a estar paralizada
+    const nueva = despues.board.some((f, r) => f.some((p, c) => p && M.paralizada(despues.board, r, c) && !(antes.board[r][c] === p && M.paralizada(antes.board, r, c))));
+    if(nueva) toca("embrujo", 600);
+  }
+  function fin(){
+    const r = M.resultado(S(), op()), mueve = S().turn === "w" ? "blancas" : "negras", otro = S().turn === "w" ? "negras" : "blancas";
+    return { r, acabada: ["mate","sinreyes","material","ahogado","tablas50"].includes(r),
+      texto: r === "mate" ? "Jaque mate: ganan las " + otro : r === "ahogado" ? "Tablas: rey ahogado" : r === "material" || r === "sinreyes" ? "Tablas" : r === "tablas50" ? "Tablas: 50 jugadas sin capturas"
+        : "Juegan las " + mueve + (r === "jaque" ? " · ¡Jaque!" : "") };
+  }
+  function pinta(boom){
+    const s = S(), t = $("tablero"), f = fin(); t.textContent = "";
+    const mias = f.acabada || !sel ? [] : M.deCasilla(s, sel[0], sel[1], op());
+    const ult = ultimas[ultimas.length - 1];
+    for(let r = 0; r < 8; r++) for(let c = 0; c < 10; c++){
+      const e = document.createElement("button"), p = s.board[r][c];
+      e.className = "c" + ((r + c) % 2 ? "" : " l"); e.setAttribute("aria-label", M.casilla([r, c]));
+      if(ult && [ult.from, ult.to].some(x => x[0] === r && x[1] === c)) e.classList.add("ult");
+      if(p){ const i = document.createElement("img"); i.src = "covenants10/img/" + p + "-" + (c < 5 ? "i" : "d") + ".png"; i.alt = ""; e.appendChild(i);
+        if(M.paralizada(s.board, r, c)) e.classList.add("fro"); }
+      if(sel && sel[0] === r && sel[1] === c) e.classList.add("sel");
+      const aqui = mias.filter(m => !m.suicide && m.to[0] === r && m.to[1] === c);
+      if(aqui.length) e.classList.add(aqui[0].caps.length ? "cap" : "des");
+      if(mias.some(m => m.caps.some(x => x[0] === r && x[1] === c))) e.classList.add("vic");
+      if(boom && boom.some(x => x[0] === r && x[1] === c)) e.classList.add("boom");
+      if(r === 7 || c === 0){ const n = document.createElement("small"); n.textContent = (c === 0 ? 8 - r + " " : "") + (r === 7 ? "abcdefghij"[c] : ""); e.appendChild(n); }
+      e.onclick = () => clic(r, c); t.appendChild(e);
+    }
+    $("estado").textContent = f.texto;
+    $("sac").hidden = !mias.some(m => m.suicide);
+    $("atras").disabled = estados.length < 2;
+    let txt = ""; sans.forEach((x, i) => { txt += (i % 2 ? " " : " " + (i / 2 + 1) + ". ") + x; }); $("jugadas").textContent = txt.trim();
+  }
+  function juega(mv){
+    const antes = S(), legales = M.jugadas(antes, op()), despues = M.aplicar(antes, mv);
+    sans.push(M.san(antes, mv, legales)); estados.push(despues); ultimas.push(mv); sel = null;
+    suena(antes, mv, despues);
+    pinta(mv.suicide ? [mv.from] : mv.caps);
+  }
+  function clic(r, c){
+    if(fin().acabada) return;
+    const s = S(), mv = sel && M.deCasilla(s, sel[0], sel[1], op()).find(m => !m.suicide && m.to[0] === r && m.to[1] === c);
+    if(mv) return juega(mv);
+    const p = s.board[r][c];
+    sel = p && p[0] === s.turn && !(sel && sel[0] === r && sel[1] === c) ? [r, c] : null;
+    pinta();
+  }
+  function nueva(){ estados = [M.leer(M.INICIO)]; sans = []; ultimas = []; sel = null; pinta(); }
+  $("sac").onclick = () => { const m = sel && M.deCasilla(S(), sel[0], sel[1], op()).find(x => x.suicide); if(m) juega(m); };
+  $("atras").onclick = () => { if(estados.length > 1){ estados.pop(); sans.pop(); ultimas.pop(); sel = null; pinta(); } };
+  $("nueva").onclick = () => { if(!sans.length || confirm("¿Empezar una partida nueva?")) nueva(); };
+  $("copiar").onclick = () => { const t = "Covenants 10x8" + ($("mitad").checked ? " (Senescal por mitad)" : "") + "\n" + $("jugadas").textContent;
+    navigator.clipboard.writeText(t).then(() => { $("copiar").textContent = "Copiado"; setTimeout(() => $("copiar").textContent = "Copiar jugadas", 1500); }).catch(() => prompt("Copia las jugadas:", t)); };
+  $("voz").onclick = () => { sonido = !sonido; $("voz").textContent = "Sonido: " + (sonido ? "sí" : "no"); };
+  $("mitad").onchange = () => { sel = null; pinta(); };
+  nueva();
+})();
+</script></body></html>
