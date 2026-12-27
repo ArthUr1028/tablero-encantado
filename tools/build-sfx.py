@@ -52,6 +52,8 @@ ruta = os.path.join(RAIZ, "sonidos", "covenants", "dragon.mp3")   # 2.579: alien
 if os.path.exists(ruta): d["cv_dragon"] = b64(ruta)
 ruta = os.path.join(RAIZ, "sonidos", "covenants", "dragon-vuelo.mp3")   # 2.580: aleteo del Dragón al moverse sin capturar, audio de SoundDino que aportó Arthur
 if os.path.exists(ruta): d["cv_vuelo"] = b64(ruta)
+ruta = os.path.join(RAIZ, "sonidos", "covenants", "lanzas.mp3")   # 2.581: las dos lanzas del Cazador. «sword contact with swipe», ultraaxvii (freesound.org/s/591155), CC0, doblado
+if os.path.exists(ruta): d["cv_lanzas"] = b64(ruta)
 nuevas = sorted(f for f in os.listdir(os.path.join(RAIZ, "sonidos", "capturas")) if f.endswith(".mp3"))
 d["cap"] = d["cap"][:ORIGINALES] + [b64(os.path.join(RAIZ, "sonidos", "capturas", f)) for f in nuevas]
 nuevo = "window.SFX_AUDIO=" + json.dumps(d, separators=(",", ":")) + resto

@@ -110,3 +110,6 @@ Método: etiquetas internas de cada archivo (título original) y comparación de
 
 ## Aleteo del Dragón (2.580, Covenants)
 - `covenants/dragon-vuelo.mp3` (2,3 s, mono, 96 kbps): dos aletazos (segundo 12,38 a 14,43) de «The sound of a dragon flying (wing flap)», SoundDino, con el tono bajado a 0,88 y +4 dB. Es la misma grabación que el vuelo de la Gárgola (segundos 10,2 a 12,3), en otro tramo. Suena cuando el Dragón se mueve SIN capturar; al capturar solo suena su aliento.
+
+## Lanzas del Cazador (2.581, Covenants)
+- `covenants/lanzas.mp3` (1,6 s, mono, 112 kbps): «sword contact with swipe», ultraaxvii, freesound.org/s/591155, CC0 (el mismo origen que `cap` 5-6). Doblado: la segunda copia entra 0,11 s después y 7 % más aguda. Suena cuando un Cazador captura, en lugar del espadazo, al cruzarse las lanzas.
