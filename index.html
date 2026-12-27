@@ -13511,31 +13511,31 @@ const CVP = (function(){
     const c = Math.cos(ang), s = Math.sin(ang);
     cx.moveTo(x - c * len, y - s * len); cx.lineTo(x - s * w, y + c * w); cx.lineTo(x + c * len, y + s * len); cx.lineTo(x + s * w, y - c * w); cx.closePath();
   }
-  // lanza de caza: se asoma, toma impulso, se clava cruzando la casilla, aguanta y se retira. (x,y) = centro de la presa; ang = hacia dónde apunta
-  function lanza(x, y, ang, t0, golpea, suelta){
-    const vida = suelta + 260 - 0, c = Math.cos(ang), s = Math.sin(ang);
-    p({ k:"obj", t0, vida, x, y, pinta(u){
-      const ms = u * vida; let avance, alfa = Math.min(1, ms / 110);
-      if(ms < golpea - 130){ const q = ms / Math.max(1, golpea - 130); avance = -96 - 16 * Math.sin(q * 1.5708); }   // toma impulso
-      else if(ms < golpea){ const q = (ms - golpea + 130) / 130; avance = -112 + 112 * q * q; }   // estocada
-      else if(ms < suelta){ const q = ms - golpea; avance = 9 * Math.exp(-q / 70) * Math.sin(q / 17); }   // vibra clavada
-      else { const q = (ms - suelta) / 260; avance = -70 * q * q; alfa = 1 - q; }
+  // lanza de caza empuñada: el regatón (mx,my) se queda en la mano del cazador y la punta sale disparada hasta (px,py)
+  function lanza(mx, my, px, py, t0, golpea, suelta){
+    const vida = suelta + 220, L = Math.hypot(px - mx, py - my), ang = Math.atan2(py - my, px - mx);
+    p({ k:"obj", t0, vida, x:mx, y:my, pinta(u){
+      const ms = u * vida; let largo, alfa = Math.min(1, ms / 100);
+      if(ms < golpea - 120){ const q = ms / Math.max(1, golpea - 120); largo = L * (.56 - .08 * Math.sin(q * 1.5708)); }   // empuña y toma impulso
+      else if(ms < golpea){ const q = (ms - golpea + 120) / 120; largo = L * (.48 + .52 * q * q); }   // estocada
+      else if(ms < suelta){ const q = ms - golpea; largo = L + 6 * Math.exp(-q / 70) * Math.sin(q / 17); }   // vibra clavada
+      else { const q = (ms - suelta) / 220; largo = L * (1 - .45 * q * q); alfa = 1 - q; }
       if(alfa <= .01) return;
+      const h = largo - 28;   // base de la punta
       cx.save(); cx.globalCompositeOperation = "source-over"; cx.globalAlpha = Math.min(1, alfa);
-      cx.translate(x + c * (avance - 20), y + s * (avance - 20)); cx.rotate(ang); cx.scale(1.3, 1.3);
-      cx.shadowColor = "rgba(0,0,0,.75)"; cx.shadowBlur = 7; cx.shadowOffsetY = 5;
-      cx.lineCap = "round";
-      cx.strokeStyle = "#241407"; cx.lineWidth = 10; cx.beginPath(); cx.moveTo(-104, 0); cx.lineTo(30, 0); cx.stroke();   // asta
+      cx.translate(mx, my); cx.rotate(ang); cx.lineCap = "round";
+      cx.shadowColor = "rgba(0,0,0,.75)"; cx.shadowBlur = 6; cx.shadowOffsetY = 4;
+      cx.strokeStyle = "#241407"; cx.lineWidth = 10; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(h, 0); cx.stroke();   // asta
       cx.shadowColor = "transparent";
-      cx.strokeStyle = "#9a6a36"; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(-103, 0); cx.lineTo(29, 0); cx.stroke();
-      cx.strokeStyle = "rgba(255,222,165,.75)"; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(-101, -1.8); cx.lineTo(27, -1.8); cx.stroke();
-      cx.fillStyle = "#8d1d1d"; cx.beginPath(); cx.moveTo(27, -5); cx.lineTo(8, -15); cx.lineTo(17, -3); cx.lineTo(6, 13); cx.lineTo(28, 5); cx.closePath(); cx.fill();   // penacho
-      cx.fillStyle = "#c9a35a"; cx.fillRect(25, -6.5, 9, 13);   // virola
-      cx.shadowColor = "rgba(0,0,0,.7)"; cx.shadowBlur = 6; cx.shadowOffsetY = 4;
+      cx.strokeStyle = "#9a6a36"; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(1, 0); cx.lineTo(h - 1, 0); cx.stroke();
+      cx.strokeStyle = "rgba(255,222,165,.75)"; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(3, -1.8); cx.lineTo(h - 3, -1.8); cx.stroke();
+      cx.fillStyle = "#8d1d1d"; cx.beginPath(); cx.moveTo(h - 4, -4); cx.lineTo(h - 17, -11); cx.lineTo(h - 11, -2); cx.lineTo(h - 18, 10); cx.lineTo(h - 3, 4); cx.closePath(); cx.fill();   // penacho
+      cx.fillStyle = "#c9a35a"; cx.fillRect(h - 6, -5.5, 7, 11);   // virola
+      cx.shadowColor = "rgba(0,0,0,.7)"; cx.shadowBlur = 5; cx.shadowOffsetY = 3;
       cx.fillStyle = "#e7edf3"; cx.strokeStyle = "#20262d"; cx.lineWidth = 2.2;   // punta
-      cx.beginPath(); cx.moveTo(72, 0); cx.quadraticCurveTo(50, -15, 33, -5); cx.lineTo(33, 5); cx.quadraticCurveTo(50, 15, 72, 0); cx.closePath(); cx.fill();
+      cx.beginPath(); cx.moveTo(largo, 0); cx.quadraticCurveTo(h + 13, -13, h, -4.5); cx.lineTo(h, 4.5); cx.quadraticCurveTo(h + 13, 13, largo, 0); cx.closePath(); cx.fill();
       cx.shadowColor = "transparent"; cx.stroke();
-      cx.fillStyle = "#8b98a6"; cx.beginPath(); cx.moveTo(72, 0); cx.quadraticCurveTo(50, 15, 33, 5); cx.lineTo(33, 0); cx.closePath(); cx.fill();
+      cx.fillStyle = "#8b98a6"; cx.beginPath(); cx.moveTo(largo, 0); cx.quadraticCurveTo(h + 13, 13, h, 4.5); cx.lineTo(h, 0); cx.closePath(); cx.fill();
       cx.restore();
     } });
   }
@@ -13749,15 +13749,24 @@ function cvFx(pos, lastMv, nueva, rubble){
       CVP.emisor(T + sale + viaje - 80, 700, (e, dt, u) => { for(let i = CVP.cada(e, dt, 80 * (1 - u * .6)); i > 0; i--){ const a = azar(0, 6.3), r = azar(34, 62);
         nube(bx + Math.cos(a) * r, by + Math.sin(a) * r, { vx:-Math.cos(a) * r * 1.9 - Math.sin(a) * 60, vy:-Math.sin(a) * r * 1.9 + Math.cos(a) * 60, roce:.8, vida:azar(330, 520), s0:azar(15, 24), s1:5, a:.85 }); } });
       muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"grayscale(1) brightness(.3)" }, { transform:"translateY(-6%) scale(.9)", opacity:0, filter:"grayscale(1) brightness(.15)" }];
-    } else if(modo === "pinza"){   // 2.574: las dos lanzas salen de ambos lados de la pinza, se cruzan sobre la presa y la retienen hasta romperla
+    } else if(modo === "pinza"){   // 2.575: cada Cazador empuña su lanza; se cruzan sobre la presa y la retienen hasta romperla
       let dr = Math.sign(r - tr), dc = Math.sign(c - tc); if(Math.abs(r - tr) + Math.abs(c - tc) !== 1){ dr = 0; dc = 1; }
       let ux = x - bx, uy = y - by; const m = Math.hypot(ux, uy) || 1; ux /= m; uy /= m;
-      const eje = Math.atan2(uy, ux), clava = 330; golpe = t + clava + 580;
-      CVP.lanza(x, y, eje + .58, T + t, clava, golpe - t);
-      CVP.lanza(x, y, eje + Math.PI - .58, T + t, clava, golpe - t);
+      const clava = 330; golpe = t + clava + 580;
+      // cada cazador (el que movió y el que espera enfrente) empuña su lanza a un costado y se inclina hacia la presa
+      [[tr, tc], [2 * r - tr, 2 * c - tc]].forEach(o => {
+        if(o[0] < 0 || o[0] > 7 || o[1] < 0 || o[1] > 7) return;
+        const [hx, hy] = centro(o[0], o[1]); let dx = x - hx, dy = y - hy; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+        const lx = Math.abs(dy) > .5 ? 26 : 0, ly = Math.abs(dy) > .5 ? 0 : 26;   // la mano: debajo del casco, o a un lado si la pinza es vertical
+        CVP.lanza(hx + lx + dx * 12, hy + ly + dy * 12, x + dx * 22 - lx * .75, y + dy * 22 - ly * .75, T + t, clava, golpe - t);
+        const cz = casillas[rows.indexOf(o[0]) * 8 + cols.indexOf(o[1])], pz = cz && cz.querySelector(":scope > .piece");
+        const hacia = k => (dx * k).toFixed(1) + "% " + (dy * k).toFixed(1) + "%";
+        if(pz) pz.animate([{ translate:"0% 0%" }, { translate:hacia(-6), offset:.2 }, { translate:hacia(13), offset:.34 }, { translate:hacia(10), offset:.86 }, { translate:"0% 0%" }], { delay:t, duration:golpe - t + 180 });
+      });
       CVP.chispas(x, y, "205,218,236", T + t + clava, 14, 230, 520);   // el choque de las puntas
-      CVP.humo(x, y + 18, "132,112,84", T + t + clava, 5, 36, 6); CVP.humo(x, y + 14, "132,112,84", T + golpe, 7, 46, 10);   // polvo del forcejeo
-      muere = [{ transform:"scale(.9)", opacity:1, filter:"brightness(1)" }, { transform:"scale(.78)", opacity:0, filter:"brightness(.7)" }];
+      CVP.humo(x, y + 14, "132,112,84", T + golpe, 7, 46, 10);   // polvo del forcejeo
+      const filo = "brightness(1.25) drop-shadow(0 0 2px rgb(255,226,180)) drop-shadow(0 0 5px rgba(255,190,110,.9))";   // para que la presa se distinga en casilla oscura
+      muere = [{ transform:"scale(1)", opacity:1, filter:filo }, { transform:"scale(.8)", opacity:0, filter:filo }];
     } else {   // sacrificio: columna de fuego violeta y el alma que sube como fuego fatuo
       golpe = t + 420; dura = 800;
       CVP.destello(x, y, "150,70,255", T + 60, 62, 420);
@@ -13780,7 +13789,7 @@ function cvFx(pos, lastMv, nueva, rubble){
     const velada = cvFrozen(prev.board, r, c);
     if(velada) muere = muere.map(k => Object.assign({}, k, { opacity:(k.opacity == null ? 1 : k.opacity) * .66 }));
     if(v && modo === "pinza"){   // atrapada: forcejea entre las lanzas
-      const pasos = []; for(let i = 0; i <= 10; i++) pasos.push({ transform:"translate(" + (i && i < 10 ? (i % 2 ? 7 : -7) * (1 - i / 14) : 0) + "%," + (i % 3 - 1) * (i && i < 10 ? 3 : 0) + "%) rotate(" + (i && i < 10 ? (i % 2 ? 6 : -6) : 0) + "deg) scale(" + (i ? .92 : 1) + ")" });
+      const pasos = []; for(let i = 0; i <= 10; i++) pasos.push({ transform:"translate(" + (i && i < 10 ? (i % 2 ? 7 : -7) * (1 - i / 14) : 0) + "%," + (i % 3 - 1) * (i && i < 10 ? 3 : 0) + "%) rotate(" + (i && i < 10 ? (i % 2 ? 6 : -6) : 0) + "deg) scale(" + 1 + ")" });
       v.animate(pasos, { delay:t + 330, duration:Math.max(1, golpe - t - 370) });
     }
     if(v && modo === "assassin") v.animate([{ filter:"none", transform:"scale(1)" }, { filter:"grayscale(1) brightness(.75)", transform:"scale(.98)", offset:.45 }, { filter:"grayscale(1) brightness(.3)", transform:"scale(.88)" }], { duration:Math.max(1, golpe - 40), easing:"ease-in" });
