@@ -92,3 +92,6 @@ Método: etiquetas internas de cada archivo (título original) y comparación de
 
 ## Banda sonora (2.547)
 - `musica/where-stone-meets-steel.mp3` (2:00, 192 kbps): «Where Stone Meets Steel», aportada por Arthur (21-dic-2026; origen y licencia no indicados). Medida a -11,9 LUFS; ganancia 0,394.
+
+## Risa del Arlequín (2.576, Covenants)
+- `covenants/arlequin.mp3` (1,9 s, mono, 112 kbps, ≈ −20 LUFS): «Witch's Evil Laughter», mp3 que aportó Arthur (26-dic-2026; origen y licencia no indicados), bajado 9 dB. Suena cada vez que se mueve el Arlequín, en lugar del paso.
