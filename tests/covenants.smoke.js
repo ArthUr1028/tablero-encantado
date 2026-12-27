@@ -54,6 +54,12 @@ const SHOTS = process.env.SHOTS;
     out.ahogado = outcome(st([["c2", "wk"], ["b8", "bk"], ["b7", "wq"]], "b"));
     out.ini = legalMoves(parseFEN(COVENANTS_START)).length;
     const f = toFEN(parseFEN(COVENANTS_START)); out.fen = f === COVENANTS_START && variantOf(parseFEN(f).board) === "covenants";
+    // 10×8: posición inicial y la batería del Rey con sus dos Senescales
+    const ini = parseFEN(COVENANTS_START), fila = ini.board[7].map(p => p[1]).join("");
+    out.diez = ini.board[0].length === 10 && fila === "anbrqkrbna" && ini.board.flat().filter(Boolean).length === 40;
+    const bat = parseFEN("5k4/1ppp3ppp/4r4A/10/b8n/4K5/A3p5/10 w - - 0 1 cv");
+    const golpe = legalMoves(bat).find(m => sqName(m.from) === "e3" && sqName(m.to) === "e4");
+    out.bateria = golpe.caps.map(x => sqName([x[0], x[1]])).sort().join(",");
     // partidas al azar: nada truena y el número de piezas solo baja
     let mal = 0;
     for (let g = 0; g < 40; g++) {
@@ -69,7 +75,7 @@ const SHOTS = process.env.SHOTS;
     out.azar = mal;
     return out;
   });
-  const esp = { pinza: "d4", entreDos: "", assassin: "c3", assassinOtra: "", dragon: "c4,e4", dragonJuntas: "NO", senescal: "b7,g2", reyActiva: "b5", reySenescalPar: "", paralisis: "sac", reyParalizado: 0, arlequinDragon: "c4", arlequinPeon: "", arlequinArlequin: "NO", arlequinRey: "d5", arlequinPinza: "d4", arlHech: true, mate: "checkmate", ahogado: "stalemate", fen: true, azar: 0 };
+  const esp = { diez: true, bateria: "a4,e2,e6,j4", pinza: "d4", entreDos: "", assassin: "c3", assassinOtra: "", dragon: "c4,e4", dragonJuntas: "NO", senescal: "b7,g2", reyActiva: "b5", reySenescalPar: "", paralisis: "sac", reyParalizado: 0, arlequinDragon: "c4", arlequinPeon: "", arlequinArlequin: "NO", arlequinRey: "d5", arlequinPinza: "d4", arlHech: true, mate: "checkmate", ahogado: "stalemate", fen: true, azar: 0 };
   for (const k in esp) ok(R[k] === esp[k], k + ": " + JSON.stringify(R[k]));
   console.log("  jugadas en la posición inicial: " + R.ini);
 
