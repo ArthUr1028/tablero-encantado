@@ -95,3 +95,6 @@ Método: etiquetas internas de cada archivo (título original) y comparación de
 
 ## Risa del Arlequín (2.576, Covenants)
 - `covenants/arlequin.mp3` (1,9 s, mono, 112 kbps, ≈ −20 LUFS): «Witch's Evil Laughter», mp3 que aportó Arthur (26-dic-2026), bajado 9 dB. Procedencia: SoundDino (sounddino.com/en/effects/witch/), identificado por el título de las etiquetas, la duración y los 128 kb/s; la página lo marca libre de regalías y sin atribución; no dice nada de redistribuir el archivo suelto. Suena cada vez que se mueve el Arlequín, en lugar del paso.
+
+## Susurro de la Hechicera (2.577, Covenants)
+- `covenants/hechicera.mp3` (1,95 s, mono, 96 kbps): «A sound with a terrible whisper, from which goosebumps», mp3 que aportó Arthur (26-dic-2026), subido 14 dB y sin el silencio final. Suena al moverse la Hechicera, en lugar del paso. Origen probable: SoundDino (mismo formato de etiquetas; sin confirmar en la página).
