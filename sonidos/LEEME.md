@@ -107,3 +107,6 @@ Método: etiquetas internas de cada archivo (título original) y comparación de
 - Desde la 2.579 la risa del Arlequín (`covenants/arlequin.mp3`) suena al CAPTURAR, no al moverse.
 - `covenants/dragon.mp3` (2,8 s, mono, 96 kbps, bajado 7 dB): desde el segundo 0,35 de «Long Dragon Breath», SoundDino, mp3 que aportó Arthur (26-dic-2026). Suena cuando el Dragón captura.
 - Ambos sustituyen al golpe de espada. Pendiente: sonido propio de movimiento de Arlequín y Dragón.
+
+## Aleteo del Dragón (2.580, Covenants)
+- `covenants/dragon-vuelo.mp3` (2,3 s, mono, 96 kbps): dos aletazos (segundo 12,38 a 14,43) de «The sound of a dragon flying (wing flap)», SoundDino, con el tono bajado a 0,88 y +4 dB. Es la misma grabación que el vuelo de la Gárgola (segundos 10,2 a 12,3), en otro tramo. Suena cuando el Dragón se mueve SIN capturar; al capturar solo suena su aliento.
