@@ -16270,7 +16270,6 @@ function switchVariant(target){
   darkReveal = false;
   // 2.142: CLAUDIA ya juega Dark a ciegas, así que cambiar a Dark conserva al rival elegido (antes se apagaba)
   newGame(VARIANT_START[target], keepMeta);
-  if(target === "covenants" && vsMachine && !liveGame && !retoActive){ vsMachine = false; persistMachinePrefs(); try{ applyAutoNames(); }catch(e){} }   // 2.557
   if(target === "throneless" && !vsMachine && !liveGame && !retoActive){ vsMachine = true; persistMachinePrefs(); try{ applyAutoNames(); }catch(e){} }   // 2.430: el secreto vive en este aparato: solo contra CLAUDIA
   renderPalette();
   persist(); render();
@@ -16308,7 +16307,7 @@ const VARIANT_INFO = {
     "Al tocar una pieza, un número rojo marca los destinos que capturan (cuántas víctimas) y un borde punteado las piezas que caerían.",
     "Las capturas son automáticas. Una pieza paralizada se puede sacrificar (gasta el turno), menos el Rey.",
     "Se gana por mate o capturando al rey. El jaque se anuncia, pero no obliga a salir de él. Sin enroque, sin captura al paso y sin coronación.",
-    "Basada en Ultima (Baroque chess), de Robert Abbott (1962)." ], note:"Prototipo para dos personas en el mismo aparato. CLAUDIA todavía no lo juega." },
+    "Basada en Ultima (Baroque chess), de Robert Abbott (1962)." ], note:"CLAUDIA apenas está aprendiendo este juego: cuéntale dónde tropieza." },
   alicia: { art:"avalon", hof:"avalon", rules:[
     "Dos tableros superpuestos: el Reino (A) y Avalon (B). Todas las piezas empiezan en el Reino y Avalon está vacío.",
     "En tu turno eliges UNA pieza tuya, esté en el Reino o en Avalon, y la mueves con sus reglas de siempre dentro del mundo donde está.",
@@ -16472,7 +16471,6 @@ function updateModalitySelectorsUI(){
     if(el) el.disabled = !!retoActive || liveLocked();
   }
   try{ updateModalityGuideUI(); }catch(e){}
-  { let cv = false; try{ cv = !!liveState().board.cv; }catch(e){} if(cv){ const m = document.getElementById("rival-maquina"); if(m) m.disabled = true; } }   // 2.557
   const clr = document.getElementById("btn-clear");   // V187: Vaciar tablero vive solo en modo libre
   if(clr) clr.disabled = currentMode !== "free" || liveLocked() || !!retoActive;
 }
@@ -16589,11 +16587,9 @@ function updateMachineUI(variant){
   const isAmz = variant === "amazonas";
   const rivalHumanoBtn = document.getElementById("rival-humano");
   const rivalMaquinaBtn = document.getElementById("rival-maquina");
-  if(variant === "covenants" && vsMachine){ vsMachine = false; persistMachinePrefs(); }   // 2.557: todavía sin claudIA
   const panel = document.getElementById("machine-panel");
   if(!rivalHumanoBtn || !rivalMaquinaBtn || !panel) return;
   rivalMaquinaBtn.disabled = false;   // 2.142: CLAUDIA ya juega Dark Chess (a ciegas)
-  if(variant === "covenants") rivalMaquinaBtn.disabled = true;   // 2.557
   rivalHumanoBtn.setAttribute("aria-pressed", String(!vsMachine));
   rivalMaquinaBtn.setAttribute("aria-pressed", String(vsMachine));
   panel.hidden = !vsMachine;
@@ -22521,6 +22517,224 @@ var expandPanelExclusive = function(panel){ if(panel) panel.classList.remove("co
 // V185b: igual que un clic en el título del panel (acordeón + deslizar para alinear su borde con el del tablero). Lo usa el reto de CLAUDIA.
 var openPanelAligned = function(panel){ if(panel) panel.classList.remove("collapsed"); };
 
+// 2.593 · Motor de claudIA para Covenants. Autocontenido: se copia tal cual dentro del Worker.
+function cvCore(){
+  const MATE = 100000, DIRS = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+  const P = 1, K = 2, Q = 3, R = 4, B = 5, N = 6, A = 7;   // cazador, rey, hechicera, assassin, arlequín, dragón, senescal
+  const VAL = [0, 100, 0, 850, 450, 520, 500, 520];
+  let W = 10, S = 80, b = new Int8Array(80), side = 1, h1 = 0, h2 = 0, nodes = 0, limit = 0, path = [];
+  let Z1, Z2, SIDE1, SIDE2, RAYS, NEAR;
+  function init(w){
+    W = w; S = 8 * w; b = new Int8Array(S);
+    let seed = 88675123; const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return seed | 0; };
+    Z1 = []; Z2 = [];
+    for(let i = 0; i < 15; i++){ Z1.push(Int32Array.from({ length:S }, rnd)); Z2.push(Int32Array.from({ length:S }, rnd)); }
+    SIDE1 = rnd(); SIDE2 = rnd(); RAYS = []; NEAR = [];
+    for(let s = 0; s < S; s++){
+      const r = s / W | 0, c = s % W;
+      RAYS.push(DIRS.map(([dr, dc]) => { const a = []; for(let y = r + dr, x = c + dc; y >= 0 && y < 8 && x >= 0 && x < W; y += dr, x += dc) a.push(y * W + x); return a; }));
+      NEAR.push(RAYS[s].filter(a => a.length).map(a => a[0]));
+    }
+  }
+  function hash(){ h1 = side < 0 ? SIDE1 : 0; h2 = side < 0 ? SIDE2 : 0; for(let s = 0; s < S; s++) if(b[s]){ h1 ^= Z1[b[s] + 7][s]; h2 ^= Z2[b[s] + 7][s]; } }
+  const key = () => (h1 >>> 0) * 2097152 + (h2 >>> 11);
+  function load(pos){ if(pos.w !== W || !Z1) init(pos.w); b.set(pos.b); side = pos.side; hash(); }
+  function nextTo(s, code){ const n = NEAR[s]; for(let i = 0; i < n.length; i++) if(b[n[i]] === code) return true; return false; }
+  function frozen(s){ const p = b[s]; if(!p) return false; const o = p > 0 ? -1 : 1; return nextTo(s, o * Q) || ((p === Q || p === -Q) && nextTo(s, o * B)); }
+  // mismas reglas que cvPseudo
+  function gen(){
+    const me = side, out = [], sen = []; let king = -1;
+    for(let s = 0; s < S; s++){ if(b[s] === me * K) king = s; else if(b[s] === me * A) sen.push(s); }
+    for(let from = 0; from < S; from++){
+      const p = b[from]; if(!p || (p > 0 ? 1 : -1) !== me) continue;
+      const t = p * me;
+      if(frozen(from)){ if(t !== K) out.push({ f:from, t:from, s:true, caps:[] }); continue; }
+      const foe = s => { const q = b[s]; return q * me < 0 ? -q * me : 0; };
+      const mine = s => s !== from && b[s] * me > 0;
+      const add = (to, d, jumped) => {
+        const caps = jumped ? jumped.slice() : [], cap = s => { if(caps.indexOf(s) < 0) caps.push(s); };
+        const tr = to / W | 0, tc = to % W;
+        if(t === K){
+          if(b[to]) cap(to);
+          for(const sn of sen) if(!frozen(sn)) for(const s of [tr * W + sn % W, (sn / W | 0) * W + tc]) if(s !== to && foe(s)) cap(s);
+        }
+        if(t === B && b[to]) cap(to);
+        if((t === P || t === B) && d < 4) for(let e = 0; e < 4; e++){
+          const ray = RAYS[to][e];
+          if(ray.length > 1){ const v = foe(ray[0]); if(v && (t === P || v === P) && mine(ray[1])) cap(ray[0]); }
+        }
+        if(t === R || t === B){ const back = RAYS[from][d ^ (d < 4 ? 1 : 0)];
+          const bs = d < 4 ? back[0] : RAYS[from][11 - d][0];
+          if(bs !== undefined){ const v = foe(bs); if(v && (t === R || v === R)) cap(bs); }
+        }
+        if((t === A || t === B) && king >= 0) for(const s of [tr * W + king % W, (king / W | 0) * W + tc]){
+          if(s !== to){ const v = foe(s); if(v && (t === A || v === A)) cap(s); }
+        }
+        out.push({ f:from, t:to, s:false, caps });
+      };
+      if(t === K){ for(let d = 0; d < 8; d++){ const to = RAYS[from][d][0]; if(to !== undefined && b[to] * me <= 0) add(to, d); } continue; }
+      for(let d = 0, nd = t === P ? 4 : 8; d < nd; d++){
+        const ray = RAYS[from][d], jumped = [];
+        for(let i = 0; i < ray.length; i++){
+          const s = ray[i], q = b[s];
+          if(!q){ add(s, d, jumped); continue; }
+          if(t === B && i === 0 && q === -me * K) add(s, d);
+          const v = q * me < 0 ? -q * me : 0;
+          if(!(v && (t === N || (t === B && v === N))) || i + 1 >= ray.length || b[ray[i + 1]]) break;
+          jumped.push(s);
+        }
+      }
+    }
+    return out;
+  }
+  function make(m){
+    const u = { sq:[], pc:[], h1, h2 };
+    const set = (s, v) => { const o = b[s]; u.sq.push(s); u.pc.push(o); if(o){ h1 ^= Z1[o + 7][s]; h2 ^= Z2[o + 7][s]; } if(v){ h1 ^= Z1[v + 7][s]; h2 ^= Z2[v + 7][s]; } b[s] = v; };
+    if(m.s) set(m.f, 0);
+    else { const p = b[m.f]; for(const s of m.caps) set(s, 0); set(m.f, 0); set(m.t, p); }
+    side = -side; h1 ^= SIDE1; h2 ^= SIDE2; return u;
+  }
+  function unmake(u){ for(let i = u.sq.length - 1; i >= 0; i--) b[u.sq[i]] = u.pc[i]; side = -side; h1 = u.h1; h2 = u.h2; }
+  const takesKing = m => { for(const s of m.caps) if(b[s] === -side * K) return true; return false; };
+  function threatened(){ side = -side; const x = gen().some(takesKing); side = -side; return x; }   // ¿amenazan a mi rey?
+  function evaluate(){
+    let v = 0;
+    for(let s = 0; s < S; s++){
+      const p = b[s]; if(!p) continue;
+      const c = p > 0 ? 1 : -1, t = p * c, r = s / W | 0, adv = c > 0 ? 7 - r : r, fz = frozen(s);
+      let e = VAL[t];
+      if(fz) e -= t === K ? 140 : VAL[t] * .35;
+      if(t === K){
+        let guard = 0; for(const n of NEAR[s]) if(b[n] * c > 0) guard++;
+        e += guard * 14 - adv * 16;
+      } else {
+        const x = s % W; e += 14 - 3 * (Math.abs(x - (W - 1) / 2) + Math.abs(r - 3.5));
+        if(t === P) e += adv * 3;
+        else if(!fz){ let mob = 0; for(let d = 0; d < 8; d++){ const ray = RAYS[s][d]; for(let i = 0; i < ray.length && !b[ray[i]]; i++) mob++; } e += Math.min(mob, 14) * 3; }
+      }
+      v += c * e;
+    }
+    return v * side + 10;
+  }
+  const score = m => { let x = 0; for(const s of m.caps) x += VAL[b[s] * -side] || 2000; if(m.s) x -= VAL[b[m.f] * side]; return x; };
+  function tick(){ if((++nodes & 511) === 0 && limit && Date.now() > limit) throw 0; }
+  function quiet(alpha, beta, ply, depth){
+    tick();
+    const ms = gen(); for(const m of ms) if(m.caps.length && takesKing(m)) return MATE - ply;
+    const stand = evaluate(); if(stand >= beta || depth <= 0) return stand; if(stand > alpha) alpha = stand;
+    const caps = ms.filter(m => m.caps.length).map(m => [score(m), m]).sort((a, c) => c[0] - a[0]);
+    for(const [sc, m] of caps){
+      if(stand + sc + 220 < alpha) break;
+      const u = make(m), x = -quiet(-beta, -alpha, ply + 1, depth - 1); unmake(u);
+      if(x >= beta) return x; if(x > alpha) alpha = x;
+    }
+    return alpha;
+  }
+  const tt = new Map(), hist = new Map(), killers = [];
+  const id = m => m.f * 160 + m.t;
+  function order(ms, best, ply){
+    const k = killers[ply] || [];
+    return ms.map(m => { const i = id(m); return [i === best ? 1e9 : m.caps.length ? 1e6 + score(m) : i === k[0] || i === k[1] ? 5e5 : m.s ? -1 : (hist.get(i) || 0), m]; }).sort((a, c) => c[0] - a[0]).map(a => a[1]);
+  }
+  function search1(depth, alpha, beta, ply){
+    tick();
+    const k = key(); if(ply && path.indexOf(k) >= 0) return 0;
+    if(depth <= 0) return quiet(alpha, beta, ply, 3);
+    const e = tt.get(k);
+    if(e && ply && e.d >= depth && Math.abs(e.v) < MATE - 500 && (e.f === 0 || (e.f > 0 ? e.v >= beta : e.v <= alpha))) return e.v;
+    const ms = gen(); for(const m of ms) if(m.caps.length && takesKing(m)) return MATE - ply;
+    if(!ms.length) return threatened() ? -MATE + ply : 0;
+    let best = -Infinity, bm = -1, a = alpha, n = 0;
+    path.push(k);
+    for(const m of order(ms, e ? e.m : -1, ply)){
+      const u = make(m); let x;
+      if(n > 5 && depth >= 3 && !m.caps.length){ x = -search1(depth - 2, -a - 1, -a, ply + 1); if(x > a) x = -search1(depth - 1, -beta, -a, ply + 1); }
+      else x = -search1(depth - 1, -beta, -a, ply + 1);
+      unmake(u); n++;
+      if(x > best){ best = x; bm = id(m); }
+      if(x > a) a = x;
+      if(a >= beta){ if(!m.caps.length){ killers[ply] = [id(m), (killers[ply] || [])[0]]; hist.set(id(m), (hist.get(id(m)) || 0) + depth * depth); } break; }
+    }
+    path.pop();
+    if(tt.size > 300000) tt.clear();
+    tt.set(k, { d:depth, v:best, f:best <= alpha ? -1 : best >= beta ? 1 : 0, m:bm });
+    return best;
+  }
+  // cfg: { depth, ms, noise }; history: posiciones anteriores (claves) para no repetir
+  function search(cfg, history){
+    nodes = 0; tt.clear(); hist.clear(); killers.length = 0; limit = 0;
+    const roots = gen(); if(!roots.length) return { move:null };
+    const win = roots.find(m => m.caps.length && takesKing(m)); if(win) return { move:win, score:MATE, depth:1, nodes };
+    const past = (history || []).map(pos => { const s0 = Int8Array.from(b), sd = side; b.set(pos.b); side = pos.side; hash(); const k = key(); b.set(s0); side = sd; hash(); return k; });
+    let best = null, reached = 0; const t0 = Date.now(), noise = cfg.noise || 0;
+    let list = order(roots.sort(() => Math.random() - .5), -1, 0);
+    for(let d = 1; d <= cfg.depth; d++){
+      limit = d > 1 ? t0 + cfg.ms : 0;
+      const scored = []; let a = -Infinity;
+      const s0 = Int8Array.from(b), sd = side, a1 = h1, a2 = h2;
+      try{
+        for(const m of list){
+          path = past.slice(); path.push(key());
+          const u = make(m), x = -search1(d - 1, -Infinity, -(a - 2 * noise), 1); unmake(u);
+          scored.push([x, m]); if(x > a) a = x;
+        }
+      }catch(err){ if(err !== 0) throw err; b.set(s0); side = sd; h1 = a1; h2 = a2; break; }
+      scored.sort((p, q) => q[0] - p[0]);
+      reached = d; list = scored.map(z => z[1]);
+      let pick = scored[0];
+      if(noise){ let top = -Infinity; for(const z of scored){ const n = z[0] + (Math.abs(z[0]) > MATE - 500 ? 0 : (Math.random() * 2 - 1) * noise); if(n > top){ top = n; pick = z; } } }
+      best = { move:pick[1], score:pick[0] };
+      if(Math.abs(scored[0][0]) > MATE - 500 || Date.now() - t0 > cfg.ms * .6) break;
+    }
+    return Object.assign(best, { depth:reached, nodes, ms:Date.now() - t0 });
+  }
+  return { load, search, gen:() => gen(), make, unmake, evaluate, frozen };
+}
+function cvSerialize(s){ const T = "pkqrbna", W = s.board[0].length, b = new Int8Array(8 * W);
+  for(let r = 0; r < 8; r++) for(let c = 0; c < W; c++){ const p = s.board[r][c]; if(p) b[r * W + c] = (T.indexOf(p[1]) + 1) * (p[0] === "w" ? 1 : -1); }
+  return { w:W, b, side:s.turn === "w" ? 1 : -1 };
+}
+function cvCfg(level){   // profundidad, tiempo y «ruido» por nivel. SIN CALIBRAR contra personas: solo medido en simulación
+  if(level <= 0) return { depth:1, ms:400, noise:160 };
+  if(level <= 5) return { depth:2, ms:900, noise:80 };
+  if(level <= 10) return { depth:3, ms:1600, noise:30 };
+  if(level <= 15) return { depth:4, ms:2500, noise:12 };
+  if(level <= 20) return { depth:5, ms:3500, noise:0 };
+  return { depth:7, ms:5000, noise:0 };
+}
+var cvWorker = null, cvWorkerCb = null, cvWorkerReq = 0;
+function cvAsk(msg, cb){
+  const enPagina = () => setTimeout(() => { try{ const E = cvCore(); E.load(msg.pos); cb(E.search(Object.assign({}, msg.cfg, { ms:Math.min(msg.cfg.ms, 600), depth:Math.min(msg.cfg.depth, 3) }), msg.hist)); }catch(e){ cb(null); } }, 30);
+  try{
+    if(!cvWorker){
+      const src = cvCore.toString() + "\nconst E = cvCore();\nonmessage = e => { const d = e.data; E.load(d.pos); postMessage({ id:d.id, r:E.search(d.cfg, d.hist) }); };";
+      cvWorker = new Worker(URL.createObjectURL(new Blob([src], { type:"application/javascript" })));
+      cvWorker.onmessage = e => { if(cvWorkerCb && e.data.id === cvWorkerCb.id){ const c = cvWorkerCb; cvWorkerCb = null; c.fn(e.data.r); } };
+      cvWorker.onerror = () => { try{ cvWorker.terminate(); }catch(x){} cvWorker = null; const c = cvWorkerCb; cvWorkerCb = null; if(c) c.fn(null); };
+    }
+    cvWorkerCb = { id:msg.id, fn:cb }; cvWorker.postMessage(msg);
+  }catch(x){ cvWorker = null; enPagina(); }
+}
+function cvMachineStart(pos, fen, level){
+  const st = L().states, cur = L().cursor, hist = [];
+  for(let i = Math.max(0, cur - Math.min(pos.half || 0, 40)); i < cur; i++) hist.push(cvSerialize(st[i]));
+  const nLegal = legalMoves(pos).length;
+  cvAsk({ id:++cvWorkerReq, pos:cvSerialize(pos), hist, cfg:cvCfg(level) }, res => {
+    machineForFEN = null;
+    const W = pos.board[0].length, m = res && res.move, legal = legalMoves(pos);
+    let mv = m && legal.find(x => x.from[0] * W + x.from[1] === m.f && x.to[0] * W + x.to[1] === m.t && !!x.suicide === m.s);
+    if(!mv) mv = legal[Math.floor(Math.random() * legal.length)];   // red de seguridad
+    // no pisa la escena de tu jugada: espera a que termine de verse
+    const escena = cvFxVivo ? cvFxVivo.hasta - Date.now() + 250 : 0;
+    setTimeout(() => {
+      machineThinking = false;
+      const p2 = liveState();
+      updateMachineUI(variantOf(p2.board));
+      if(!vsMachine || !atLive() || toFEN(p2) !== fen || game.result){ setTimeout(maybeMachineMove, 50); return; }
+      if(mv) commitMove(mv);
+    }, Math.max(escena, machineHumanPause(nLegal) - (res && res.ms || 0)));
+  });
+}
 function machineMovetimeFor(level){
   if(level <= 0) return 300;
   if(level <= 5) return 500;
@@ -22671,7 +22885,7 @@ function maybeMachineMove(){
   // Mezcla al azar (solo Clásico, ver nota arriba): se decide ACÁ, antes de
   // tocar el motor, para no complicar el protocolo UCI ni el manejo del
   // worker compartido con el Oraculum.
-  if((!usesFsf || variant === "dark") && Math.random() < (variant === "dark" ? dkbCfg(levelAtRequest).blend : (CLASSIC_RANDOM_BLEND[levelAtRequest] || 0))){   // 2.141: Dark conserva la mezcla al azar de los niveles bajos
+  if((!usesFsf || variant === "dark") && variant !== "covenants" && Math.random() < (variant === "dark" ? dkbCfg(levelAtRequest).blend : (CLASSIC_RANDOM_BLEND[levelAtRequest] || 0))){   // 2.141: Dark conserva la mezcla al azar de los niveles bajos
     const legal = legalMoves(pos);
     if(legal.length){
       machineThinking = true; machineT0 = Date.now();
@@ -22689,6 +22903,7 @@ function maybeMachineMove(){
   machineThinking = true; machineT0 = Date.now();
   updateMachineUI(variant);
   machineForFEN = fen;
+  if(variant === "covenants"){ cvMachineStart(pos, fen, levelAtRequest); return; }   // 2.593: motor propio (cvCore)
   if(variant === "alicia"){ alMachineStart(pos, fen, levelAtRequest); return; }   // 2.520: motor propio (alCore)
   if(variant === "throneless"){ tqMachineStart(pos, fen, levelAtRequest); return; }   // 2.430
   if(usesFsf){
