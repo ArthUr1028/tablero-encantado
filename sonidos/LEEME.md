@@ -113,3 +113,7 @@ Método: etiquetas internas de cada archivo (título original) y comparación de
 
 ## Lanzas del Cazador (2.581, Covenants)
 - `covenants/lanzas.mp3` (1,6 s, mono, 112 kbps): «sword contact with swipe», ultraaxvii, freesound.org/s/591155, CC0 (el mismo origen que `cap` 5-6). Doblado: la segunda copia entra 0,11 s después y 7 % más aguda. Suena cuando un Cazador captura, en lugar del espadazo, al cruzarse las lanzas.
+
+## Cazador y Assassin (2.582, Covenants)
+- `covenants/cazador.mp3`: el paso del peón (`piezas/p.mp3`) con el tono a 0,86 y dos roces metálicos tenues sacados de «sword contact with swipe» (ultraaxvii, CC0). Es el movimiento del Cazador.
+- `covenants/assassin.mp3` (2,8 s): arranque de «A sound with the voice of a devil or a villain who is casting a spell», mp3 que aportó Arthur (26-dic-2026), SoundDino según lo confirmado para los efectos de esta tanda. Suena cuando el Assassin captura, en lugar del espadazo.
