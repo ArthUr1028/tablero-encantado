@@ -14,7 +14,7 @@ const srv = http.createServer((req, res) => {
 let fallos = 0;
 const ok = (c, msg) => { console.log((c ? "  ok   " : "  FALLA ") + msg); if (!c) fallos++; };
 
-const KEYS = ["clasico", "capablanca", "maharaja", "amazonas", "seirawan", "shatranj", "dark", "crazyhouse", "atomic", "gargola", "throneless", "alicia"];   // mismo orden que RETO_TABLE
+const KEYS = ["clasico", "capablanca", "maharaja", "amazonas", "seirawan", "shatranj", "dark", "crazyhouse", "atomic", "gargola", "throneless", "alicia", "covenants"];   // mismo orden que RETO_TABLE
 const CASOS = [
   { variante: "dark", color: "b", nivel: 15 },
   { variante: "dark", color: "w", nivel: 15 },
@@ -25,6 +25,8 @@ const CASOS = [
   { variante: "crazyhouse", color: "b", nivel: 10 },
   { variante: "atomic", color: "w", nivel: 15 },   // 2.388: Atomic en el Reto
   { variante: "atomic", color: "b", nivel: 15 },
+  { variante: "covenants", color: "w", nivel: 10 },
+  { variante: "covenants", color: "b", nivel: 10 },
   { variante: "maharaja", color: "w", nivel: 10 },   // el humano es el Maharajá: CLAUDIA juega los Cipayas en Miles (2.253)
   { variante: "maharaja", color: "b", nivel: 15 },   // el humano lleva los Cipayas: CLAUDIA (Maharajá) en Praeceptor (2.253)
 ];
