@@ -82,7 +82,7 @@ Método: etiquetas internas de cada archivo (título original) y comparación de
 - `mate` ← «Tubular Bell of Death», ani_music, freesound.org/s/165331, CC0.
 - `santuario` ← «Short eerie chorus», ThomEvans, freesound.org/s/437475, CC0.
 - `intro` ← «Dark Cave Horns…», szegvari, freesound.org/s/609422, CC0.
-- `cap` 0-4 ← «Sword Fight», 890troller, freesound.org/s/188030, CC BY 3.0. **Pendiente**: exige crédito y aún no está en la app; además las etiquetas del archivo dicen «55 cockroach battle», álbum Halloween Horrors (hay un disco comercial con ese nombre), así que es dudoso que quien lo subió pudiera licenciarlo.
+- `cap` 0-4 ← «Sword Fight», 890troller, freesound.org/s/188030, CC BY 3.0. Crédito en la app desde 2.592. Duda abierta: las etiquetas del archivo dicen «55 cockroach battle», álbum Halloween Horrors (hay un disco comercial con ese nombre), así que es dudoso que quien lo subió pudiera licenciarlo.
 
 **Música**: creada por Arthur con IA, salvo Drama Strings.
 
