@@ -125,4 +125,4 @@ Método: etiquetas internas de cada archivo (título original) y comparación de
 
 ## Prototipo 10x8
 - `covenants10/jaque.mp3` y `mate.mp3`: copias de las muestras `jaque` y `mate` del Tablero (ambas CC0, ver arriba).
-- `covenants/vidrio1.mp3` … `vidrio4.mp3` (2.591): las cuatro rupturas de «Glass breaks (3)», pista que aportó Arthur (26-dic-2026). **Origen y licencia por confirmar.** Recortadas (~0,9 s), +2,5 dB. Suena una por cada pieza que destruye el fuego del Dragón.
+- `covenants/vidrio1.mp3` … `vidrio4.mp3` (2.591): las cuatro rupturas de «Glass breaks (3)», pista que aportó Arthur (26-dic-2026). SoundDino, según confirmó Arthur; el sitio indica que no exige atribución (consultado el 26-dic-2026). Recortadas (~0,9 s), +2,5 dB. Suena una por cada pieza que destruye el fuego del Dragón.
