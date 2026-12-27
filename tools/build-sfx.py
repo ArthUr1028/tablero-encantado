@@ -54,7 +54,7 @@ ruta = os.path.join(RAIZ, "sonidos", "covenants", "dragon-vuelo.mp3")   # 2.580:
 if os.path.exists(ruta): d["cv_vuelo"] = b64(ruta)
 ruta = os.path.join(RAIZ, "sonidos", "covenants", "lanzas.mp3")   # 2.581: las dos lanzas del Cazador. «sword contact with swipe», ultraaxvii (freesound.org/s/591155), CC0, doblado
 if os.path.exists(ruta): d["cv_lanzas"] = b64(ruta)
-for clave, arch in (("cv_cazador", "cazador.mp3"), ("cv_assassin", "assassin.mp3"), ("cv_pasos", "assassin-pasos.mp3"), ("cv_trueno", "senescal.mp3"), ("cv_campanillas", "arlequin-campanillas.mp3"), ("cv_pisadas", "senescal-pasos.mp3")):   # 2.582: Covenants
+for clave, arch in (("cv_cazador", "cazador.mp3"), ("cv_assassin", "assassin.mp3"), ("cv_pasos", "assassin-pasos.mp3"), ("cv_trueno", "senescal.mp3"), ("cv_campanillas", "arlequin-campanillas.mp3"), ("cv_pisadas", "senescal-pasos.mp3"), ("cv_sacrificio", "sacrificio.mp3")):   # 2.582: Covenants
     ruta = os.path.join(RAIZ, "sonidos", "covenants", arch)
     if os.path.exists(ruta): d[clave] = b64(ruta)
 nuevas = sorted(f for f in os.listdir(os.path.join(RAIZ, "sonidos", "capturas")) if f.endswith(".mp3"))
