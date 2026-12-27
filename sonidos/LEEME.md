@@ -98,3 +98,7 @@ Método: etiquetas internas de cada archivo (título original) y comparación de
 
 ## Susurro de la Hechicera (2.577, Covenants)
 - `covenants/hechicera.mp3` (1,95 s, mono, 96 kbps): «A sound with a terrible whisper, from which goosebumps», mp3 que aportó Arthur (26-dic-2026), subido 14 dB y sin el silencio final. Suena al moverse la Hechicera, en lugar del paso. Origen probable: SoundDino (mismo formato de etiquetas; sin confirmar en la página).
+
+## Encantamiento de la Hechicera (2.578, Covenants)
+- `covenants/embrujo.mp3` (2,2 s, mono, 96 kbps): segunda carcajada (desde el segundo 4,36) de «Scary witch laugh», SoundDino, mp3 que aportó Arthur (26-dic-2026). Suena cuando una pieza queda paralizada.
+- El susurro (`hechicera.mp3`) y la risa del Arlequín también son de SoundDino (confirmado por Arthur, 26-dic-2026).
