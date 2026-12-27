@@ -5,7 +5,9 @@ let chromium; try { ({ chromium } = require("playwright-core")); } catch (e) { (
 const RAIZ = path.resolve(__dirname, "..");
 const PIEZAS = { caballo: "glyph-knight", rey: "glyph-king", dama: "glyph-queen", torre: "glyph-rook", alfil: "glyph-bishop", peon: "glyph-pawn",
                  arzobispo: "glyph-archbishop", canciller: "glyph-chancellor", amazona: "glyph-amazon", maharaja: "glyph-maharaja", halcon: "se-hawk", elefante: "se-elephant",
-                 "shatranj-baydaq": "sh-baydaq", "shatranj-faras": "sh-faras", "shatranj-fil": "sh-fil", "shatranj-rukh": "sh-rukh", "shatranj-ferz": "sh-ferz", "shatranj-shah": "sh-shah" };
+                 "shatranj-baydaq": "sh-baydaq", "shatranj-faras": "sh-faras", "shatranj-fil": "sh-fil", "shatranj-rukh": "sh-rukh", "shatranj-ferz": "sh-ferz", "shatranj-shah": "sh-shah",
+                 "covenants-hechicera": "cv-hex", "covenants-assassin": "cv-assassin", "covenants-arlequin": "cv-arlequin", "covenants-dragon": "cv-dragon", "covenants-senescal": "cv-senescal", "covenants-cazador": "cv-cazador" };
+const SOLO = process.argv[2];   // opcional: genera solo los nombres que empiecen así, sin tocar los demás ni el ícono de la app
 const srv = http.createServer((q, r) => { const f = path.join(RAIZ, q.url.split("?")[0] === "/" ? "index.html" : q.url.split("?")[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { "Content-Type": f.endsWith(".html") ? "text/html; charset=utf-8" : "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
 (async () => {
@@ -14,6 +16,7 @@ const srv = http.createServer((q, r) => { const f = path.join(RAIZ, q.url.split(
   await pg.route(/^(?!http:\/\/127\.0\.0\.1).*/, r => r.abort()); await pg.addInitScript(() => { window.__noBattleIntro = true; });
   await pg.goto("http://127.0.0.1:" + srv.address().port + "/index.html", { waitUntil: "load" }); await pg.waitForTimeout(1500);
   for (const [nombre, id] of Object.entries(PIEZAS)) {
+    if (SOLO && !nombre.startsWith(SOLO)) continue;
     await pg.evaluate(([id]) => {
       document.getElementById("__stage")?.remove(); document.getElementById("__stage-css")?.remove();
       const st = document.createElement("div"); st.id = "__stage";
@@ -32,6 +35,7 @@ const srv = http.createServer((q, r) => { const f = path.join(RAIZ, q.url.split(
     const el = await pg.$("#__stage");
     await el.screenshot({ path: path.join(RAIZ, "ntf-" + nombre + ".png"), type: "png" });
   }
+  if (SOLO) { await b.close(); srv.close(); return console.log("íconos generados:", SOLO + "*"); }
   // Ícono de la app (512, el mismo caballo) y la insignia monocroma de la barra de estado de Android (silueta blanca sobre transparente).
   await pg.evaluate(() => { document.getElementById("__stage")?.remove(); });
   fs.copyFileSync(path.join(RAIZ, "ntf-caballo.png"), path.join(RAIZ, "icono-512.png"));

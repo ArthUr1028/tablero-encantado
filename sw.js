@@ -6,7 +6,8 @@ const CACHE_MUSICA = "musica-v1";
 
 const CORE = ["index.html", "supabase.js"];
 const NTF_ICONOS = ["caballo", "rey", "dama", "torre", "alfil", "peon", "arzobispo", "canciller", "amazona", "maharaja", "halcon", "elefante",
-  "shatranj-baydaq", "shatranj-faras", "shatranj-fil", "shatranj-rukh", "shatranj-ferz", "shatranj-shah"].map((n) => "ntf-" + n + ".png");
+  "shatranj-baydaq", "shatranj-faras", "shatranj-fil", "shatranj-rukh", "shatranj-ferz", "shatranj-shah",
+  "covenants-hechicera", "covenants-assassin", "covenants-arlequin", "covenants-dragon", "covenants-senescal", "covenants-cazador"].map((n) => "ntf-" + n + ".png");
 const OPTIONAL = ["fairy-stockfish-engine.js", "fairy-stockfish-engine.wasm", "stockfish-19-lite-single.wasm", "icono-192.png", "icono-insignia.png", ...NTF_ICONOS];
 // Insignia de la barra de estado (caballo blanco sobre transparente, 96 px) incrustada: Chrome la lee sin pedirla a la red,
 // porque con el Tablero cerrado la carga por red a veces fallaba y Android mostraba un cuadrito genérico.
