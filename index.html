@@ -1232,7 +1232,8 @@
   body.relieve #board :is(.cell, .fly-layer) .piece:has(> svg > use[href="#glyph-amazon"]),
   body.relieve #board :is(.cell, .fly-layer) .piece:has(> svg > use[href="#glyph-maharaja"]),
   body.relieve #board :is(.cell, .fly-layer) .piece:has(> svg > use[href="#se-hawk"]),
-  body.relieve #board :is(.cell, .fly-layer) .piece:has(> svg > use[href="#se-elephant"]){ filter:url(#relieve-pieza) var(--halo); }
+  body.relieve #board :is(.cell, .fly-layer) .piece:has(> svg > use[href="#se-elephant"]),
+  body.relieve #board :is(.cell, .fly-layer) .piece:has(> svg > use[href^="#cv-"]){ filter:url(#relieve-pieza) var(--halo); }   /* 2.594 · Covenants */
   /* 2.277 · Las piezas blancas llevan su propio filtro de relieve (#relieve-pieza-clara). Con el filtro común el brillo especular se SUMABA a un color ya casi blanco y se perdía, y la luz difusa no oscurecía nada: las blancas se veían planas junto a las negras. El filtro claro deja la zona iluminada en su color, hunde la sombra hacia abajo a la derecha y dibuja el borde iluminado, como en las negras. */
   body.relieve #board :is(.cell, .fly-layer) .piece.w:has(> svg > use[href="#glyph-king"]),
   body.relieve #board :is(.cell, .fly-layer) .piece.w:has(> svg > use[href="#glyph-queen"]),
@@ -1245,7 +1246,11 @@
   body.relieve #board :is(.cell, .fly-layer) .piece.w:has(> svg > use[href="#glyph-amazon"]),
   body.relieve #board :is(.cell, .fly-layer) .piece.w:has(> svg > use[href="#glyph-maharaja"]),
   body.relieve #board :is(.cell, .fly-layer) .piece.w:has(> svg > use[href="#se-hawk"]),
-  body.relieve #board :is(.cell, .fly-layer) .piece.w:has(> svg > use[href="#se-elephant"]){ filter:url(#relieve-pieza-clara) var(--halo); }
+  body.relieve #board :is(.cell, .fly-layer) .piece.w:has(> svg > use[href="#se-elephant"]),
+  body.relieve #board :is(.cell, .fly-layer) .piece.w:has(> svg > use[href^="#cv-"]){ filter:url(#relieve-pieza-clara) var(--halo); }
+  /* 2.594 · la pieza paralizada conserva el halo violeta también con relieve (si no, el filtro de relieve lo pisa) */
+  body.relieve #board .cell.cv-frozen > .piece.piece.w:has(> svg){ filter:url(#relieve-pieza-clara) drop-shadow(0 0 .7px rgba(36,6,66,1)) drop-shadow(0 0 1.5px rgba(232,212,255,1)) drop-shadow(0 0 5px rgba(164,82,255,.9)) drop-shadow(0 0 10px rgba(130,56,240,.4)); }
+  body.relieve #board .cell.cv-frozen > .piece.piece.b:has(> svg){ filter:url(#relieve-pieza) drop-shadow(0 0 1px rgba(240,226,255,1)) drop-shadow(0 0 1px rgba(240,226,255,1)) drop-shadow(0 0 5px rgba(164,82,255,.9)) drop-shadow(0 0 10px rgba(130,56,240,.4)); }
   /* Maharajá: luz suave propia y sin la sombra del dibujo (encimada con el relieve dejaba líneas fantasma). */
   body.relieve #board :is(.cell, .fly-layer) .piece.w:has(> svg > use[href="#glyph-maharaja"]){ filter:url(#relieve-maharaja) var(--halo); }
   body.relieve #board :is(.cell, .fly-layer) .piece:has(> svg > use[href="#glyph-maharaja"]) > svg{ filter:none; }
