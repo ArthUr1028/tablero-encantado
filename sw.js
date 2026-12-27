@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v12";
+const CACHE_VERSION = "v13";
 const CACHE = "tablero-" + CACHE_VERSION;
 const NET_TIMEOUT_MS = 4000;
 // La banda sonora (≈17 MB) vive en su propia caché, que NO empieza por "tablero-" para que el cambio de versión no la borre: se baja una vez por pista.
@@ -40,6 +40,9 @@ self.addEventListener("fetch", (event) => {
 
   // version.json lo consulta la página para saber si hay versión nueva: siempre directo a la red.
   if (url.origin === self.location.origin && url.pathname.endsWith("/version.json")) return;
+
+  // Prototipo 10x8: es otra página. Sin esto se serviría (o se guardaría) en el lugar de index.html, y su redirección .html → sin extensión no abre.
+  if (url.origin === self.location.origin && url.pathname.indexOf("/covenants10") !== -1) return;
 
   if (url.origin === self.location.origin && url.pathname.indexOf("/sonidos/musica/") !== -1) {
     event.respondWith(cacheFirst(event, req));
