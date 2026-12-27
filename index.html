@@ -22670,6 +22670,8 @@ function cvCore(){
   function unmake(u){ for(let i = u.sq.length - 1; i >= 0; i--) b[u.sq[i]] = u.pc[i]; side = -side; h1 = u.h1; h2 = u.h2; }
   const takesKing = m => { for(const s of m.caps) if(b[s] === -side * K) return true; return false; };
   function threatened(){ side = -side; const x = gen().some(takesKing); side = -side; return x; }   // ¿amenazan a mi rey?
+  // Ahogado: sin amenaza y toda jugada entrega al rey. Es tablas, no victoria.
+  function stalemated(){ return !threatened() && gen().every(m => { const u = make(m), x = gen().some(takesKing); unmake(u); return x; }); }
   function evaluate(){
     let v = 0;
     for(let s = 0; s < S; s++){
@@ -22729,6 +22731,7 @@ function cvCore(){
       if(a >= beta){ if(!m.caps.length){ killers[ply] = [id(m), (killers[ply] || [])[0]]; hist.set(id(m), (hist.get(id(m)) || 0) + depth * depth); } break; }
     }
     path.pop();
+    if(best === -MATE + ply + 1 && !threatened()) best = 0;   // ahogado
     if(tt.size > 300000) tt.clear();
     tt.set(k, { d:depth, v:best, f:best <= alpha ? -1 : best >= beta ? 1 : 0, m:bm });
     return best;
@@ -22748,7 +22751,7 @@ function cvCore(){
       try{
         for(const m of list){
           path = past.slice(); path.push(key());
-          const u = make(m), x = -search1(d - 1, -Infinity, -(a - 2 * noise), 1); unmake(u);
+          const u = make(m), x = stalemated() ? 0 : -search1(d - 1, -Infinity, -(a - 2 * noise), 1); unmake(u);
           scored.push([x, m]); if(x > a) a = x;
         }
       }catch(err){ if(err !== 0) throw err; b.set(s0); side = sd; h1 = a1; h2 = a2; break; }
