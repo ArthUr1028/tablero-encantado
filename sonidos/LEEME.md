@@ -122,3 +122,6 @@ Método: etiquetas internas de cada archivo (título original) y comparación de
 - `covenants/arlequin-campanillas.mp3` (2.585, 1,4 s): fragmento desde 16,1 s de «06-Llama.wav», de Natymon (Natalia Montoya), https://freesound.org/s/430252/ — **CC0**, comprobado en la página el 26-dic-2026. Con +10 dB y paso alto a 350 Hz. Es el movimiento del Arlequín.
 - `covenants/senescal-pasos.mp3` (2.587): dos pisadas de «The sound of monster footsteps», mp3 que aportó Arthur (26-dic-2026), SoundDino según lo confirmado para esta tanda; juntadas a 0,6 s y +6 dB. Es el movimiento del Senescal.
 - `covenants/sacrificio.mp3` (2.588, 3 s): «The sound of a genie's magic spell», mp3 que aportó Arthur (26-dic-2026), SoundDino según lo confirmado para esta tanda. Suena al sacrificar una pieza paralizada.
+
+## Prototipo 10x8
+- `covenants10/jaque.mp3` y `mate.mp3`: copias de las muestras `jaque` y `mate` del Tablero (ambas CC0, ver arriba).

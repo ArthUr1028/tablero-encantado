@@ -40,6 +40,7 @@
   <button class="b" id="voz">Sonido: sí</button>
 </div>
 <label><input type="checkbox" id="mitad"> El Rey activa solo al Senescal de la mitad donde se encuentra</label>
+<div class="fila" style="width:min(100%,900px)"><input id="fen" aria-label="Posición FEN" placeholder="Pega un FEN de 10 columnas" autocomplete="off" style="flex:1;min-width:180px;background:#2a1a11;color:#f7e5b8;border:1px solid #8a6a45;border-radius:8px;padding:7px;font:13px monospace"><button class="b" id="cargar">Cargar posición</button></div>
 <div id="jugadas"></div>
 <script src="covenants10/motor.js"></script>
 <script>
@@ -104,6 +105,8 @@
     sans.push(M.san(antes, mv, legales)); estados.push(despues); ultimas.push(mv); sel = null;
     suena(antes, mv, despues);
     pinta(mv.suicide ? [mv.from] : mv.caps);
+    const r = fin().r;
+    if(r === "jaque") toca("covenants10/jaque", 100); else if(r === "mate") toca("covenants10/mate", 300);
   }
   function clic(r, c){
     if(fin().acabada) return;
@@ -113,14 +116,22 @@
     sel = p && p[0] === s.turn && !(sel && sel[0] === r && sel[1] === c) ? [r, c] : null;
     pinta();
   }
-  function nueva(){ estados = [M.leer(M.INICIO)]; sans = []; ultimas = []; sel = null; pinta(); }
+  function nueva(fen){ estados = [M.leer(fen || M.INICIO)]; sans = []; ultimas = []; sel = null; pinta(); }
+  function cargar(fen){
+    let s; try{ s = M.leer(fen.trim()); }catch(e){}
+    const rey = c => s.board.some(f => f.includes(c + "k"));
+    if(!s || s.board.length !== 8 || s.board.some(f => f.length !== 10) || !rey("w") || !rey("b")){ alert("Ese FEN no es un tablero de 10×8 con sus dos reyes."); return; }
+    $("fen").value = fen.trim(); nueva(fen.trim());
+  }
+  $("cargar").onclick = () => cargar($("fen").value);
   $("sac").onclick = () => { const m = sel && M.deCasilla(S(), sel[0], sel[1], op()).find(x => x.suicide); if(m) juega(m); };
   $("atras").onclick = () => { if(estados.length > 1){ estados.pop(); sans.pop(); ultimas.pop(); sel = null; pinta(); } };
-  $("nueva").onclick = () => { if(!sans.length || confirm("¿Empezar una partida nueva?")) nueva(); };
+  $("nueva").onclick = () => { if(!sans.length || confirm("¿Empezar una partida nueva?")){ $("fen").value = ""; nueva(); } };
   $("copiar").onclick = () => { const t = "Covenants 10x8" + ($("mitad").checked ? " (Senescal por mitad)" : "") + "\n" + $("jugadas").textContent;
     navigator.clipboard.writeText(t).then(() => { $("copiar").textContent = "Copiado"; setTimeout(() => $("copiar").textContent = "Copiar jugadas", 1500); }).catch(() => prompt("Copia las jugadas:", t)); };
   $("voz").onclick = () => { sonido = !sonido; $("voz").textContent = "Sonido: " + (sonido ? "sí" : "no"); };
   $("mitad").onchange = () => { sel = null; pinta(); };
-  nueva();
+  const inicial = new URLSearchParams(location.search).get("fen");
+  if(inicial){ nueva(); cargar(inicial); } else nueva();
 })();
 </script></body></html>
