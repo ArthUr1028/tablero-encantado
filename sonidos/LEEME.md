@@ -102,3 +102,8 @@ Método: etiquetas internas de cada archivo (título original) y comparación de
 ## Encantamiento de la Hechicera (2.578, Covenants)
 - `covenants/embrujo.mp3` (2,2 s, mono, 96 kbps): segunda carcajada (desde el segundo 4,36) de «Scary witch laugh», SoundDino, mp3 que aportó Arthur (26-dic-2026). Suena cuando una pieza queda paralizada.
 - El susurro (`hechicera.mp3`) y la risa del Arlequín también son de SoundDino (confirmado por Arthur, 26-dic-2026).
+
+## Capturas propias de Covenants (2.579)
+- Desde la 2.579 la risa del Arlequín (`covenants/arlequin.mp3`) suena al CAPTURAR, no al moverse.
+- `covenants/dragon.mp3` (2,8 s, mono, 96 kbps, bajado 7 dB): desde el segundo 0,35 de «Long Dragon Breath», SoundDino, mp3 que aportó Arthur (26-dic-2026). Suena cuando el Dragón captura.
+- Ambos sustituyen al golpe de espada. Pendiente: sonido propio de movimiento de Arlequín y Dragón.

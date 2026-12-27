@@ -48,6 +48,8 @@ ruta = os.path.join(RAIZ, "sonidos", "covenants", "hechicera.mp3")   # 2.577: su
 if os.path.exists(ruta): d["cv_hechicera"] = b64(ruta)
 ruta = os.path.join(RAIZ, "sonidos", "covenants", "embrujo.mp3")   # 2.578: carcajada del encantamiento de la Hechicera (2,2 s), audio de SoundDino que aportó Arthur
 if os.path.exists(ruta): d["cv_embrujo"] = b64(ruta)
+ruta = os.path.join(RAIZ, "sonidos", "covenants", "dragon.mp3")   # 2.579: aliento del Dragón al capturar (2,8 s), audio de SoundDino que aportó Arthur
+if os.path.exists(ruta): d["cv_dragon"] = b64(ruta)
 nuevas = sorted(f for f in os.listdir(os.path.join(RAIZ, "sonidos", "capturas")) if f.endswith(".mp3"))
 d["cap"] = d["cap"][:ORIGINALES] + [b64(os.path.join(RAIZ, "sonidos", "capturas", f)) for f in nuevas]
 nuevo = "window.SFX_AUDIO=" + json.dumps(d, separators=(",", ":")) + resto
