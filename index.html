@@ -23286,6 +23286,7 @@ document.getElementById("btn-clear").onclick = () => {
   const cols = curBoard[0].length;
   const variant = variantOf(curBoard);
   const board = Array.from({length:8}, () => Array(cols).fill(""));
+  if(curBoard.cv) board.cv = true;   // 2.596 · sin la marca, un 10×8 vacío se leía como Capablanca
   const kc = castleGeom(cols).kingCol;
   // En Modo Maharajá, "vaciar tablero" deja a las blancas con su pieza real
   // correcta (el Maharajá, no un Rey que esa variante no usa) — así la
