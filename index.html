@@ -1077,6 +1077,7 @@
   .scar .sc-hondo{ fill:var(--sc-hondo); }
   .scar .sc-filo{ fill:var(--sc-filo); }
   .scar .sc-lecho{ fill:var(--sc-lecho); }
+  .scar .sc-ascua{ fill:rgba(214,104,38,.72); }
   #board, .kn-board{ --sc-tizne:rgba(30,16,6,.42); }
   #board, .kn-board{ --sc-hondo:rgba(46,28,12,.58); --sc-filo:rgba(255,238,205,.62); --sc-lecho:rgba(46,28,12,.2); }
   #board .cell.drk, .kn-board .kn-sq.drk{ --sc-hondo:rgba(6,4,6,.74); --sc-filo:rgba(214,188,150,.42); --sc-lecho:rgba(6,4,6,.3); }
@@ -8674,7 +8675,7 @@ function cvSAN(s, mv, legal){
 }
 // Una jugada con varias capturas, vista como una captura por víctima (huellas y trozos en su casilla)
 const cvCapturas = m => m && m.suicide && m.pieza ? [Object.assign({}, m, { capture:m.pieza, azar:true })]
-  : m && m.caps && m.caps.length ? m.caps.map(x => Object.assign({}, m, { to:[x[0], x[1]], capture:x[2], caps:null, golpe:[m.to[0] - m.from[0], m.to[1] - m.from[1]] })) : [m];
+  : m && m.caps && m.caps.length ? m.caps.map(x => Object.assign({}, m, { to:[x[0], x[1]], capture:x[2], caps:null, llega:m.to, golpe:[m.to[0] - m.from[0], m.to[1] - m.from[1]] })) : [m];
 const cvEspera = new Map();   // 2.571: semilla de los trozos → segundos que tarda el golpe en alcanzar a la pieza
 
 const inB = (r,c,cols) => r>=0 && r<8 && c>=0 && c<cols;
@@ -12330,6 +12331,18 @@ function darkNoVista(m, i, fogV){   // ¿captura del rival en una casilla que, t
   const st = branch && i + 1 > branch.diverge ? branch.states[i + 1 - branch.diverge] : game.states[i + 1];
   return !st || !fogVisible(st, fogV).has(m.to[0] + "," + m.to[1]);
 }
+/* 2.595 · Covenants: cada pieza deja su propia huella. Se decide por CÓMO cayó la víctima (no por la letra interna, que es la de otra pieza
+   del ajedrez): lanzas del Cazador, tajo en retirada del Assassin, quemadura del Dragón, rayo del Senescal, espada del Rey. El Arlequín imita
+   la huella de su víctima y la firma con rombos. `m` llega ya partida por víctima (cvCapturas). El sacrificio no deja huella. */
+function cvHuella(m, i){
+  if(m.suicide) return null;
+  const mueve = scarAttacker(m, i), presa = m.capture && m.capture[1], metodo = t => ({ p:"cv-p", r:"cv-r", n:"cv-n", a:"cv-a", k:"k" })[t];
+  const enDestino = m.llega && m.to[0] === m.llega[0] && m.to[1] === m.llega[1];
+  const by = mueve === "b" ? (metodo(presa) || "cv-r") + "*" : mueve === "k" ? (enDestino ? "k" : "cv-a") : metodo(mueve) || "k";
+  // dirección de la marca: la del avance de quien se movió; en las lanzas, el eje entre el Cazador que llega y la víctima
+  const g = by.indexOf("cv-p") === 0 && m.llega ? [m.to[0] - m.llega[0], m.to[1] - m.llega[1]] : m.golpe || [0, 0];
+  return { by, m:{ from:[m.to[0] - g[0], m.to[1] - g[1]], to:m.to } };
+}
 function scarBy(m, i, fogV){
   if(m.hidden || darkNoVista(m, i, fogV)) return "?";   // en línea no se sabe desde dónde ni con qué: leer el origen daría tu propia pieza
   const t = scarAttacker(m, i);
@@ -12399,7 +12412,39 @@ function scarShapes(by, m, seed){
     }
     out.push({ cls: "sc-hondo", pts: L.concat(D.reverse()) });
   };
-  if(by === "?"){   // golpe que no viste (Dark): piedra mellada, sin dirección ni forma de arma
+  if(by.indexOf("cv-") === 0){   // 2.595 · huellas de Covenants
+    const base = by.slice(0, 4), s = lado(), nx = -uy, ny = ux;
+    if(base === "cv-p"){   // dos lanzadas enfrentadas, sobre el eje en que quedó atrapada la presa
+      [1, -1].forEach(k => {
+        const px = 50 + ux * 27 * k + nx * s * 9 * k, py = 50 + uy * 27 * k + ny * s * 9 * k, a = ang + (k > 0 ? Math.PI : 0) + R(-.12, .12), vx = Math.cos(a), vy = Math.sin(a);
+        mella(px + vx * 5, py + vy * 5, 7, 5.5, a, 9, "sc-lecho");
+        out.push({ cls:"sc-hondo", pts:[[px + vx * 13, py + vy * 13], [px - vx * 1 - vy * 6.5, py - vy * 1 + vx * 6.5], [px - vx * 17, py - vy * 17], [px - vx * 1 + vy * 6.5, py - vy * 1 - vx * 6.5]] });   // punta de lanza hundida
+        for(let j = 0; j < 2; j++) grieta(px + vx * 11, py + vy * 11, a + R(-.9, .9), R(11, 18), R(2, 2.8));
+      });
+    } else if(base === "cv-r"){   // un corte largo y finísimo: lo abrió al retirarse
+      const cx = 50 + nx * 22 * s, cy = 50 + ny * 22 * s;
+      tajo(cx, cy, ang + R(-.06, .06), 94, 3.8, s * R(5, 9)); tajo(cx - ux * 14 + nx * s * 9, cy - uy * 14 + ny * s * 9, ang + R(-.1, .1), 44, 2.2, s * R(2, 5));
+      [30, 40, 47].forEach((d, k) => mella(cx - ux * d + R(-4, 4), cy - uy * d + R(-4, 4), 3 - k * .7, 2.4 - k * .55, R(0, 3), 7));   // gotas que quedan atrás
+    } else if(base === "cv-n"){   // quemadura: lenguas de fuego barridas en la dirección del vuelo, con ascuas
+      for(let k = 0; k < 8; k++){ const a = ang + R(-.4, .4), off = (k - 3.5) * 9 + R(-3, 3), len = R(26, 52), av = R(-4, 22);
+        tajo(50 + nx * off + Math.cos(a) * av, 50 + ny * off + Math.sin(a) * av, a, len, R(3.4, 7), s * R(-4, 4), k % 3 ? "sc-lecho" : "sc-hondo"); }
+      for(let k = 0; k < 5; k++) mella(50 - ux * R(12, 30) + R(-20, 20), 50 - uy * R(12, 30) + R(-20, 20), R(4, 8), R(3, 6), R(0, 3), 9, "sc-lecho");
+      for(let k = 0; k < 11; k++) mella(50 + ux * R(-10, 40) + nx * R(-34, 34), 50 + uy * R(-10, 40) + ny * R(-34, 34), R(1, 2.3), R(.8, 1.7), R(0, 3), 5, "sc-ascua");
+    } else {   // cv-a · rayo: entra por una esquina, se quiebra y se ramifica
+      const ex = rnd() < .5 ? 6 + R(0, 22) : 94 - R(0, 22), ey = rnd() < .5 ? 8 : 92, ix = 50 - (ex - 50) * .08, iy = 50 - (ey - 50) * .08;
+      let x = ex, y = ey; const L = [], D = [], N = 6, nnx = -(iy - ey), nny = ix - ex, n = Math.hypot(nnx, nny) || 1;
+      for(let j = 0; j <= N; j++){ const t = j && j < N ? (j + R(-.45, .45)) / N : j / N, q = j && j < N ? (j % 2 ? 1 : -1) * R(1.5, 12) + R(-4, 4) : 0; x = ex + (ix - ex) * t + nnx / n * q; y = ey + (iy - ey) * t + nny / n * q;
+        const w = .7 + 3.6 * t; L.push([x + nnx / n * w, y + nny / n * w]); D.push([x - nnx / n * w, y - nny / n * w]);
+        if(j === 2 || j === 4) grieta(x, y, Math.atan2(iy - ey, ix - ex) + (j === 2 ? 1 : -1) * R(.7, 1.1), R(18, 28), 3); }
+      out.push({ cls:"sc-hondo", pts:L.concat(D.reverse()) });
+      mella(ix, iy, 11, 9, R(0, 3), 11, "sc-lecho"); mella(ix, iy, 4.5, 3.8, R(0, 3), 9);
+      for(let k = 0; k < 4; k++){ const a = R(0, 6.28); grieta(ix + Math.cos(a) * 4, iy + Math.sin(a) * 4, a, R(12, 22), 2.4); }
+    }
+    if(by.indexOf("*") > 0){   // firma del Arlequín: tres rombos
+      const cx = rnd() < .5 ? 17 : 83, cy = rnd() < .5 ? 17 : 83;
+      [[0, 0, 1], [cx < 50 ? 13 : -13, 3, .72], [3, cy < 50 ? 14 : -14, .72]].forEach(([ox, oy, k]) => out.push({ cls:"sc-hondo", pts:[[cx + ox, cy + oy - 8 * k], [cx + ox + 5 * k, cy + oy], [cx + ox, cy + oy + 8 * k], [cx + ox - 5 * k, cy + oy]] }));
+    }
+  } else if(by === "?"){   // golpe que no viste (Dark): piedra mellada, sin dirección ni forma de arma
     const a = R(0, 6.28), cx = 50 + Math.cos(a) * 25, cy = 50 + Math.sin(a) * 25;
     mella(cx, cy, 12, 10, R(0, 3), 11, "sc-lecho"); mella(cx, cy, 5.5, 4.5, R(0, 3), 8);
     for(let k = 0; k < 3; k++) mella(cx + R(-15, 15), cy + R(-15, 15), R(1.6, 3), R(1.2, 2.4), R(0, 3), 5);
@@ -12479,6 +12524,7 @@ function scarNode(marca, girado){
     svg.style.background = marca.by === "X" ? "radial-gradient(circle closest-side, var(--sc-tizne) 0, var(--sc-tizne) 38%, transparent 100%)"
       : "radial-gradient(ellipse 72% 72% at " + (50 + 50 * ex * k) + "% " + (50 + 50 * ey * k) + "%, var(--sc-tizne) 0, transparent 100%)";
   }
+  if(marca.by.indexOf("cv-n") === 0 || marca.by.indexOf("cv-a") === 0) svg.style.background = "radial-gradient(ellipse closest-side, var(--sc-tizne) 0, var(--sc-tizne) 30%, transparent 100%)";
   const shapes = scarShapes(marca.by, marca.m, marca.seed);
   const d = (pts, o) => "M" + pts.map(p => ((girado ? 100 - p[0] : p[0]) + o).toFixed(1) + " " + ((girado ? 100 - p[1] : p[1]) + o).toFixed(1)).join("L") + "Z";
   const path = (cls, dd) => { const p = document.createElementNS(NS, "path"); p.setAttribute("class", cls); p.setAttribute("d", dd); svg.appendChild(p); };
@@ -12490,6 +12536,7 @@ function scarNode(marca, girado){
   shapes.filter(q => q.cls === "sc-sombra").forEach(q => path("sc-hondo", quieta(q.pts)));
   shapes.filter(q => q.cls === "sc-luz").forEach(q => path("sc-filo", quieta(q.pts)));
   shapes.filter(q => q.cls === "sc-hondo").forEach(q => { path("sc-filo", d(q.pts, 1.5)); path("sc-hondo", d(q.pts, 0)); });
+  shapes.filter(q => q.cls === "sc-ascua").forEach(q => path("sc-ascua", d(q.pts, 0)));
   shapes.filter(q => q.cls === "sc-roca").forEach(q => { path("sc-hondo", d(q.pts, 1.8)); path("sc-filo", d(q.pts, 0)); });   // al revés que un surco: sobresale
   return svg;
 }
@@ -12553,6 +12600,8 @@ function rubbleState(fogV){
         const r = m.to[0] + dr, c = m.to[1] + dc;
         if((dr || dc) && r >= 0 && r < 8 && c >= 0 && c < nCols) marcar(r, c, { by: "h", m: { from: [m.to[0], m.to[1]], to: [r, c] }, age, seed: semilla + (dr + 2) * 31 + dc });
       }
+    } else if(variante === "covenants"){
+      const h = cvHuella(m, i); if(h) marcar(r0, m.to[1], { by:h.by, m:h.m, age, seed: semilla });
     } else {
       const by = scarBy(m, i, fogV);
       marcar(r0, m.to[1], { by, m, age, seed: semilla });
@@ -12676,6 +12725,7 @@ function tronoNode(color){
    2.488 · Arzobispo y Canciller tienen el suyo, con las insignias del cargo: báculo y cruz de doble travesaño; llaves cruzadas bajo almenas. */
 const GRAB_TIPO = { r:"torre", n:"caballo", b:"alfil", q:"reina", k:"rey", a:"arzobispo", c:"canciller", m:"reina", f:"reina", s:"rey", l:"alfil" };
 const grabInicial = new Map();   // variante -> tablero de salida de referencia
+const GRAB_CV = { q:"hechicera", r:"assassin", b:"arlequin", n:"dragon", a:"senescal", k:"rey" };   // 2.595 · en Covenants las letras son otras piezas
 function grabRef(v){
   let ref = grabInicial.get(v);
   if(!ref){ try{ ref = parseFEN(VARIANT_START[v]).board; }catch(e){ ref = null; } grabInicial.set(v, ref || "?"); }
@@ -12721,7 +12771,23 @@ function grabDefs(){
     fino:"M44 61L50 58L56 61 M42 66Q50 72 58 66", ffino:est(29,34,2) + est(71,34,2) + est(29,58,2) + est(71,58,2) },
   canciller:{ borde:"almenas", extra:"", s:1.12, cy:47,
     hondo:"M39 34V23H44V27H47.5V23H52.5V27H56V23H61V34Z " + c(36,71,6) + c(64,71,6) + " M40 66.5L61 40 M60 66.5L39 40 M61 40L66 44 M57.5 44.5L62 48 M39 40L34 44 M42.5 44.5L38 48",
-    fino:c(36,71,2.6) + c(64,71,2.6) + " M38 38H62", ffino:est(29,34,2) + est(71,34,2) + est(29,58,2) + est(71,58,2) } };
+    fino:c(36,71,2.6) + c(64,71,2.6) + " M38 38H62", ffino:est(29,34,2) + est(71,34,2) + est(29,58,2) + est(71,58,2) },
+  /* 2.595 · Covenants */
+  hechicera:{ borde:"feston", extra:"", s:1.14, cy:46,   // sombrero de punta doblada y luna menguante
+    hondo:"M30 56Q50 47 70 56Q50 65 30 56Z M39 52L46 30Q50 19 63 22Q55 24 56 31L61 52 M58 67A9 9 0 1 1 44 67A11 7 0 0 0 58 67",
+    fino:"M42 45Q51 41 59 45 M43 50Q51 46 60 50", ffino:est(33,31,3) + est(68,39,2.4) + est(36,72,1.8) + est(66,70,1.8) },
+  assassin:{ borde:"punta", extra:"", s:1.1, cy:49,   // capucha sobre dos dagas cruzadas
+    hondo:"M50 27Q35 35 36 56L42 70L50 62L58 70L64 56Q65 35 50 27Z M50 37Q42 43 43 54L50 59L57 54Q58 43 50 37Z M26 24L38 40 M74 24L62 40 M38 63L28 75 M62 63L72 75 M27 67L36 76 M73 67L64 76",
+    fino:"M45 48L49 50 M55 48L51 50 M26 24L27 31 M74 24L73 31", ffino:est(50,19,2) },
+  arlequin:{ borde:"lanza", extra:"", s:1.14, cy:46,   // gorro de tres puntas con cascabeles y antifaz
+    hondo:"M37 55C37 42 29 37 26 47C24 30 41 28 46 46C43 33 46 26 52 21C54 27 57 34 54 46C59 28 76 30 74 47C71 37 63 42 63 55Z M37 59H63 " + c(26,50,2.8) + c(53.5,18,2.8) + c(74,50,2.8) + " M38 67Q44 62 50 66Q56 62 62 67Q60 74 54 72L50 69L46 72Q40 74 38 67Z",
+    fino:"M42 68l4 -1 M58 68l-4 -1 M45 48L50 55L55 48", ffino:est(31,52,2) + est(69,52,2) },
+  dragon:{ borde:"cola", extra:"", s:1.2, cy:46,   // ala extendida y llama
+    hondo:"M29 66Q27 36 62 23Q54 31 57 36Q65 32 73 36Q64 40 64 48Q71 47 75 53Q64 54 62 64Q54 57 48 68Q43 59 29 66Z M29 66L24 72",
+    fino:"M29 66L62 23 M29 66L57 36 M29 66L64 48 M29 66L62 64", ffino:est(36,28,2.2) + est(70,24,2) + est(68,68,2) },
+  senescal:{ borde:"almenas", extra:"", s:1.14, cy:47,   // yelmo coronado
+    hondo:"M37 37L35 22L43 30L50 19L57 30L65 22L63 37Z M38 42H62V58L50 75L38 58Z M42 48L48 52V65 M58 48L52 52V65",
+    fino:"M50 43V66 M39 39.5H61 M33 46Q30 58 39 66 M67 46Q70 58 61 66", ffino:est(29,32,2) + est(71,32,2) } };
   Object.values(grabDefsC).forEach(d => { d.marco = BAR + " " + BORDE[d.borde] + " " + d.extra; d.borde2 = BORDE[d.borde].split(" M22 84H78")[0]; });
   return grabDefsC;
 }
@@ -12793,7 +12859,7 @@ function grabNodo(pos, r, c){
   const ini = base[r] && base[r][c];
   let tipo;
   if(pos.board.tq && c === 3) tipo = "reina";   // 2.484 · Throneless: la casilla de la dama que no existe lleva su estandarte (antes, el trono)
-  else { if(!ini || ini[0] !== (r === 7 ? "w" : "b")) return null; tipo = GRAB_TIPO[ini[1]]; }
+  else { if(!ini || ini[0] !== (r === 7 ? "w" : "b")) return null; tipo = (v === "covenants" ? GRAB_CV : GRAB_TIPO)[ini[1]]; }
   if(!tipo) return null;
   const el = document.createElement("span");
   el.className = "grab " + grabClase(tipo, r, c); el.setAttribute("aria-hidden", "true");
