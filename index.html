@@ -13893,6 +13893,7 @@ function cvFx(pos, lastMv, nueva, rubble){
       // cada cazador (el que movió y el que espera enfrente) empuña su lanza a un costado y se inclina hacia la presa
       [[tr, tc], [2 * r - tr, 2 * c - tc]].forEach(o => {
         if(o[0] < 0 || o[0] > 7 || o[1] < 0 || o[1] >= nc) return;   // 2.609: el tablero es de 10 columnas (i y j se quedaban sin lanza)
+        if((pos.board[o[0]][o[1]] || "")[1] === "q") return;   // 2.609: la Hechicera cierra la pinza sin empuñar lanza
         const [hx, hy] = centro(o[0], o[1]); let dx = x - hx, dy = y - hy; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
         const lx = Math.abs(dy) > .5 ? 26 : 0, ly = Math.abs(dy) > .5 ? 0 : 26;   // la mano: debajo del casco, o a un lado si la pinza es vertical
         CVP.lanza(hx + lx + dx * 12, hy + ly + dy * 12, x + dx * 22 - lx * .75, y + dy * 22 - ly * .75, T + t, clava, golpe - t);
