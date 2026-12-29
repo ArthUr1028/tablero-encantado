@@ -13712,16 +13712,16 @@ const CVP = (function(){
   function soplo(donde, ang, t0, vida, hasta){
     p({ k:"obj", t0, vida, x:0, y:0, pinta(u){
       const [x, y] = donde(), ms = u * vida, abre = Math.min(1, ms / 120) * Math.min(1, (1 - u) * 4) * Math.max(0, Math.min(1, hasta() / 90)); if(abre <= .03) return;
-      const L = 115 * abre;
+      const L = 80 * abre;
       const cono = (col, largo, an, k) => { cx.fillStyle = col; cx.beginPath(); cx.moveTo(30, -5);
         for(let i = 1; i <= 6; i++){ const v = i / 6; cx.lineTo(30 + largo * v, -an * v + Math.sin(ms / 34 + i * 2.1 + k) * 11 * v); }
         for(let i = 1; i <= 4; i++){ const v = i / 5; cx.lineTo(30 + largo * (i % 2 ? 1.16 : .9), -an + 2 * an * v + Math.sin(ms / 27 + i * 3 + k) * 8); }
         for(let i = 6; i >= 1; i--){ const v = i / 6; cx.lineTo(30 + largo * v, an * v + Math.sin(ms / 31 + i * 1.7 + k) * 11 * v); }
         cx.lineTo(30, 5); cx.closePath(); cx.fill(); };
       cx.save(); cx.translate(x, y); cx.rotate(ang); cx.globalCompositeOperation = "source-over"; cx.globalAlpha = .9;
-      cx.shadowColor = "rgb(255,60,0)"; cx.shadowBlur = 24; cono("#c92207", L, 34 * abre, 0);
-      cx.shadowBlur = 8; cono("#ff7a0e", L * .8, 23 * abre, 2); cx.shadowColor = "transparent"; cono("#ffc933", L * .6, 14 * abre, 4);
-      cx.globalCompositeOperation = "lighter"; cono("#fff3bc", L * .36, 6 * abre, 6);
+      cx.shadowColor = "rgb(255,60,0)"; cx.shadowBlur = 24; cono("#c92207", L, 27 * abre, 0);
+      cx.shadowBlur = 8; cono("#ff7a0e", L * .8, 18 * abre, 2); cx.shadowColor = "transparent"; cono("#ffc933", L * .6, 11 * abre, 4);
+      cx.globalCompositeOperation = "lighter"; cono("#fff3bc", L * .36, 5 * abre, 6);
       cx.restore();
     } });
   }
@@ -13919,8 +13919,8 @@ function cvFx(pos, lastMv, nueva, rubble){
         let ultimo = 0;
         CVP.emisor(T + 90, paso - 90, (e, dt) => { const [ex, ey] = donde(), av = (ex - ax) * ux + (ey - ay) * uy;
           if(av > d - 45) return;
-          for(let i = CVP.cada(e, dt, 50); i > 0; i--){ const a = Math.atan2(uy, ux) + azar(-.45, .45), v = azar(260, 560);
-            CVP.llama(ex + ux * 70, ey + uy * 70, Math.cos(a) * v, Math.sin(a) * v, CVP.reloj(), azar(16, 34), azar(220, 400)); }
+          for(let i = CVP.cada(e, dt, 50); i > 0; i--){ const a = Math.atan2(uy, ux) + azar(-.35, .35), v = azar(180, 380);
+            CVP.llama(ex + ux * 55, ey + uy * 55, Math.cos(a) * v, Math.sin(a) * v, CVP.reloj(), azar(16, 34), azar(220, 400)); }
           if(av - ultimo > 48){ ultimo = av;   // la tierra que sobrevuela queda ardiendo
             const gx = ax + ux * av, gy = ay + uy * av, n0 = CVP.reloj();
             CVP.rescoldo(gx, gy, "255,110,20", n0, 7);
