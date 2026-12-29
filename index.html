@@ -7779,7 +7779,7 @@ function setPieceSet(board){ shatSet = isShat(board); seirSet = !!(board && boar
 // dx/dy = casillas (visuales) desde el origen hasta el destino, con el signo de «de dónde viene»: dx>0 = viene de la derecha.
 function rugidoDura(mv){   // 2.613: el rugido dura lo que el vuelo del Dragón y 0,6 s más
   const m = moveMotion("n", mv.to[1] - mv.from[1], mv.to[0] - mv.from[0]);
-  return Math.min(VUELO_MAX, Math.round((m.cls === "mv-leap" ? 480 : m.dur * 1000) * VUELO_RITMO)) * CV_VUELO_DRAGON / 1000 + .6;
+  return Math.min(VUELO_MAX, Math.round((m.cls === "mv-leap" ? 480 : m.dur * 1000) * VUELO_RITMO)) * CV_VUELO_DRAGON / 1000 + .6 + ((mv.caps || []).length ? CV_ESCUPE * CV_LENTO / 1000 : 0);
 }
 function moveMotion(t, dx, dy){
   const ax = Math.abs(dx), ay = Math.abs(dy), d = Math.max(ax, ay), len = Math.hypot(dx, dy), lean = dx === 0 ? 0 : (dx > 0 ? -1 : 1);
@@ -7805,7 +7805,7 @@ function applyMotion(span, t, dx, dy, dropped, dark){
   else span.setAttribute("data-fly", m.cls);
 }
 // 2.507 · Curva continua del vuelo (como la de la Gárgola, ggVolar, pero con menos arranque y frenada: la de ella, cubic-bezier(.45,.05,.35,1), en 0,5 s deja la pieza casi quieta la mitad del tiempo) aplicada al recorrido ENTERO, no por tramos.
-const CV_LENTO = 1.4, CV_VUELO_DRAGON = 1.7;   // 2.590 · Covenants se saborea más despacio
+const CV_LENTO = 1.4, CV_VUELO_DRAGON = 1.7, CV_ESCUPE = 520;   // 2.590 · Covenants se saborea más despacio
 const VUELO_RITMO = 1.6, VUELO_MAX = 900;   // las piezas necesitan más tiempo que la Gárgola (1,9 s): ×1,6 sobre su duración de antes, sin pasar de 0,9 s
 const VUELO_EASE = [.3, .2, .4, 1], VUELO_EASE_CSS = "cubic-bezier(" + VUELO_EASE.join(",") + ")";
 function vueloEase(x){   // progreso eficaz (0..1) de la curva para el tiempo x (0..1); bisección sobre la x de la bézier
@@ -7863,7 +7863,8 @@ function flyPieces(){
         { transform:"translate(" + dx + "px," + dy + "px) scale(1)", opacity:.6 },
         { transform:"translate(" + dx / 2 + "px," + dy / 2 + "px) scale(" + esc + ")", opacity:ops, offset:.5 },
         { transform:"translate(0,0) scale(1)", opacity:.6 }], { duration:dt, easing:VUELO_EASE_CSS, fill:"both" });
-      a.onfinish = fin; a.oncancel = fin; setTimeout(fin, dt + 250);
+      a.onfinish = fin; a.oncancel = fin; let tope = setTimeout(fin, dt + 250);
+      layer._aplaza = ms => { clearTimeout(tope); tope = setTimeout(fin, dt + 250 + ms); };   // 2.623: el Dragón espera a escupir antes de despegar
     });
   }catch(e){}
 }
@@ -13661,7 +13662,7 @@ const CVP = (function(){
     } });
   }
   // grietas de brasa que se abren en la casilla donde se cruzan las lanzas
-  function grieta(x, y, t0, vida){
+  function grieta(x, y, t0, vida, c1, c2){
     const ramas = []; for(let i = 0; i < 6; i++){ let a = i * 1.05 + azar(-.4, .4), px = 0, py = 0; const r = [[0, 0]];
       for(let j = 0; j < 4; j++){ a += azar(-.8, .8); const d = azar(8, 17); px += Math.cos(a) * d; py += Math.sin(a) * d; r.push([px, py]); } ramas.push(r); }
     p({ k:"obj", t0, vida, x, y, pinta(u){
@@ -13669,22 +13670,82 @@ const CVP = (function(){
       cx.save(); cx.translate(x, y); cx.lineCap = "round"; cx.lineJoin = "round";
       const traza = () => { cx.beginPath(); for(const r of ramas){ cx.moveTo(0, 0); for(let j = 1; j < r.length; j++){ const q = Math.max(0, Math.min(1, abre * 4 - j + 1)); cx.lineTo(r[j-1][0] + (r[j][0] - r[j-1][0]) * q, r[j-1][1] + (r[j][1] - r[j-1][1]) * q); } } cx.stroke(); };
       cx.globalCompositeOperation = "source-over"; cx.globalAlpha = alfa * .85; cx.strokeStyle = "#100604"; cx.lineWidth = 3.6; traza();
-      cx.globalCompositeOperation = "lighter"; cx.globalAlpha = alfa * .7; cx.shadowColor = "rgb(255,90,10)"; cx.shadowBlur = 8; cx.strokeStyle = "#e0480c"; cx.lineWidth = 1.3; traza();
+      cx.globalCompositeOperation = "lighter"; cx.globalAlpha = alfa * .7; cx.shadowColor = c2 || "rgb(255,90,10)"; cx.shadowBlur = 8; cx.strokeStyle = c1 || "#e0480c"; cx.lineWidth = 1.3; traza();
       cx.restore();
     } });
   }
-  // 2.611 · chorro de fuego del Rey y los Senescales: las brasas se juntan (carga), la lengua sale disparada (viaje) y arde un instante
-  function chorro(x0, y0, x1, y1, t0, carga, viaje){
-    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, arde = 420;
+  // 2.623 · rayos del Rey y los Senescales: la pieza destella y junta energía (cargaRayo), la descarga salta (rayo) y la presa estalla
+  function quiebra(x0, y0, x1, y1, amp){   // poligonal dentada entre dos puntos (desplazamiento del punto medio)
+    let pts = [[x0, y0], [x1, y1]];
+    for(let k = 0; k < 5 && amp > 2; k++, amp *= .55){ const sig = [pts[0]];
+      for(let i = 1; i < pts.length; i++){ const [ax, ay] = pts[i-1], [bx, by] = pts[i], l = Math.hypot(bx - ax, by - ay) || 1, o = azar(-amp, amp);
+        sig.push([(ax + bx) / 2 - (by - ay) / l * o, (ay + by) / 2 + (bx - ax) / l * o], [bx, by]); }
+      pts = sig; }
+    return pts;
+  }
+  function filamento(pts, w, alfa){   // halo azul, cuerpo celeste y núcleo blanco
+    const traza = () => { cx.beginPath(); cx.moveTo(pts[0][0], pts[0][1]); for(let i = 1; i < pts.length; i++) cx.lineTo(pts[i][0], pts[i][1]); cx.stroke(); };
+    cx.lineCap = "round"; cx.lineJoin = "miter";
+    cx.globalCompositeOperation = "source-over"; cx.globalAlpha = alfa * .75; cx.shadowColor = "rgb(40,110,255)"; cx.shadowBlur = 18; cx.strokeStyle = "#2f6cf0"; cx.lineWidth = w * 2.6; traza();
+    cx.globalAlpha = alfa; cx.shadowBlur = 8; cx.strokeStyle = "#8fd0ff"; cx.lineWidth = w; traza();
+    cx.shadowColor = "transparent"; cx.globalCompositeOperation = "lighter"; cx.strokeStyle = "#ffffff"; cx.lineWidth = w * .42; traza();
+  }
+  function cargaRayo(x, y, t0, dur){
+    let arcos = [], salta = 0;
+    p({ k:"obj", t0, vida:dur, x, y, pinta(u){
+      const ms = u * dur;
+      if(ms >= salta){ salta = ms + 55; arcos = [];
+        for(let i = 0, n = 2 + Math.floor(u * 5); i < n; i++){ const a = azar(0, 6.283), b = a + azar(.7, 2) * (Math.random() < .5 ? -1 : 1), r = azar(26, 46);
+          arcos.push(quiebra(x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(b) * r, y + Math.sin(b) * r, 14)); } }
+      const late = .72 + .28 * Math.sin(ms / (34 - 20 * u)), r = 30 + 46 * u * u;
+      cx.save(); cx.globalCompositeOperation = "lighter"; cx.globalAlpha = (.25 + .55 * u) * late; cx.drawImage(sprite("90,160,255"), x - r, y - r, r * 2, r * 2);
+      cx.globalAlpha = u * u * late; cx.drawImage(sprite("225,242,255"), x - r * .42, y - r * .42, r * .84, r * .84);
+      for(const q of arcos) filamento(q, 1.6 + 1.8 * u, .55 + .45 * u);
+      cx.restore();
+    } });
+    emisor(t0, dur - 90, (e, dt, u) => {
+      for(let i = cada(e, dt, 40 + 120 * u); i > 0; i--){ const a = azar(0, 6.283), r = azar(46, 80);
+        p({ x:x + Math.cos(a) * r, y:y + Math.sin(a) * r, vx:-Math.cos(a) * r * 4.2, vy:-Math.sin(a) * r * 4.2, vida:235, s0:3, s1:8, col:Math.random() < .5 ? "140,200,255" : "235,248,255" }); }
+    });
+  }
+  function rayo(x0, y0, x1, y1, t0, vida){
+    const SALTO = 80, dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
+    let tronco = null, ramas = [], salta = 0;
+    p({ k:"obj", t0, vida, x:x0, y:y0, pinta(u){
+      const ms = u * vida, q = Math.min(1, ms / SALTO);
+      if(!tronco || ms >= salta){ salta = ms + 45; tronco = quiebra(x0, y0, x1, y1, Math.min(70, L * .2)); ramas = [];
+        for(let i = 0; i < 4; i++){ const [ax, ay] = tronco[Math.floor(azar(.15, .85) * tronco.length)], g = Math.atan2(dy, dx) + azar(.4, 1.1) * (Math.random() < .5 ? -1 : 1), l = azar(28, 70);
+          ramas.push(quiebra(ax, ay, ax + Math.cos(g) * l, ay + Math.sin(g) * l, l * .25)); } }
+      const alfa = (ms < SALTO ? 1 : 1 - Math.pow((ms - SALTO) / (vida - SALTO), 2)) * (Math.floor(ms / 45) % 3 === 2 ? .7 : 1), hasta = Math.max(2, Math.ceil(tronco.length * q));
+      if(alfa <= .02) return;
+      cx.save(); filamento(tronco.slice(0, hasta), 6, alfa);
+      if(q >= 1) for(const r of ramas) filamento(r, 2, alfa * .8);
+      cx.restore();
+    } });
+  }
+  // el estallido de la presa: fogonazo blanco, onda azul, esquirlas y descargas que escapan
+  function estallido(x, y, t0, k){
+    destello(x, y, "90,160,255", t0, 96, 420); destello(x, y, "235,248,255", t0, 54, 240); onda(x, y, t0, "#5aa2ff", "rgb(40,110,255)", "#eaf6ff");
+    chispas(x, y, "150,210,255", t0, Math.round(36 * k), 430, 520); chispas(x, y, "255,255,255", t0, Math.round(14 * k), 300, 420);
+    for(let i = 0; i < 7 * k; i++){ const a = i * .9 + azar(0, .5), r = azar(70, 130); rayo(x, y, x + Math.cos(a) * r, y + Math.sin(a) * r, t0 + azar(0, 70), azar(200, 340)); }
+    rescoldo(x, y, "130,195,255", t0 + 120, Math.round(20 * k)); humo(x, y, "58,64,88", t0 + 90, Math.round(8 * k), 58, 30);
+  }
+  // 2.623 · el chorro de fuego (antes de los Senescales) ahora sale de las fauces del Dragón: la lengua se adelanta a él y él la va alcanzando
+  function chorro(boca, x1, y1, t0, carga, viaje, arde){
     emisor(t0, carga, (e, dt, u) => {
-      for(let i = cada(e, dt, 120); i > 0; i--){ const a = azar(0, 6.283), r = azar(40, 72);
+      const [x0, y0] = boca();
+      for(let i = cada(e, dt, 120); i > 0; i--){ const a = azar(0, 6.283), r = azar(30, 58);
         p({ x:x0 + Math.cos(a) * r, y:y0 + Math.sin(a) * r, vx:-Math.cos(a) * r * 4.2, vy:-Math.sin(a) * r * 4.2, vida:235, s0:4, s1:11, col:Math.random() < .5 ? "255,190,50" : "255,100,20" }); }
-      p({ x:x0, y:y0, vida:60, s0:14 + 36 * u, s1:14 + 36 * u, a:.85, col:"255,130,20" }); p({ x:x0, y:y0, vida:60, s0:6 + 14 * u, s1:6 + 14 * u, col:"255,245,200", add:1 });
+      p({ x:x0, y:y0, vida:60, s0:10 + 28 * u, s1:10 + 28 * u, a:.85, col:"255,130,20" }); p({ x:x0, y:y0, vida:60, s0:5 + 11 * u, s1:5 + 11 * u, col:"255,245,200", add:1 });
     });
     const vida = viaje + arde, fase = azar(0, 6.283);
-    p({ k:"obj", t0:t0 + carga, vida, x:x0, y:y0, pinta(u){
-      const ms = u * vida, q = Math.min(1, ms / viaje), largo = L * q * q, sobra = Math.max(0, ms - viaje) / arde, ancho = (1 - sobra) * (ms < viaje ? 1 : 1 + .35 * Math.exp(-(ms - viaje) / 90));
-      if(largo < 6 || ancho <= .02) return;
+    let px = 0, py = 0;   // hasta dónde llegó la punta
+    p({ k:"obj", t0:t0 + carga, vida, x:x1, y:y1, pinta(u){
+      const ms = u * vida, q = Math.min(1, ms / viaje), [x0, y0, mira] = boca();
+      px = x0 + (x1 - x0) * q * q; py = y0 + (y1 - y0) * q * q;
+      const dx = px - x0, dy = py - y0, largo = Math.hypot(dx, dy), ux = dx / (largo || 1), uy = dy / (largo || 1);
+      const sobra = Math.max(0, ms - viaje) / arde, ancho = (1 - sobra * sobra) * (ms < viaje ? 1 : 1 + .35 * Math.exp(-(ms - viaje) / 90));
+      if(largo < 6 || ancho <= .02 || ux * Math.cos(mira) + uy * Math.sin(mira) < 0) return;   // si ya la rebasó, no escupe hacia atrás
       const n = Math.max(3, Math.ceil(largo / 16));
       const trazo = (col, w, amp, k) => { cx.strokeStyle = col; cx.lineWidth = w * ancho; cx.beginPath(); cx.moveTo(x0, y0);
         for(let i = 1; i <= n; i++){ const d = largo * i / n, o = i === n ? 0 : (Math.sin(d / 23 - ms / 28 + fase + k) + Math.sin(d / 11 - ms / 17 + k * 2) * .5) * amp;
@@ -13696,20 +13757,19 @@ const CVP = (function(){
       cx.globalCompositeOperation = "lighter"; trazo("#fff6d0", 4, 3, 5.1);
       cx.restore();
     } });
-    emisor(t0 + carga, viaje + 200, (e, dt) => {
-      const q = Math.min(1, (reloj() - t0 - carga) / viaje), largo = L * q * q;
+    emisor(t0 + carga, viaje + arde * .6, (e, dt) => {
+      const [x0, y0] = boca(), dx = px - x0, dy = py - y0, largo = Math.hypot(dx, dy) || 1, ux = dx / largo, uy = dy / largo;
       for(let i = cada(e, dt, 110); i > 0; i--){ const d = azar(0, largo); llama(x0 + ux * d + azar(-8, 8), y0 + uy * d + azar(-4, 12), azar(-30, 30), azar(-90, -20), reloj(), azar(10, 22), azar(220, 460)); }
-      if(q < 1){ const hx = x0 + ux * largo, hy = y0 + uy * largo;
-        llama(hx, hy, -ux * 60, -uy * 60 - 30, reloj(), azar(30, 42), 260); chispas(hx, hy, "255,200,70", reloj(), 2, 240, 420); }
+      if(reloj() < t0 + carga + viaje){ llama(px, py, -ux * 60, -uy * 60 - 30, reloj(), azar(30, 42), 260); chispas(px, py, "255,200,70", reloj(), 2, 240, 420); }
     });
   }
-  // onda de choque donde se cruzan los chorros
-  function onda(x, y, t0){
+  // onda de choque
+  function onda(x, y, t0, c1, c2, c3){
     p({ k:"obj", t0, vida:430, x, y, pinta(u){
       const r = 14 + 120 * (1 - Math.pow(1 - u, 3)), a = 1 - u;
-      cx.save(); cx.globalCompositeOperation = "source-over"; cx.shadowColor = "rgb(255,90,0)"; cx.shadowBlur = 16;
-      cx.globalAlpha = a; cx.strokeStyle = "#ff8a1c"; cx.lineWidth = 11 * a; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.stroke();
-      cx.globalCompositeOperation = "lighter"; cx.strokeStyle = "#fff0c0"; cx.lineWidth = 3 * a; cx.stroke();
+      cx.save(); cx.globalCompositeOperation = "source-over"; cx.shadowColor = c2 || "rgb(255,90,0)"; cx.shadowBlur = 16;
+      cx.globalAlpha = a; cx.strokeStyle = c1 || "#ff8a1c"; cx.lineWidth = 11 * a; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.stroke();
+      cx.globalCompositeOperation = "lighter"; cx.strokeStyle = c3 || "#fff0c0"; cx.lineWidth = 3 * a; cx.stroke();
       cx.restore();
     } });
   }
@@ -13739,27 +13799,6 @@ const CVP = (function(){
   function lumbre(x, y, t0, tam, vida){
     const v = Math.floor(azar(0, 3)), rot = azar(0, 6.3), giro = azar(-2.4, 2.4), dx = azar(-16, 16), sube = azar(30, 62), f = azar(0, 6.3);
     p({ k:"obj", t0, vida, x, y, pinta(u){ bocanada(x + dx * u + Math.sin(u * 7 + f) * 6, y - sube * u, tam * (.55 + .7 * u) * (1 - .35 * u * u), .12 + .88 * u, .95, v, rot + giro * u); } });
-  }
-  // aliento (2.617): cada jirón recuerda dónde estaban las fauces al nacer, así el chorro se curva y ondea en vez de ir pegado al hocico.
-  // boca() → [x, y, hacia dónde apunta la cabeza]; rumbo = hacia dónde vuela
-  function soplo(boca, rumbo, t0, vida, hasta){
-    const PASA = 270, RITMO = 72 / PASA; let ch = [], n = 0, antesB = null, antesMs = 0;
-    p({ k:"obj", t0, vida:vida + PASA * .6, x:0, y:0, pinta(u){
-      const ms = u * (vida + PASA * .6), b = boca(), fuerza = Math.min(1, .35 + ms / 200) * Math.max(0, Math.min(1, hasta() / 90)) * Math.max(0, Math.min(1, (vida - ms) / 240 + .15));
-      for(const total = Math.floor(Math.min(ms, vida) * RITMO); n < total; n++){
-        const nace = n / RITMO, m = !antesB || ms <= antesMs ? 1 : Math.max(0, Math.min(1, (nace - antesMs) / (ms - antesMs))), o = antesB || b;
-        if(ms - nace < PASA && fuerza > .03) ch.push({ nace, x:o[0] + (b[0] - o[0]) * m, y:o[1] + (b[1] - o[1]) * m, ang:b[2], fuerza, lado:azar(-1, 1) * azar(.2, 1), f:azar(0, 6.3), v:Math.floor(azar(0, 3)), t:azar(.75, 1.3) }); }
-      antesB = b; antesMs = ms;
-      ch = ch.filter(q => ms - q.nace < PASA);
-      const giro = a => Math.atan2(Math.sin(a), Math.cos(a));
-      for(const q of ch){   // los más viejos (fríos) primero, debajo
-        const e = (ms - q.nace) / PASA, a = q.ang + giro(rumbo - q.ang) * e * e * .7, c = Math.cos(a), sn = Math.sin(a);
-        const d = (10 + 150 * Math.pow(e, .8)) * (.45 + .55 * q.fuerza), o = q.lado * 32 * e + Math.sin(ms / 62 + q.f + e * 7) * 13 * e + Math.sin(ms / 29 + q.f * 3) * 4 * e;
-        const rx = (b[0] - q.x) * .26 * e, ry = (b[1] - q.y) * .26 * e, tope = Math.min(1, 20 / (Math.hypot(rx, ry) || 1));   // 2.620: rezago corto aunque el teléfono se trabe   // va con la cabeza, y las puntas se rezagan un poco: de ahí el coletazo
-        bocanada(b[0] - rx * tope + c * d - sn * o, b[1] - ry * tope + sn * d + c * o - 18 * e * e,
-          (9 + 30 * e) * q.t * (.85 + .25 * Math.sin(ms / 37 + q.f * 5)), e, q.fuerza, q.v, a + q.lado * .5 * e + Math.sin(ms / 48 + q.f) * .35, 1.75 - .5 * e); }
-      if(ms < vida && fuerza > .03){ cx.save(); cx.globalCompositeOperation = "lighter"; cx.globalAlpha = .7 * fuerza; cx.drawImage(sprite("255,200,80"), b[0] + Math.cos(b[2]) * 10 - 17, b[1] + Math.sin(b[2]) * 10 - 17, 34, 34); cx.restore(); }
-    } });
   }
   // ---- bucle ----
   function dibuja(q, u, t){
@@ -13845,7 +13884,7 @@ const CVP = (function(){
     },
     calla(){ parts = []; emis = []; },
     quita(){ parts = []; emis = []; brujas = []; atadas = []; if(lienzo) lienzo.remove(); if(raf) cancelAnimationFrame(raf); raf = 0; antes = 0; },
-    lanza, grieta, aguja, rescoldo, emisor, cada, chispas, destello, humo, llama, flamazo, fatuo, chorro, onda, soplo, lumbre, p, azar
+    lanza, grieta, aguja, rescoldo, emisor, cada, chispas, destello, humo, llama, flamazo, fatuo, chorro, onda, cargaRayo, rayo, estallido, lumbre, p, azar
   };
 })();
 
@@ -13932,41 +13971,54 @@ function cvFx(pos, lastMv, nueva, rubble){
     if(modo === "rey") return;   // captura normal
     const [x, y] = centro(r, c), v = victima(r, c, p), t = llega + n * 90;   // t: milisegundos desde ya
     let golpe = t + 160, dura = 600, muere = [{ transform:"scale(1)", opacity:1, filter:"brightness(1)" }, { transform:"scale(1.2)", opacity:1, filter:"brightness(2.6)", offset:.3 }, { transform:"scale(.4)", opacity:0, filter:"brightness(1)" }];
-    if(modo === "senescal"){   // 2.611: el Senescal (o Arlequín) y el Rey cargan y lanzan chorros de fuego que chocan sobre la víctima
-      const carga = 260, viaje = 300;
-      golpe = t + carga + viaje;
-      if((tipo === "a" || tipo === "k") && !sonados.has("trueno")){ sonados.add("trueno"); SFX.cv("cv_trueno", Math.max(0, R(golpe) - 120)); }
+    if(modo === "senescal"){   // 2.623: el Senescal (o Arlequín) y el Rey destellan, cargan y lanzan rayos que hacen estallar a la víctima
+      const carga = 620, descarga = 260;
+      golpe = t + carga + descarga;
+      if((tipo === "a" || tipo === "k") && !sonados.has("trueno")){ sonados.add("trueno"); SFX.cv("cv_trueno", Math.max(0, R(t + carga) - 100)); }
       // 2.589: con dos Senescales, salen del que tiene a la víctima en su cruce (y del Rey)
       [...(tipo === "k" ? senescales.filter(([ar, ac]) => !cvFrozen(prev.board, ar, ac) && ((r === tr && c === ac) || (r === ar && c === tc))) : [[tr, tc]]), rey].filter(Boolean).forEach(o => { const [ox, oy] = centro(o[0], o[1]);
-        CVP.chorro(ox, oy, x, y, T + t, carga, viaje); });
-      CVP.grieta(x, y, T + golpe, 1100); CVP.onda(x, y, T + golpe); CVP.flamazo(x, y, T + golpe);
-      CVP.rescoldo(x, y, "255,160,40", T + golpe + 200, 24);
-      muere = [{ transform:"scale(1)", opacity:1, filter:"brightness(1) sepia(0) saturate(1)" }, { transform:"scale(1.22)", opacity:1, filter:"brightness(2.2) sepia(1) saturate(8)", offset:.3 }, { transform:"scale(.5)", opacity:0, filter:"brightness(.15) sepia(1) saturate(1)" }];
+        CVP.rayo(ox, oy, x, y, T + t + carga, descarga + 190);
+        const clave = "carga" + o[0] + "," + o[1];
+        if(sonados.has(clave)) return;   // con varias víctimas, cada pieza carga una sola vez
+        sonados.add(clave);
+        CVP.cargaRayo(ox, oy, T + t, carga + 120); CVP.destello(ox, oy, "150,205,255", T + t + carga, 58, 300);
+        const cz = casillas[rows.indexOf(o[0]) * nc + cols.indexOf(o[1])], pz = cz && cz.querySelector(":scope > .piece");
+        if(pz){ const tiembla = []; for(let i = 0; i <= 14; i++) tiembla.push({ translate:(i && i < 14 ? (i % 2 ? 1 : -1) * i * .3 : 0) + "% 0%", scale:String(1 + i * .008) });
+          tiembla.push({ translate:"0% 0%", scale:"1" });
+          pz.animate(tiembla, { delay:R(t), duration:R(carga + 140) }); }
+      });
+      CVP.grieta(x, y, T + golpe, 1100, "#3d7cf0", "rgb(40,110,255)"); CVP.estallido(x, y, T + golpe, caidas.length > 1 ? .55 : 1);
+      muere = [{ transform:"scale(1)", opacity:1, filter:"brightness(1)" }, { transform:"scale(1.34)", opacity:1, filter:"brightness(3.4) drop-shadow(0 0 8px rgb(120,190,255))", offset:.35 }, { transform:"scale(1.7)", opacity:0, filter:"brightness(4)" }];
+      // electrocutada mientras la alcanza la descarga
+      if(v){ const sacude = []; for(let i = 0; i <= 8; i++) sacude.push({ transform:"translate(" + (i && i < 8 ? (i % 2 ? 6 : -6) : 0) + "%," + (i && i < 8 ? (i % 3 - 1) * 4 : 0) + "%) scale(" + (1 + i * .012) + ")", filter:"brightness(" + (i % 2 ? 2.4 : 1) + ")" });
+        setTimeout(() => { if(v.isConnected) v.animate(sacude, { duration:R(descarga - 40) }); }, R(t + carga + 40)); }
     } else if(modo === "dragon"){   // 2.612: aliento en cono, un rastro breve y un estallido sobre cada presa
-      const d = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / d, uy = (by - ay) / d, parte = Math.min(1, ((x - ax) * ux + (y - ay) * uy) / d), paso = Math.max(llega, 260);
+      const d = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / d, uy = (by - ay) / d, parte = Math.min(1, ((x - ax) * ux + (y - ay) * uy) / d), paso = Math.max(llega, 260), espera = CV_ESCUPE;   // 2.623: primero se planta, carga y escupe; después despega
+      const lejos = Math.max(...caidas.map(([r, c]) => { const [vx, vy] = centro(r, c); return (vx - ax) * ux + (vy - ay) * uy; })) + 90;   // hasta dónde llega el chorro
       if(!sonados.has("aliento")){ sonados.add("aliento");
         const bw = boardEl.clientWidth || 1, bh = boardEl.clientHeight || 1;
         const donde = () => {   // dónde va el Dragón ahora mismo (se le pregunta a la copia que vuela)
           if(vuelo && vuelo.isConnected){ const f = vuelo.getBoundingClientRect(), b0 = boardEl.getBoundingClientRect();
             return [(f.left + f.width / 2 - b0.left - boardEl.clientLeft) / bw * nc * 100, (f.top + f.height / 2 - b0.top - boardEl.clientTop) / bh * 800]; }
-          const e = vueloEase(Math.max(0, Math.min(1, (CVP.reloj() - T) / paso))); return [ax + (bx - ax) * e, ay + (by - ay) * e]; };
+          const e = vueloEase(Math.max(0, Math.min(1, (CVP.reloj() - T - espera) / paso))); return [ax + (bx - ax) * e, ay + (by - ay) * e]; };
         if(vuelo) vuelo.parentElement.style.zIndex = "9";
         // 2.619 · al llegar a su casilla deja de escupir, se posa y solo entonces se voltea
-        const toca = paso + 300, fin = toca + 620;
-        CVP.humo(ax, ay + 26, "120,92,66", T, 8, 52, 6);   // el despegue
+        const toca = espera + paso + 300, fin = toca + 620;
+        CVP.humo(ax, ay + 26, "120,92,66", T + espera, 8, 52, 6);   // el despegue
         // 2.616 · mientras escupe mira hacia donde vuela · 2.617 · y agacha la cabeza para barrer el suelo
         const reposo = cols.indexOf(tc) < nc / 2 ? -1 : 1, rumbo = bx > ax ? -1 : bx < ax ? 1 : reposo;   // scaleX: -1 mira a la derecha
         const giraEn = Math.min(150, paso * .35), ya = ms => Math.min(1, ms / fin);
         const gesto = (s, grados, sube, tam) => ({ transform:"scaleX(" + s + ") rotate(" + grados + "deg)", translate:"0 " + sube + "%", scale:String(tam) });   // rotate negativo = hocico abajo
         const cuadro = (ms, ...g) => Object.assign(gesto(...g), { offset:ya(ms) });
         const cuadros = [
-          cuadro(0, reposo, 0, 0, 1), cuadro(giraEn, rumbo, -14, -5, 1.16),
-          cuadro(paso * .45, rumbo, -27, -3, 1.3), cuadro(paso * .75, rumbo, -20, -7, 1.27),
-          cuadro(paso, rumbo, -25, -4, 1.2),   // llega, y aquí se apaga el fuego
+          cuadro(0, reposo, 0, 0, 1), cuadro(130, rumbo, 12, -3, 1.14),   // se yergue y toma aire
+          cuadro(espera - 280, rumbo, -24, -1, 1.28), cuadro(espera, rumbo, -14, -5, 1.18),   // escupe y despega
+          cuadro(espera + paso * .45, rumbo, -27, -3, 1.3), cuadro(espera + paso * .75, rumbo, -20, -7, 1.27),
+          cuadro(espera + paso, rumbo, -25, -4, 1.2),   // llega
           cuadro(toca, rumbo, 5, 2, 1), cuadro(toca + 110, rumbo, 0, -1.5, 1), cuadro(toca + 200, rumbo, 0, 0, 1),   // se posa
           cuadro(fin, reposo, 0, 0, 1) ];
         const sube = -uy * 30;   // 2.620: en diagonal el hocico se inclina con el vuelo
-        for(const k of cuadros) if(k.offset > 0 && k.offset <= ya(paso)) k.transform = k.transform.replace(/rotate\((-?[\d.]+)deg\)/, (m, g) => "rotate(" + (+g + sube).toFixed(1) + "deg)");
+        for(const k of cuadros) if(k.offset > 0 && k.offset <= ya(espera + paso)) k.transform = k.transform.replace(/rotate\((-?[\d.]+)deg\)/, (m, g) => "rotate(" + (+g + sube).toFixed(1) + "deg)");
         const animaCabeza = svg => { svg.style.animation = "none"; return svg.animate(cuadros, { duration:R(fin), easing:"linear", fill:"both" }); };
         const fijo = vuelo && vuelo.querySelector("svg"), cabeceo = fijo && animaCabeza(fijo);
         const arranque = document.timeline.currentTime; if(cabeceo) cabeceo.startTime = arranque;   // las dos copias comparten reloj (sin esto la de arriba quedaba congelada)
@@ -13976,10 +14028,12 @@ function cvFx(pos, lastMv, nueva, rubble){
         // 2.622: el Dragón avanza cuando se pinta el fuego, no por su cuenta. Si el teléfono se traba, se traban juntos y nunca se separan
         const atadas = vuelo ? vuelo.parentElement.getAnimations({ subtree:true }) : [];
         atadas.forEach(a => a.pause());
-        CVP.emisor(T, paso, () => { const ms = (CVP.reloj() - T) * CV_LENTO; atadas.forEach(a => { try{ a.currentTime = ms; }catch(e){} }); });
-        CVP.soplo(fauces, vAng, T + 60, paso - 60, () => 90);
+        if(vuelo){ const capaVuelo = vuelo.parentElement; if(capaVuelo._aplaza) capaVuelo._aplaza(R(espera)); vuelo.dataset.dur = (parseFloat(vuelo.dataset.dur) + R(espera) / 1000).toFixed(3); }
+        CVP.emisor(T, espera + paso, () => { const ms = Math.max(0, CVP.reloj() - T - espera) * CV_LENTO; atadas.forEach(a => { try{ a.currentTime = ms; }catch(e){} }); });
+        // 2.623 · carga en las fauces y suelta el chorro hasta un paso más allá de la última presa; luego lo alcanza volando
+        CVP.chorro(fauces, ax + ux * lejos, ay + uy * lejos, T, 220, 300, corto ? 560 : Math.max(560, paso * .65));
         let ultimo = 0;
-        CVP.emisor(T + 90, corto ? paso + 80 : paso - 90, (e, dt) => { const [ex, ey] = donde(), av = (ex - ax) * ux + (ey - ay) * uy;
+        CVP.emisor(T + espera + 40, corto ? paso + 80 : paso - 90, (e, dt) => { const [ex, ey] = donde(), av = (ex - ax) * ux + (ey - ay) * uy;
           if(!corto && av > d - 45) return;
           if(av - ultimo > 48){ ultimo = av;   // la tierra que sobrevuela queda ardiendo
             const gx = ax + ux * av, gy = ay + uy * av, n0 = CVP.reloj();
@@ -13995,11 +14049,11 @@ function cvFx(pos, lastMv, nueva, rubble){
           if(dib){ const sigue = animaCabeza(dib); sigue.startTime = arranque; }
           const quieta = casillas[rows.indexOf(tr) * nc + cols.indexOf(tc)].querySelector(":scope > .piece");   // la de abajo no asoma mientras tanto
           if(quieta) quieta.animate([{ opacity:0 }, { opacity:0, offset:(fin - 240) / fin }, { opacity:1 }], { duration:R(fin) });   // al final, relevo fundido y sin brinco
-          alto.animate([{ opacity:0 }, { opacity:0, offset:paso / fin }, { opacity:1, offset:paso / fin }, { opacity:1, offset:(fin - 240) / fin }, { opacity:0 }], { duration:R(fin), fill:"both" });
+          alto.animate([{ opacity:0 }, { opacity:0, offset:(espera + paso) / fin }, { opacity:1, offset:(espera + paso) / fin }, { opacity:1, offset:(fin - 240) / fin }, { opacity:0 }], { duration:R(fin), fill:"both" });
           setTimeout(() => alto.remove(), R(fin)); }
       }
-      let lo = 0, hi = 1; for(let i = 0; i < 20; i++){ const m = (lo + hi) / 2; if(vueloEase(m) < parte) lo = m; else hi = m; }   // cuándo pasa el Dragón por encima
-      golpe = Math.round(paso * lo) + 70;
+      golpe = 220 + Math.round(300 * Math.sqrt(Math.max(0, Math.min(1, parte * d / lejos)))) + 40;   // 2.623: estalla cuando la punta del chorro la alcanza
+      CVP.grieta(x, y, T + golpe, 1100); CVP.onda(x, y, T + golpe);
       CVP.flamazo(x, y, T + golpe, caidas.length > 1 ? .35 : .6);
       SFX.cv("cv_vidrio" + (n % 4 + 1), R(golpe));   // 2.591: cada víctima del fuego se quiebra con su propio estallido
       CVP.rescoldo(x, y, "255,128,24", T + golpe + 200, caidas.length > 1 ? 9 : 18);
@@ -19725,7 +19779,7 @@ function updateLiveBanner(){
 // en el banner de la partida en vivo, para poder confirmar de un vistazo que
 // AMBAS laptops corren el mismo código (GitHub Pages cachea 10 minutos y una
 // pestaña ya abierta sigue con el JS viejo hasta recargar).
-const BUILD_ID = "2.622 · 28-dic-2026 · Covenants: el Dragón y su fuego comparten reloj";
+const BUILD_ID = "2.623 · 29-dic-2026 · Covenants: rayos del Rey y los Senescales; su fuego pasa al Dragón";
 (function(){ const el = document.getElementById("build-stamp"); if(el) el.textContent = "Versión del Tablero: " + BUILD_ID; })();
 /* 2.87 · El rostro de CLAUDIA (ilustración de Arthur): recorte chico para el avatar y mayor para su tarjeta del Reto. */
 window.CLAUDIA_AV = "data:image/webp;base64,UklGRiAXAABXRUJQVlA4IBQXAADQYQCdASqwALAAPm0yk0ekIyGhJVZs6IANiWUAyYBa7Se58417d+H097ijngvTZ/kd+X3pS0JuX2L7qf+oyyPFHUv+ZfpeNPgIvz7R2CtWdvx3/K9gX9TekJodewPYK/X704PZ36PrMkaKtkWsXQjQ2nFEdOgzXW4m4s88Gp7xrVm/1GA7e13g1/dkfz3eun/GofG7nfHaWf55nDoBeZiTwSduQ+ADpN6Hy4848tlS5/0pFChY0dgY4rcCl98c2P4zjUpxhe5fP+33RjbyVswlf61Af7yldB6/hGBpIajLraoVMqeKCR9FqTFKyD8/q0joQ6HMm+JpII/ECIg/xxv3wkeYItL6R7zQQ05kHFjyk6606pK4xE3LGZCf81unZPSgpAaR4hpkC5NtdPkDdJonVToQYejxc+sfqZckJlhZFMKC/nQCAsJ7xvQf286l0DW42JE3Ntrab60lAIfhPEmhPNfcxyxgwo6b7DDtYhXJeOSo/BhIWERHQrYxeS2s6LNiEGPnuwbElh5gXuUDpTV0iDH7fgVDCWTAe/seOzAxA/VUYUGW38xaF+RnPCIgTYNwU2XyYTHCTWjRPZhw8KXrzsLsVKqn2FFUyDYE1yW19grTqkOA/hYl9oxWTqXROu0L39SNL0bBrIdHvJk4BP4UsCilkgz4eZXW820cjNuOQ/tEhxhvrAk0x9FVIvrjkoPeHHraTUIgS8Ot8+G8OiUpOXQaD9G7boOxUFanqvy6Ym58C1w2QiQ1uxilkLrYsZb02KSEdA0ovyQY3xMZh3XRawtTgXmkfDc8voZKPyXNOXfa45S3Tz3xAcJ0zyzjU1NDToou192KDE9n+BYzopl5cYDCtLZRLUxtV0HtYtdbhmdqTf0DvIB7kqkuv7iHlYE97uaYwqgU8ukWQfiwcvcVeqT3THIERPjSgokHZ7vw6t57fC/DtB2zSXWLYKTK7tN37DjzaCR1bFrSz09NoJ5yFf/QjHQLyNZvzqJrk92K7qzbwp3VTHwijAYUTXHTKre0+YmaQzK2y7+wsog1jcHNlY7gU6MdAAD+/M2HMNhpGfUr+smX6cFb426d/SFiqrtPElwtowWp0imG5VH2az5s+EW91hzHh6IhKugjElOS5nmNdJrq69mHerM1Ar7oIa5N3/JywKW9sKOWcyVPuUZEbagsdPFRZHaFAMZT/2a/Mw64d3qMCqUknojKE+WwCfgDgN5Gc6/Aekbr0635BvyLUcV0CyeTdjx+nwZxkaAAR68cwdDmuxpe6R6n5WI/95nHZjVY/U2fWOffOY4wAq3mtQOOTppLm/mc6RbzPE/TjOtb6rtKTKmJfUjd50WOxo7zYxrE5V9xDPI8s5r0KcPJIJoN+pOEBR8rmiJTlhqKzHIGDFR66XEFfhoE+tNAKO+rtw5n5g3Wl9xOcl16miI7dGxValUZtbJHKH4qB17GA7aK1QX4SKQBfP0OSQumCUNF26wrdFUeiiYfn4KCLYLKMmfB/TsEQg7spGc895d4jcu3TzZ5MmykhfubIbYkrJDo1MTHnOuhfh0cbs+aBlHJEFs6hx6PIOCOf9G0rz1hO828hWSOcK5/hszAB97GOIR+2/N1HViZ1QdIGdNpqzaZL3jw7l7NVxzNmxSleao3EWEdKScCUPAN+SykwDoujQq7eaFbtsZZgMlT2uv2Nu8pMbgbSVrpwYSspllLafwzcXbT6cDZp8G7JDmOUQJue1XUARTB02yXlRFjIPFU2IJrdOBKMhlPtVoaoCrbDzxgpx/DSNPABQd9a9i4hTKzWlYAh9wdTqYkQbrg6mCRlwwPmztEPP21FRXU+M1DbxzTfq/idKxVysmC6WY4Io2DZyBGo4bS5ohith95RmOQwk/kmWv5V9B4ZopHY7V06msQbppS9JSBqwPpU/KtC3gmAu4NCqvK7Vt5Wav6P3z3jhBF2efcqcEAMww/NOe15++iSUItZyUX5aV1Sb2Ns6LmcQczKyeij79j26zxhePST1H+YC+LP6BkOEN0yRpULNCGcIUjsiDT+EUS3tGaBQbwURWciMFiTwmUTTtbZkgWQ7aaIb9yVRqEiFbawQEH0Il8ipGGxjx28IELtwONwXqkJ36FQbVq3lJJ2SMDCHvpJDJ4dR03mEW86uy+pyE2iFJDOu2UuqBkxGtD6iNBN61q8kEcasX7/UhLf0MsHVLSYculnVv2sTpmj05ktfo3ULlkJqDf0qXNwNhJDFWlv2DHlFX5s9ayKM44KVEDSUQzzMQBFS8SHTTXX4Es3H5KErA0uSrSQRR/31ouVccRN+pWGtlVNPmV3QNvpVzqJOYyv5nbjpkx/86W3oHvkv4aFUCOYBrkDxFv/4LMPiFXd7z6qB7InhpaYvU81X54VXxUd00x6upwl1I33Ea+CeYKbOjKHRd/BmOcmAi7YECMotxIjipqBjhJMP4wEWbocSOpEywRQ1Zn+u7Ir5PZ2jOEggVB9fW7d+4NRq1E96kJ4D8LP38hNMwPrGhbgz5zoLkYFhe9PC3QWPKBVHqywfIDNLbPSSqmRAD1NwHXyiwmcSkLQHC/7eq1IW0iIOcHpLF2BQvQIobfS32KKTk7xXZB4REktiHIpxvLCGadtJFMN1stqrp/i45pbit8JkSMnZCDvV76JRgqffDUowmtpVL/dLKE6P7IB+ibne+1Wf68FZXNRBLmo1fqjBWUGVu+TZ1GQve2x+MLdnBoORr652B/kJtbSmFr28A8FvYJzXhSRVFbbAEuySkuut9/LcJCL1jaFznRBKWfltpuqnfDNbkbECS7FhR5JjLRsM+Rcz8k1trKn/nj3AjOr1t+8apHLRLsJLap2bXTggZ1RuF7BM3cT73oHmovhjhHTlQ1emHjNVLqu2eY3PanALVHWm0jXlqJlfbofZcsS4+CPmh6aJux5W13hH357dUzDFGGdlCz4t/oFbJKCB/tOv6QAWsa2MuV+OoxSoewatFIsUwAb3y2tNzTbKixRsIjb1h2MN4Sf2ITQv+atgwyFKxLdTmzBxJfSBlcuI9vcxThkAHkBg9PKkekA6C/PsonzgLRiAWu95DLlhzW6lMbyWHFgYk4d6I5Icrp0FpBkuTAo6lHXpO+MPnaZDI6WT3WLj+3VqhcGTwo4P8FIUdPisc44LQXCXgQkIuQp74qe2+Y6vG7BV/FB6U+8saE+84sq5OJGapQmPRx6k44x0jO1Vg8dYq0oPPv0MJzm/IA/kpQo2jEG6jtzR+a9+S6S1eAKxT1Of7rVcV14x3D8QOq9e8OR/CPZMR4s1Xtsib3FdRsAQliQiQAZT0dWGtWO4rGXw1d0sqsXHWA+iahLqtoZJaDdJaoXljYa6YkerK1Wjh31xIpfctF4VRPoVXAJFPHyR5rVXiTFSCvybXFNKATiUvwE35i4tcv5Jy05gQycaqneQlRfMCXo3heI5mxGFWl4vNzdexyclbLy9KELcsZ9egni7VAPvcerI8U5n25yjq5a0ruYoOf9A16GgeEptXnHqEZ5Tovek/93Ye1ZtVkTCmayFDpkkPGRLf/+a9SxBoXZl4qErohDyAEIgx+ziGbmqDKztWAZiOMuBW1RhTv+BcTPUxhd6dY33TmA2q+CbFhoo7bnSTNhfqIXftJRAdGJMBQxsacOsvF3yOlZVqaQrLNGFvQ8ItK6h8d7k7AZkrKbxn/eDQqFPui9qOL4adSjazkRYijmVEo5C01Is/dBzPhgNc3NO4YKv2U8d2xOwODWUp+AP+c0g9UjlBzwevTpZ6KiJLJabSwbXbdq4Ob5zWF9EhVz/vvT52hmqdFaWP1zgigOA7hqpHXZTg35AxAg6VNRl7NIiMrEtKZImfnglDyYnwaiW6tpUCrqll5FQ0wENcNJGQljTJnOsUrIW+au5Z99Kh3bdvAAze3sGsEr5wcMfXV8dOFrYnsWHsnm12f7hGgWM3NHwz4gudIgzqBxZmuzIb00CLtT5M5h2XHAjFFoC6NyU4n3Lt7F9r7yW5Rngwg1/rtG12KyScVZVnadwx0iskOMybQUsQYXpP1ZH6+TYKVyrB3Mzhh+7ridaZGZXkK4LjpnJQ7rPV8QHSIASMGFN3iKl6xlUxTbUGw2Jy9SJ7IBZQhShy1PttmQQ+0wGeV12z3J+ZfHDm7+zo48GvseuWOq+zXGIFkWDX4oSGgIdyjyRpbc/p80yqG7HXhoc2AbL69/y+5XFvvNp9JBE+tpNR0Z3h/1tt9MXVIQrJ8+B5N8zLYa69bQJV5kDzoUMhmvx7/lvPvHNXOekfnC6YAEsB4b8bgNoPCU31NFaNe8kn4so689vc1WOeYC1hiYjpQIQmrH/GV1xUG7+JMre2e9puErv4T4FyfrP/JOM94ZJui9McRaasbgWI7Rm9TmTEoThaWUNsTWEsoXAqIR0OkN8LYk4tUBiK38PddGNviCTovo3KTLZQ5qRAk+Ohy86YBaev2kMarahcC2fC1OPK9YfvVEQcWqXRNtI3rLJpMttaKuTkeULIL3soQKvOMnhN7BUTQsh1M5/gwDXWflF1O4WlcONLMN+2edGuZhe/mGGV+dgPCKjOfiLVKPN6sHLtqSPoH1nXOqo0WtL1PoEo1mlBJynaswgwhILJlxDB28QhKmYp1PBkjOCapC3KQMrnbU2RshqZ9wXIvdzR1Id/fb7yfOjhH5Rk6nuERYMzUNK73DkJl1BpZKrTPlr7eMUOVYwLKV7jRPhlZdespjsIz1h7b0GZF3XvAlnNNUKLZJr8WXJpNYcZa7USV9zzAitktqN6JxKC2Sre880e/wf4TCg3u8rC0OjLiJiH9K3i08IiwjcXWxTFKzkjS5PRVKJJB4z900YeL8WyjXryND3CmKQNAB0qUdfqXVVJ9ouKMlccKcZU7P6MeUkQP7jpWMcTwClMmoJYuTnFfDCTsllY94kD0aaHnI02A/+Vp4KKONDi3zZYMUOgnu9YSUaxt6Ck0TASWqZHVr1p1jdRb2aVj5oWE8A1oLFu++GwHiHiLimxtTP3kOx/t3hB4UkDz3w/Kih6BGA4If8Mmd2jnRjtA1OEa1EVFzinr7mlwkf3Si44BZYQbXtH/iw85mE37laj/N/rg6gOB6ZtkGDH5RyMJ4Bkyth8j9/uwszi6NUC8ZgeEXAb1kf4UX/PJjlUxLmryaaw1WphPue8wMTiVyXO8ajH58G6in8x+3YpVZ2s1ukQtonh0H8KDMKuk43cdgnj+f6VqcMW64a5831r/ocDJqjpmh7YfXUD3nwXaTEWtALL7jRANpWvcrzaUockGfWvYElPrirgMpVYhMCgGn86csIXcAMu76xSvXlnE2i/w5aYbcaWUuAjgWPV2ETa4dxFfpMuGwWPOFtCF6vlNfm5BkdWxs1Gua0yomG9MLXAqp1DeD9nLIApM+7ydf6f/AitTRXlmR2Fsf1qkwmqi5ke36k8lDbke4H/I3RrzasdkZTzF4NQQ8qyXv3gNVDi5dKL0HeAFis36l66i1ekg0XwaurgxvD12KoCBHfPktfbXfJprf2t5SLIofELimbHtcbo5ytmB4Vqit1tusNNlkzEDvn8UR/+DuYB2Ivw49HquPK/og7Az08PJfNJMG6+xdvOZ5oFW6rUWN3UQAK/65REcACOvmVpfEQcW+SHgivBFc1mtcB1zmOJdp4pIbBBkQqWzYgsyYF/yhqMLanq0XU1R2ryM633OaW4++0DVxNBxJ8arj56c7CzAfO9YCeR7yi/jnQJa07Dmzff4RUGxAIQZh25YuhrGAoPDuDXUuRt1qlSttC78p/BbA8A7vS8NqnEVASgQt3WsooSn+y5GK8ea/U7nbZWd7dOcRG1jovxPAjNjpsZ+sXcrx5mnpXpbXv/BoXPW95DoNOOv69H3eJCojjfydwFwFXVhFXKwiajHCxBIOeDBQs+KIRKeWYqOa8hhdeLamVojWFhg8Cq3EQMJ63oL5lkIB4RzMe4mdzSHHS1U26N8R6DzfACioYLa+1tld9XgIpgSLlIZF21exdkKVOEvctXPkC8JHLqcgPDzTW7Xi8x6K38xm50FButKtf/nrBTRmUORo8jYy+bkDGUCyPWHa/eKXsHTYGX/sf+oD6XpP/mkuf8d7jxWma71ibIz1YKqn5mqw9i4jSKNnu8QPeaWlShJNKzTDI6zrHuvxGeMsVb/Die1KSRiJzmVOx9F4mLgJ4fOCRnD8ya5n+YRzmroDJxpxKwsNd+hZ6ZZMwmkcMYo/4M2CE9csCU7/bOFtX/l2CqzuMPdzH1evuWgiSPngNECZyQComhaQzjzQ0nNqZVU/hYKKDVT6uPlakTQzjnIZoEopmeiJWM/xjxqlIPR86afUk+ZEH19IAbwTYt1Vsw6O9LKlb0qIgxlox7ghJ1i1Pi658n+y3Hmo/+P0EOFvARfX1OlI8yRIMIF9T4YlHOeuh5gUigTuxC1gYoOw63uiAQJzYuTX3zsmuuZiofiX24XmPFdYQ0YI49bGGCNk/n5nq0Um1ZY7MNXi25J5m3Kkj+yVnfQXBPXDFF7OxFUzxD49WmpSI8UGFCjCKbXmxAkYd7qul53LKsx3iAmRevK/oQpP4WidN0gQOt/Gh4odjBZ+YKXFw9TynkiylqxrHv9ALKPolZFIGRTJAsdAw/rltR1n4XE5nia/YSZcA7SewfZOhdhVkNDFlYSNU4LudTjauoFd47z1K99EgE1OlKgVrRGJJeZZ1sAQnpBTE3BCHuI4CEwn3usmHuxRIYpVznsQWZC479UWiqJ1bjDG54fDIxh1bRrpQDoxT9ebEAOgxhUnswtiDLxVZusdkhkTKXylaJ5SOc4lMA6k777uBdtsBdJSLBN1nizxexzQtmqGl2p7dPrdfLpn/ZwnO9cvvofmKLX+Rn2FCVW3UCpvxTlUvqfn4j0l3UX6MMDljHgQPVOUAYNTDk1EL5i5nz9LeIPuehmZLOLOGaodP6Et0hfpvW/pefTdjNy+bkCOP4IBh41qvQkYYdfb4zk8fW++YfWimLkMjt3QD6dFW4XujFTlpjABd8w/W3aa9sQdl6LFwHGCJnw6p859UjNdS36yCC62e4XmMCDOwALAA0lia58dJra3+sAWhmLe7LdCjzVEY/HNFODAZcBdKQ6N9uTSzGGOa7BtZUgHFRbg1otyv69VcoWac5yjnMDciZ3lc5ynUja5FydZBX2V4a3jlszHOKd8AZhOoHaDPrKlkBAjkcY/Te4aVF+NUZ6gG9Np3x7n6OUU8SFbQkwO3Mk0YoA3CIPX9Jtl2m+jCIVFACOy4W7m+UwHfG4vDOFvzvF8DjCFzLnTsb21HPQdhpNWJN22FhBHeyECl9n5Aa5hzkAugHmBYEh5B3834O/j5yMWPwyfWljqf9l731zhpmt2fsSqlbsRyb/NkPvBOG6krzDKEpjjQB+Xibq6eFC0OwrKA5BQQyEhQGw5noGPucj3Xb8+hqcII8AzexrXTotmY5qQq40ZKDBqDMHWWUf4QNcj3/WuhqBbIiESzuLTDjrC6XqGthdY6jENy0RJirQ611CWhPjRQNU8X4Jjwdgh8ZK3QFE2TxdtiQpDOxcD4KaVjDg00HCI/dh0XVANHbBtcxcyExc7eWrnphjlPLyAic7An35O8/asCrznfdxpVz2Id3pcL1JZLO5ACIzI73s86vJlE1t5oMa3xWFKFgh3Tp2UzIxTzeXYe1cwGZ8i+fj22zzUG86uy0dXTqI9hG6PDjnpLcy7IRKDUEEg+wcbLrpDeYdWIG7iROALp2rR/g0hr+ZkWR8VHzj1/C7nG5KK5+mh7VIiqLcEewmqSTVWaSJZeM7xxoSAMIEFTuuaaGshb78dRmYODVte8uvIL92o6k3kahHjwyXUqd2qQ4JV5zbgWJZSWNSqIAQjAAA";
