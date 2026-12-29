@@ -7777,6 +7777,10 @@ function setPieceSet(board){ shatSet = isShat(board); seirSet = !!(board && boar
 // todas las modalidades: salto de caballo (caballo, arzobispo, canciller, amazona, halcón, elefante) o salto de 2 en diagonal del fil del shatranj → "mv-leap"
 // (arco, más alto cuanto más lejos); rey, peón, shah y ferz → "mv-step" (un pasito); el resto, en línea → "mv-glide" (rueda por el suelo, con peso al detenerse).
 // dx/dy = casillas (visuales) desde el origen hasta el destino, con el signo de «de dónde viene»: dx>0 = viene de la derecha.
+function rugidoDura(mv){   // 2.613: el rugido dura lo que el vuelo del Dragón y 0,6 s más
+  const m = moveMotion("n", mv.to[1] - mv.from[1], mv.to[0] - mv.from[0]);
+  return Math.min(VUELO_MAX, Math.round((m.cls === "mv-leap" ? 480 : m.dur * 1000) * VUELO_RITMO)) * CV_VUELO_DRAGON / 1000 + .6;
+}
 function moveMotion(t, dx, dy){
   const ax = Math.abs(dx), ay = Math.abs(dy), d = Math.max(ax, ay), len = Math.hypot(dx, dy), lean = dx === 0 ? 0 : (dx > 0 ? -1 : 1);
   if((ax === 1 && ay === 2) || (ax === 2 && ay === 1) || (t === "l" && ax === 2 && ay === 2))
@@ -9927,14 +9931,15 @@ var SFX = (function(){
   function nCap(){ return ((window.SFX_AUDIO || {}).cap || []).length || 5; }   // V227: nº de golpes de espada (11)
   function preloadSamples(){ for(let i = 0, n = nCap(); i < n; i++) sample("cap", i); sample("jaque"); sample("mate"); sample("desvelo"); sample("halcon"); sample("elefante"); sample("batalla"); sample("trueno"); sample("gg_despertar"); sample("gg_vuelo"); sample("energia"); sample("investidura"); sample("cadena"), sample("cadena-paso"); ["pz_maharaja","pz_p","pz_n","pz_b","pz_r","pz_q","pz_k","pz_a","pz_c","pz_f","pz_m","enr_c","enr_l"].forEach(c => sample(c)); }
   /* Reproduce un sonido grabado en el instante t; devuelve false si no hay muestra (el llamador usa entonces el sintetizado). */
-  function play(name, idx, t, vol, send, bus){
+  function play(name, idx, t, vol, send, bus, dura){   // dura (s): corta con desvanecido
     const pr = sample(name, idx);
     if(!pr) return false;
     pr.then(b => {
       if(!b || !ctx) return;
       const src = ctx.createBufferSource(); src.buffer = b;
       const g = ctx.createGain(); g.gain.value = vol;
-      src.connect(g); out(g, send, bus); src.start(Math.max(t, ctx.currentTime));
+      src.connect(g); out(g, send, bus); const ini = Math.max(t, ctx.currentTime); src.start(ini);
+      if(dura && dura < b.duration){ g.gain.setValueAtTime(vol, ini + Math.max(0, dura - .6)); g.gain.linearRampToValueAtTime(0, ini + dura); src.stop(ini + dura); }
     });
     return true;
   }
@@ -10309,7 +10314,7 @@ var SFX = (function(){
         const cvTr = mv.variant === "covenants" && !mv.suicide && (mv.piece === "a" || (mv.piece === "k" && (mv.caps || []).some(([r, c]) => r !== mv.to[0] || c !== mv.to[1]))) && samplesOk("cv_trueno");
         if(cvTr){ if(cvQuieto()) play("cv_trueno", null, tc, 0.9, 0.1); }
         else if(cvLz){ if(cvQuieto()) play("cv_lanzas", null, tc, 0.9, 0.1); }
-        else if(cvCap && samplesOk(cvCap)) play(cvCap, null, mv.piece === "b" ? tc : t, 0.9, 0.1);
+        else if(cvCap && samplesOk(cvCap)) play(cvCap, null, mv.piece === "b" ? tc : t, 0.9, 0.1, undefined, mv.piece === "n" ? rugidoDura(mv) : 0);
         else if(mv.variant === "atomic") boomSfx(tc + 0.02);   // 2.372 · Atomic: la captura suena SOLO a explosión (sin el golpe de espada)
         else if(play("cap", capIdx, tc, 0.95, 0.08)) stone(tc, 0.3);
         else { stone(tc, 0.55); clang(tc, 1, 1500); clang(tc + 0.08, 0.65, 1880); }   // 2.368 · Atomic: la explosión (se conserva en modo ligero: es información de la partida)
@@ -13868,6 +13873,7 @@ function cvFx(pos, lastMv, nueva, rubble){
     s.style.cssText = "left:" + (cr.left - br.left - boardEl.clientLeft + (cr.width - lado) / 2) + "px;top:" + (cr.top - br.top - boardEl.clientTop + (cr.height - lado) / 2) + "px;width:" + lado + "px;height:" + lado + "px";
     sobre.appendChild(s); capa.appendChild(sobre); return s;
   };
+  boardEl.querySelectorAll(":scope > .cv-alto").forEach(e => e.remove());
   const caidas = lastMv.suicide ? [[fr, fc, pieza]] : (lastMv.caps || []);
   const rey = kingPos(pos.board, bando);
   const senescales = []; for(let r = 0; r < 8; r++) for(let c = 0; c < nc; c++) if(pos.board[r][c] === bando + "a") senescales.push([r, c]);
@@ -13915,10 +13921,11 @@ function cvFx(pos, lastMv, nueva, rubble){
           const e = vueloEase(Math.max(0, Math.min(1, (CVP.reloj() - T) / paso))); return [ax + (bx - ax) * e, ay + (by - ay) * e]; };
         if(vuelo){ vuelo.parentElement.style.zIndex = "9"; vuelo.animate([{ scale:"1" }, { scale:"1.3", offset:.45 }, { scale:"1" }], { duration:R(paso), easing:"ease-in-out" }); }
         CVP.humo(ax, ay + 26, "120,92,66", T, 8, 52, 6);   // el despegue
-        CVP.soplo(donde, Math.atan2(uy, ux), T + 100, paso - 60, () => { const [ex, ey] = donde(); return d - 40 - ((ex - ax) * ux + (ey - ay) * uy); });
+        const corto = d < 350;   // 2.613: en saltos cortos el chorro aguanta todo el vuelo y un instante más
+        CVP.soplo(donde, Math.atan2(uy, ux), T + 60, corto ? paso + 220 : paso - 60, () => { if(corto) return 90; const [ex, ey] = donde(); return d - 40 - ((ex - ax) * ux + (ey - ay) * uy); });
         let ultimo = 0;
-        CVP.emisor(T + 90, paso - 90, (e, dt) => { const [ex, ey] = donde(), av = (ex - ax) * ux + (ey - ay) * uy;
-          if(av > d - 45) return;
+        CVP.emisor(T + 90, corto ? paso + 80 : paso - 90, (e, dt) => { const [ex, ey] = donde(), av = (ex - ax) * ux + (ey - ay) * uy;
+          if(!corto && av > d - 45) return;
           for(let i = CVP.cada(e, dt, 50); i > 0; i--){ const a = Math.atan2(uy, ux) + azar(-.35, .35), v = azar(180, 380);
             CVP.llama(ex + ux * 55, ey + uy * 55, Math.cos(a) * v, Math.sin(a) * v, CVP.reloj(), azar(16, 34), azar(220, 400)); }
           if(av - ultimo > 48){ ultimo = av;   // la tierra que sobrevuela queda ardiendo
@@ -13928,6 +13935,10 @@ function cvFx(pos, lastMv, nueva, rubble){
         });
         CVP.chispas(bx, by + 20, "255,160,40", T + paso, 14, 240, 420);   // el aterrizaje
         boardQuake(R(paso));
+        const copia = victima(tr, tc, pos.board[tr][tc]);   // 2.613: al posarse, el Dragón queda por encima de las llamas
+        if(copia){ const alto = copia.parentElement; alto.classList.add("cv-alto"); alto.style.zIndex = "9"; boardEl.appendChild(alto);
+          alto.animate([{ opacity:0 }, { opacity:0, offset:paso / (paso + 1200) }, { opacity:1, offset:paso / (paso + 1200) }, { opacity:1 }], { duration:R(paso + 1200), fill:"both" });
+          setTimeout(() => alto.remove(), R(paso + 1200)); }
       }
       let lo = 0, hi = 1; for(let i = 0; i < 20; i++){ const m = (lo + hi) / 2; if(vueloEase(m) < parte) lo = m; else hi = m; }   // cuándo pasa el Dragón por encima
       golpe = Math.round(paso * lo) + 70;
