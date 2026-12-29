@@ -13931,7 +13931,7 @@ function cvFx(pos, lastMv, nueva, rubble){
       }
       let lo = 0, hi = 1; for(let i = 0; i < 20; i++){ const m = (lo + hi) / 2; if(vueloEase(m) < parte) lo = m; else hi = m; }   // cuándo pasa el Dragón por encima
       golpe = Math.round(paso * lo) + 70;
-      CVP.flamazo(x, y, T + golpe); CVP.grieta(x, y, T + golpe, 1000);
+      CVP.flamazo(x, y, T + golpe);
       SFX.cv("cv_vidrio" + (n % 4 + 1), R(golpe));   // 2.591: cada víctima del fuego se quiebra con su propio estallido
       CVP.rescoldo(x, y, "255,128,24", T + golpe + 200, 26);
       muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1) sepia(0) saturate(1)" }, { transform:"translateY(-4%) scale(1.16)", opacity:1, filter:"brightness(1.7) sepia(1) saturate(9)", offset:.3 }, { transform:"translateY(-30%) scale(.6)", opacity:0, filter:"brightness(.15) sepia(1) saturate(1)" }];
