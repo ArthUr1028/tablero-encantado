@@ -10295,7 +10295,7 @@ var SFX = (function(){
     piezas: () => piezasOn,
     investidura: safe(() => { if(ready() && samplesOk("investidura")) play("investidura", null, ctx.currentTime, 0.7, 0.05); }),
     carga: safe(cargaSfx),
-    cv: safe((nombre, ms) => { if(ready() && samplesOk(nombre)) play(nombre, null, ctx.currentTime + (ms || 0) / 1000, 0.85, 0.1); }),   // 2.578: sonidos de Covenants atados a una animación
+    cv: safe((nombre, ms, dura) => { if(ready() && samplesOk(nombre)) play(nombre, null, ctx.currentTime + (ms || 0) / 1000, 0.85, 0.1, undefined, dura || 0); }),   // 2.578: sonidos de Covenants atados a una animación
     cargaStop: safe(cargaStop),
     setPiezas: safe(b => { piezasOn = !!b; try{ localStorage.setItem(PKEY, piezasOn ? "1" : "0"); }catch(e){} return piezasOn; }),
     toggle: safe(() => {
@@ -10316,7 +10316,9 @@ var SFX = (function(){
       // 2.580 · Covenants: el Dragón aletea si solo vuela; si captura se oye únicamente su aliento
       const cvDg = mv.variant === "covenants" && mv.piece === "n" && !mv.suicide && samplesOk("cv_vuelo") && samplesOk("cv_dragon");
       const cvSac = mv.variant === "covenants" && mv.suicide && samplesOk("cv_sacrificio");   // 2.588: el sacrificio suena solo a su hechizo
-      const pz = cvSac ? play("cv_sacrificio", null, t, 0.9, 0.1) : cvDg ? !mv.capture && play("cv_vuelo", null, t, 0.9, 0.1) : !mv.castle && !mv.reveal && !!mv.piece && pieceStep(mv.piece, t, 0.9, mv.variant);   // 2.128: el enroque suena con sus tambores, no con el paso del rey
+      // 2.630 · el Arlequín que captura: risa al transformarse, paso y sonido de captura de la pieza imitada
+      const cvImita = mv.variant === "covenants" && mv.piece === "b" && !mv.suicide && !cvQuieto() && ["k", "n", "a", "r", "p"].find(t => (mv.caps || []).some(x => x[2][1] === t));
+      const pz = cvSac ? play("cv_sacrificio", null, t, 0.9, 0.1) : cvDg ? !mv.capture && play("cv_vuelo", null, t, 0.9, 0.1) : cvImita ? cvImita !== "n" && pieceStep(cvImita, t + CV_MUDA * CV_LENTO / 1000, 0.9, mv.variant) : !mv.castle && !mv.reveal && !!mv.piece && pieceStep(mv.piece, t, 0.9, mv.variant);   // 2.128: el enroque suena con sus tambores, no con el paso del rey
       if(mv.capture && !cvSac){
         const tc = pz ? t + (mv.variant === "covenants" ? 0.34 * CV_LENTO : 0.34) : t;
         const nc = nCap(); capIdx = (capIdx + 1 + Math.floor(Math.random() * (nc - 1))) % nc;   // nunca el mismo golpe dos veces seguidas
@@ -10325,8 +10327,11 @@ var SFX = (function(){
         const cvLz = mv.variant === "covenants" && mv.piece === "p" && !mv.suicide && samplesOk("cv_lanzas");   // 2.581: con animación las lanza cvFx a su tiempo
         // 2.584: trueno cuando el golpe es de los cruces (mueve el Senescal, o el Rey y lo activa); el Rey que solo desplaza suena como siempre
         const cvTr = mv.variant === "covenants" && !mv.suicide && (mv.piece === "a" || (mv.piece === "k" && (mv.caps || []).some(([r, c]) => r !== mv.to[0] || c !== mv.to[1]))) && samplesOk("cv_trueno");
-        if(mv.piece === "b" && !mv.suicide && !cvQuieto() && (mv.caps || []).some(x => x[2][1] === "n") && !(mv.caps || []).some(x => x[2][1] === "k") && samplesOk("cv_vuelo")) play("cv_vuelo", null, t + CV_MUDA * CV_LENTO / 1000, 0.9, 0.1);   // 2.627
-        if(cvTr){ if(cvQuieto()) play("cv_trueno", null, tc, 0.9, 0.1); }
+        if(cvImita){   // los sonidos de captura los lanza cvFx a su tiempo; al Rey se le captura con el golpe de siempre, al llegar
+          if(samplesOk("cv_arlequin")) play("cv_arlequin", null, t, 0.9, 0.1);
+          if(cvImita === "k") play("cap", capIdx, t + CV_MUDA * CV_LENTO / 1000 + 0.6, 0.95, 0.08);
+        }
+        else if(cvTr){ if(cvQuieto()) play("cv_trueno", null, tc, 0.9, 0.1); }
         else if(cvLz){ if(cvQuieto()) play("cv_lanzas", null, tc, 0.9, 0.1); }
         else if(cvCap && samplesOk(cvCap)) play(cvCap, null, t, 0.9, 0.1, undefined, mv.piece === "n" ? rugidoDura(mv) : 0);
         else if(mv.variant === "atomic") boomSfx(tc + 0.02);   // 2.372 · Atomic: la captura suena SOLO a explosión (sin el golpe de espada)
@@ -13948,7 +13953,7 @@ const CVP = (function(){
    · Cuando CAPTURA toma la figura de su víctima de mayor rango, se mueve con ella y recobra la suya al llegar.
    · Cuando es ÉL quien se acerca a la Hechicera rival, se queda disfrazado de Hechicera mientras dure el duelo. Si es ella quien se le acerca, no cambia.
    No se guarda nada: todo se deduce del historial de jugadas. */
-const CV_MUDA = 850;   // tiempo de escena que tarda en transformarse antes de despegar
+const CV_MUDA = 1200;   // tiempo de escena que tarda en transformarse antes de despegar
 const CV_IMP = { k:"rey", n:"dragon", a:"senescal", r:"assassin", p:"cazador", q:"hex" };
 function cvForma(prevBoard, mv){
   if(!mv || !mv.from || mv.suicide || (prevBoard[mv.from[0]][mv.from[1]] || "")[1] !== "b") return "";
@@ -14017,9 +14022,9 @@ function cvMuda(farsa){
 function cvDesvestir(farsa){
   if(!farsa || farsa.bruja) return;
   const vuelo = boardEl.querySelector(".fly-layer .fly");
-  const ms = vuelo ? parseFloat(vuelo.dataset.dur) * 1000 : CV_MUDA * CV_LENTO;
+  const ms = farsa.vuelta ? Math.round((farsa.vuelta - 350) * CV_LENTO) : vuelo ? parseFloat(vuelo.dataset.dur) * 1000 : CV_MUDA * CV_LENTO;
   setTimeout(() => { const luz = Math.round(700 * CV_LENTO);
-    cvBrillo(farsa.pieza.querySelector("svg"), luz); setTimeout(() => cvPonFigura(farsa.pieza, ""), Math.round(luz * .5)); }, Math.round(ms + 560 * CV_LENTO));
+    cvBrillo(farsa.pieza.querySelector("svg"), luz); setTimeout(() => cvPonFigura(farsa.pieza, ""), Math.round(luz * .5)); }, Math.round(ms));
 }
 // El remolino de rombos de colores de la transformación
 function cvMudaFx(x, y, t){
@@ -14114,7 +14119,7 @@ function cvFx(pos, lastMv, nueva, rubble, farsa){
     if(modo === "senescal"){   // 2.623: el Senescal (o Arlequín) y el Rey destellan, cargan y lanzan rayos que hacen estallar a la víctima
       const carga = 620, descarga = 260;
       golpe = t + carga + descarga;
-      if((tipo === "a" || tipo === "k") && !sonados.has("trueno")){ sonados.add("trueno"); SFX.cv("cv_trueno", Math.max(0, R(t + carga) - 100)); }
+      if((tipo === "a" || tipo === "k" || tipo === "b") && !sonados.has("trueno")){ sonados.add("trueno"); SFX.cv("cv_trueno", Math.max(0, R(t + carga) - 100)); }
       // 2.589: con dos Senescales, salen del que tiene a la víctima en su cruce (y del Rey)
       [...(tipo === "k" ? senescales.filter(([ar, ac]) => !cvFrozen(prev.board, ar, ac) && ((r === tr && c === ac) || (r === ar && c === tc))) : [[tr, tc]]), rey].filter(Boolean).forEach(o => { const [ox, oy] = centro(o[0], o[1]);
         CVP.rayo(ox, oy, x, y, T + t + carga, descarga + 190);
@@ -14136,6 +14141,7 @@ function cvFx(pos, lastMv, nueva, rubble, farsa){
       const d = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / d, uy = (by - ay) / d, parte = Math.min(1, ((x - ax) * ux + (y - ay) * uy) / d), paso = Math.max(llega, 260), impostor = !!farsa && farsa.forma === "n", espera = CV_ESCUPE + (impostor ? CV_MUDA : 0);   // 2.623: primero se planta, carga y escupe; después despega
       const lejos = Math.max(...caidas.map(([r, c]) => { const [vx, vy] = centro(r, c); return (vx - ax) * ux + (vy - ay) * uy; })) + 90;   // hasta dónde llega el chorro
       if(!sonados.has("aliento")){ sonados.add("aliento");
+        if(impostor) SFX.cv("cv_dragon", R(CV_MUDA), rugidoDura(lastMv) + 1);
         const bw = boardEl.clientWidth || 1, bh = boardEl.clientHeight || 1;
         const donde = () => {   // dónde va el Dragón ahora mismo (se le pregunta a la copia que vuela)
           if(vuelo && vuelo.isConnected){ const f = vuelo.getBoundingClientRect(), b0 = boardEl.getBoundingClientRect();
@@ -14203,6 +14209,7 @@ function cvFx(pos, lastMv, nueva, rubble, farsa){
       dura = 620;
     } else if(modo === "assassin"){   // 2.572: solo humo negro, que le arranca la vida a la víctima y corre tras el Assassin hasta entrar en él
       golpe = t + 520;
+      if(tipo === "b" && !sonados.has("humo")){ sonados.add("humo"); SFX.cv("cv_assassin", R(t)); }
       const nube = (px, py, o) => CVP.p(Object.assign({ k:"niebla", x:px, y:py, roce:.45, col:teñido ? (Math.random() < .7 ? "58,14,104" : "30,120,86") : Math.random() < .7 ? "8,7,9" : "44,40,46", rot:azar(0, 6), giro:azar(-2.4, 2.4) }, o));
       // la envuelve
       for(let i = 0; i < 30; i++) nube(x + azar(-34, 34), y + azar(-6, 36), { vx:azar(-55, 55), vy:-azar(15, 80), t0:T + Math.max(0, t - 140) + azar(0, 320), vida:azar(600, 1000), s0:azar(14, 26), s1:azar(40, 66), a:azar(.65, 1) });
@@ -14225,7 +14232,7 @@ function cvFx(pos, lastMv, nueva, rubble, farsa){
       let dr = Math.sign(r - tr), dc = Math.sign(c - tc); if(Math.abs(r - tr) + Math.abs(c - tc) !== 1){ dr = 0; dc = 1; }
       let ux = x - bx, uy = y - by; const m = Math.hypot(ux, uy) || 1; ux /= m; uy /= m;
       const clava = 330; golpe = t + clava + 580;
-      if(tipo === "p" && !sonados.has("lanzas")){ sonados.add("lanzas"); SFX.cv("cv_lanzas", Math.max(0, R(t + clava) - 200)); }   // 2.581
+      if((tipo === "p" || tipo === "b") && !sonados.has("lanzas")){ sonados.add("lanzas"); SFX.cv("cv_lanzas", Math.max(0, R(t + clava) - 200)); }   // 2.581
       CVP.grieta(x, y, T + t + clava, golpe - t - clava + 700);   // antes que las lanzas: queda debajo de ellas
       // cada cazador (el que movió y el que espera enfrente) empuña su lanza a un costado y se inclina hacia la presa
       [[tr, tc], [2 * r - tr, 2 * c - tc]].forEach(o => {
@@ -14277,7 +14284,8 @@ function cvFx(pos, lastMv, nueva, rubble, farsa){
   caidas.forEach(([r, c]) => { if(!rotas.has(r + "," + c)) rompe(r, c, 40); });
   if(farsa){   // 2.627: remolino al transformarse y, si no se queda de Hechicera, otro al recobrar su figura
     cvMudaFx(ax, ay, T);
-    const vuelta = farsa.forma === "n" ? Math.max(llega, 260) + CV_ESCUPE + CV_MUDA + 1750 : Math.max(llega, CV_MUDA) + 900;
+    const vuelta = Math.max(fin, farsa.forma === "n" ? Math.max(llega, 260) + CV_ESCUPE + CV_MUDA + 1750 : Math.max(llega, CV_MUDA) + 400) + 150;
+    farsa.vuelta = vuelta;
     if(!farsa.bruja) cvMudaFx(bx, by, T + vuelta - CV_MUDA * .45);
     hasta(vuelta + 500);
   }
@@ -19930,7 +19938,7 @@ function updateLiveBanner(){
 // en el banner de la partida en vivo, para poder confirmar de un vistazo que
 // AMBAS laptops corren el mismo código (GitHub Pages cachea 10 minutos y una
 // pestaña ya abierta sigue con el JS viejo hasta recargar).
-const BUILD_ID = "2.629 · 29-dic-2026 · Covenants: el impostor, todo en violeta y verde";
+const BUILD_ID = "2.630 · 29-dic-2026 · Covenants: el impostor suena como su víctima";
 (function(){ const el = document.getElementById("build-stamp"); if(el) el.textContent = "Versión del Tablero: " + BUILD_ID; })();
 /* 2.87 · El rostro de CLAUDIA (ilustración de Arthur): recorte chico para el avatar y mayor para su tarjeta del Reto. */
 window.CLAUDIA_AV = "data:image/webp;base64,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";
