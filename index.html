@@ -7797,8 +7797,7 @@ function moveMotion(t, dx, dy){
 }
 /* 2.523 · Ghosts of Avalon: la pieza que cruza llega como la esclava de Asara: al aterrizar se alza la niebla y de ella emerge. Devuelve cuándo aterriza (s), igual que flyPieces(). */
 function alCruce(span, dropped){
-  const kind = (span.getAttribute("data-fly") || "").slice(3);
-  const dt = dropped ? 0 : Math.min(VUELO_MAX, Math.round((kind === "leap" ? 480 : (parseFloat(span.style.getPropertyValue("--fdur")) || .3) * 1000) * VUELO_RITMO)) + 90;
+  const dt = dropped ? 0 : vueloMs(span) + 90;
   const gd = dt / 1000; span.classList.add("cruza", "summon", "mist"); span.style.setProperty("--gd", gd.toFixed(2) + "s");
   return gd;
 }
@@ -7808,7 +7807,7 @@ function applyMotion(span, t, dx, dy, dropped, dark){
   span.classList.add(m.cls);
   span.style.setProperty("--fdur", m.dur + "s"); span.style.setProperty("--tilt", m.tilt + "deg");
   if(m.alt) span.style.setProperty("--alt", m.alt + "%");
-  if(dark) span.classList.add("slide");   // Dark Chess: sigue el movimiento por CSS (la pieza real se anima); fuera de Dark la pieza real NO se desliza: la lleva flyPieces()
+  if(dark){ span.style.setProperty("--fdur", (Math.round(Math.min(VUELO_MAX, m.dur * 1000 * VUELO_RITMO) * CV_LENTO) / 1000).toFixed(3) + "s"); span.classList.add("slide"); }   // Dark Chess: sigue el movimiento por CSS (la pieza real se anima); fuera de Dark la pieza real NO se desliza: la lleva flyPieces()
   else span.setAttribute("data-fly", m.cls);
 }
 // 2.507 · Curva continua del vuelo (como la de la Gárgola, ggVolar, pero con menos arranque y frenada: la de ella, cubic-bezier(.45,.05,.35,1), en 0,5 s deja la pieza casi quieta la mitad del tiempo) aplicada al recorrido ENTERO, no por tramos.
@@ -7831,6 +7830,15 @@ function vueloMarcos(dx, dy, alto, tilt, dt){
 }
 // 2.294: el vuelo de La Senda en la partida. Por cada pieza que acaba de moverse (clase .slide + mv-*), una copia suspendida sobre el tablero recorre el camino con
 // su arco/rodado/pasito y una sombra aparte que viaja por el suelo; la pieza real se oculta (.fly-on) hasta que aterriza. No se usa en Dark Chess ni con «reducir movimiento».
+/* 2.643 · El ritmo de Covenants en TODAS las variantes. Una sola cuenta de cuánto dura el vuelo de una pieza (ms), para que el vuelo,
+   la captura, el espadazo y el mate vayan a la par. El Dragón de Covenants sigue más lento. */
+function vueloMs(span){
+  const kind = (span.getAttribute("data-fly") || "").slice(3);
+  return Math.round(Math.min(VUELO_MAX, Math.round((kind === "leap" ? 480 : (parseFloat(span.style.getPropertyValue("--fdur")) || .3) * 1000) * VUELO_RITMO))
+    * (cvSet && span.querySelector('use[href="#cv-dragon"]') ? CV_VUELO_DRAGON : CV_LENTO) * (span.classList.contains("cv-farsa") ? 1.45 : 1));
+}
+const CV_CONTACTO = .7;   // momento del vuelo (fracción) en que la atacante ya toca a la víctima
+const golpeEspera = new Map();   // semilla de los trozos → s que la víctima sigue en pie (un segundo render() la encuentra igual)
 function flyPieces(){
   if(LITE.isOn()){ try{ boardEl.querySelectorAll(".piece[data-fly]").forEach(r => r.removeAttribute("data-fly")); }catch(e){} return; }
   try{
@@ -7844,8 +7852,7 @@ function flyPieces(){
       const fdx = parseFloat(real.style.getPropertyValue("--fdx")) || 0, fdy = parseFloat(real.style.getPropertyValue("--fdy")) || 0;
       if(!sr.width || !(fdx || fdy)) return;
       const bw = cr.width, dx = fdx * bw, dy = fdy * cr.height, len = Math.hypot(fdx, fdy), inc = (dx === 0 ? 0 : (dx > 0 ? -1 : 1));
-      const dt = Math.round(Math.min(VUELO_MAX, Math.round((kind === "leap" ? 480 : (parseFloat(real.style.getPropertyValue("--fdur")) || .3) * 1000) * VUELO_RITMO))
-        * (!cvSet ? 1 : real.querySelector('use[href="#cv-dragon"]') ? CV_VUELO_DRAGON : CV_LENTO) * (real.classList.contains("cv-farsa") ? 1.45 : 1));
+      real.setAttribute("data-fly", "mv-" + kind); const dt = vueloMs(real); real.removeAttribute("data-fly");
       const fly = real.cloneNode(true);
       fly.className = real.className.replace(/\b(slide|mv-\w+|cruza|summon|mist)\b/g, "").replace(/\s+/g, " ").trim() + " fly"; if(real.classList.contains("cruza")) fly.classList.toggle("espejo");   // 2.522: vuela con el aspecto del mundo de donde sale fly.removeAttribute("style"); fly.removeAttribute("data-fly");
       const left = sr.left - br.left - boardEl.clientLeft, top = sr.top - br.top - boardEl.clientTop;
@@ -10315,7 +10322,7 @@ var SFX = (function(){
       const cvImita = mv.variant === "covenants" && mv.piece === "b" && !mv.suicide && !cvQuieto() && ["k", "n", "a", "r", "p"].find(t => (mv.caps || []).some(x => x[2][1] === t));
       const pz = cvSac ? play("cv_sacrificio", null, t, 0.9, 0.1) : cvDg ? !mv.capture && play("cv_vuelo", null, t, 0.9, 0.1) : cvImita ? cvImita !== "n" && pieceStep(cvImita, t + CV_MUDA * CV_LENTO / 1000, 0.9, mv.variant) : !mv.castle && !mv.reveal && !!mv.piece && pieceStep(mv.piece, t, 0.9, mv.variant);   // 2.128: el enroque suena con sus tambores, no con el paso del rey
       if(mv.capture && !cvSac){
-        const tc = pz ? t + (mv.variant === "covenants" ? 0.34 * CV_LENTO : 0.34) : t;
+        const tc = mv.golpe ? t + mv.golpe : pz ? t + 0.34 * CV_LENTO : t;
         const nc = nCap(); capIdx = (capIdx + 1 + Math.floor(Math.random() * (nc - 1))) % nc;   // nunca el mismo golpe dos veces seguidas
         // 2.579 · Covenants: sonido propio de captura (en lugar del espadazo). El aliento acompaña el vuelo del Dragón; la risa llega con el golpe
         const cvCap = mv.variant === "covenants" && !mv.suicide && { b:"cv_arlequin", n:"cv_dragon", r:"cv_assassin" }[mv.piece];
@@ -12327,7 +12334,7 @@ function rubbleFrags(m, ply, nCols, ov){   // 2.409: ov = otra pieza destruida p
       if(dist < .34){ const a = dist > .03 ? Math.atan2(dv, du) : R(0, Math.PI * 2); u = clamp(.5 + Math.cos(a) * .37, .17, .83); v = clamp(.5 + Math.sin(a) * .37, .2, .82); }
     }
     return { id: seed + ":" + i, seed, ply, k, color, type, sh, r, c, u, v, r0, c0,
-      espera: ov ? ov.espera : cvEspera.get(seed) || 0, cv: !!(m.golpe || m.suicide), rot: R(-160, 160), talla: R(K.talla[0], K.talla[1]), dur: R(K.dur[0], K.dur[1]),
+      espera: (ov ? ov.espera : cvEspera.get(seed) || 0) + (golpeEspera.get(seed) || 0), cv: !!(m.golpe || m.suicide), rot: R(-160, 160), talla: R(K.talla[0], K.talla[1]), dur: R(K.dur[0], K.dur[1]),
       giro: R(K.giro[0], K.giro[1]) * (Math.cos(ang) < 0 ? -1 : 1),
       vida: K.vida ? Math.floor(R(K.vida[0], K.vida[1] + 1)) : Infinity };
   });
@@ -12923,7 +12930,8 @@ function spawnShatter(frags, rows, cols, dest){   // 2.418: dest = { el, pinta }
     let fin = 0;
     const enteras = new Set();
     frags.forEach(f => {   // Atomic: la pieza vecina sigue en pie hasta que la alcanza la onda
-      if(!f.espera || f.desvelo || f.cv || enteras.has(f.seed)) return;   // en el Desvelo la figura entera ya la pinta tqDesveloFx enteras.add(f.seed);
+      if(!f.espera || f.desvelo || f.cv || enteras.has(f.seed)) return;   // en el Desvelo la figura entera ya la pinta tqDesveloFx
+      enteras.add(f.seed);   // 2.643: una sola figura por víctima (antes se apilaba una por cada trozo)
       const e = document.createElement("div"); e.className = "rb-entera";
       e.style.left = (cols.indexOf(f.c0) / nCols * 100) + "%"; e.style.top = (rows.indexOf(f.r0) / 8 * 100) + "%"; e.style.width = (100 / nCols) + "%"; e.style.height = "12.5%";
       e.innerHTML = '<span class="piece ' + f.color + (FAIRY[f.type] ? " fairy" : "") + '">' + pieceMarkup(f.type) + "</span>";
@@ -12975,7 +12983,7 @@ function spawnDust(frags, rows, cols){
     });
   }catch(e){}
 }
-function spawnCrumble(ri, ci, nCols, victim, slow, wave, dir){   // 2.375: dir = {x, y} (casillas, en pantalla) de la jugada que capturó: los pedazos salen despedidos en esa dirección, como empujados por el golpe   // 2.374: wave = {dc, dr} (casillas respecto al epicentro de Atomic): cada pedazo se rompe cuando el frente de la onda expansiva lo alcanza y sale despedido hacia fuera   // 2.369: slow = factor de lentitud (Atomic: las piezas salen despedidas por la explosión, más lejos y más despacio)
+function spawnCrumble(ri, ci, nCols, victim, slow, wave, dir, golpe){   // 2.375: dir = {x, y} (casillas, en pantalla) de la jugada que capturó: los pedazos salen despedidos en esa dirección, como empujados por el golpe   // 2.374: wave = {dc, dr} (casillas respecto al epicentro de Atomic): cada pedazo se rompe cuando el frente de la onda expansiva lo alcanza y sale despedido hacia fuera   // 2.369: slow = factor de lentitud (Atomic: las piezas salen despedidas por la explosión, más lejos y más despacio)
   if(LITE.isOn()) return;
   const f = slow || 1;
   try{
@@ -13021,8 +13029,9 @@ function spawnCrumble(ri, ci, nCols, victim, slow, wave, dir){   // 2.375: dir =
     }
     if(wave && (wave.dc || wave.dr)) html += '<i class="hit"></i>';   // destello del paso del frente (no en el epicentro, donde ya está el estallido)
     g.innerHTML = html;
+    if(golpe) g.querySelectorAll(".frag").forEach(e => e.style.setProperty("--dl", (parseFloat(e.style.getPropertyValue("--dl")) + golpe / 1000).toFixed(3) + "s"));   // 2.643: entera hasta que llega la atacante
     crumbLayer().appendChild(g);
-    setTimeout(() => { try{ g.remove(); }catch(e){} }, wave ? (atomWaveAt(Math.hypot(wave.dc, wave.dr) + .8) + 1.5) * 1000 : dir ? 1800 : 1600 * f + 300);
+    setTimeout(() => { try{ g.remove(); }catch(e){} }, (golpe || 0) + (wave ? (atomWaveAt(Math.hypot(wave.dc, wave.dr) + .8) + 1.5) * 1000 : dir ? 1800 : 1600 * f + 300));
   }catch(e){}
 }
 /* V260 · Seirawan: efecto de convocatoria sobre la casilla donde aparece la pieza de la reserva (ver CSS .gatefx). */
@@ -14642,6 +14651,21 @@ function render(){
   if(crumbLayerEl){   // al retroceder, empezar otra partida o apagar las huellas, no queda nada volando
     crumbLayerEl.querySelectorAll(".huella").forEach(g => { if(!rubble || (!animFrom && !rubble.nuevos.some(f => String(f.seed) === g.dataset.seed))) g.remove(); });
   }
+  // 2.643 · si esta jugada capturó y la atacante va a deslizarse a la vista, todo lo de la captura espera a que llegue (Covenants ya lo hace con sus propias escenas)
+  let golpe = 0, llegada = 0;
+  (() => {
+    if(!animFrom || !lastMv || !lastMv.to || slideSkipFly || pos.board.cv || LITE.isOn() || rbQuieto()) return;
+    if(!seen(animFrom[0], animFrom[1])) return;
+    const m = moveMotion((pos.board[lastMv.to[0]][lastMv.to[1]] || "  ")[1], cols.indexOf(animFrom[1]) - cols.indexOf(lastMv.to[1]), rows.indexOf(animFrom[0]) - rows.indexOf(lastMv.to[0]));
+    if(!pos.board[lastMv.to[0]][lastMv.to[1]]) return;   // Atomic: la atacante estalla, no hay vuelo que esperar
+    llegada = Math.round((m.cls === "mv-leap" ? Math.min(VUELO_MAX, 480 * VUELO_RITMO) : Math.min(VUELO_MAX, m.dur * 1000 * VUELO_RITMO)) * CV_LENTO);
+    if(lastMv.capture) golpe = Math.round(llegada * CV_CONTACTO);
+  })();
+  if(rubble && animFrom){   // los trozos grandes y chicos comparten semilla: se ajusta a todos lo mismo
+    const propios = rubble.nuevos.filter(f => !f.desvelo && !f.cv), dif = new Map();
+    propios.forEach(f => { if(!dif.has(f.seed)) dif.set(f.seed, golpe / 1000 - (golpeEspera.get(f.seed) || 0)); });
+    propios.forEach(f => { f.espera += dif.get(f.seed); golpeEspera.set(f.seed, golpe / 1000); });
+  }
   if(rubble && animFrom && !(pos.board.cv && !cvQuieto())){   // 2.409 · en Dark solo vuelan y se deshacen los trozos que caen en casillas a tu alcance
     spawnShatter(rubble.nuevos.filter(f => seen(f.r, f.c)), rows, cols); spawnDust(rubble.polvo.filter(f => seen(f.r, f.c)), rows, cols); }
   for(let ri=0; ri<8; ri++){
@@ -14692,7 +14716,7 @@ function render(){
       if(animFrom && lastMv && lastMv.capture){
         const vr = lastMv.ep ? lastMv.from[0] : lastMv.to[0], vc = lastMv.to[1];
         if(lastMv.caps ? !!caidaCv : (r === vr && c === vc)){
-          if(!(pos.board.cv && !cvQuieto())) boardQuake(40);   // 2.112: sacudida en TODA captura (aunque la casilla quede en niebla, como el sonido); un instante tras el golpe de piedra
+          if(!(pos.board.cv && !cvQuieto())) boardQuake(40 + golpe);   // 2.112: sacudida en TODA captura (aunque la casilla quede en niebla, como el sonido); un instante tras el golpe de piedra
           // 2.376: (la marca lastMv.hidden nunca se ponía: ahora se decide por el color de la víctima) // 2.196: la pieza TUYA capturada en Dark se rompe aunque su casilla no esté protegida (queda en la niebla: la pieza enemiga que capturó no se muestra).
           // 2.375: la dirección del golpe = de la casilla de origen a la de destino de la pieza que captura (en pantalla, con el tablero girado). En Dark también (pista indirecta).
           let shotDir = null;
@@ -14701,7 +14725,7 @@ function render(){
             if(sx || sy) shotDir = { x: sx, y: sy };
           }
           if(rubble && !rbQuieto() && (!fogV || seen(r, c))){ /* 2.407: con huellas, la pieza se rompe en spawnShatter() y sus trozos son los que se quedan */ }
-          else if(seen(r, c) || (fogV && lastMv.capture[0] === fogV)) spawnCrumble(ri, ci, nCols, caidaCv ? caidaCv[2] : lastMv.capture, pos.board.atom ? 2 : 1, pos.board.atom && atomBlast ? { dc: ci - atomBlast.ec, dr: ri - atomBlast.er } : null, shotDir);
+          else if(seen(r, c) || (fogV && lastMv.capture[0] === fogV)) spawnCrumble(ri, ci, nCols, caidaCv ? caidaCv[2] : lastMv.capture, pos.board.atom ? 2 : 1, pos.board.atom && atomBlast ? { dc: ci - atomBlast.ec, dr: ri - atomBlast.er } : null, shotDir, golpe);
         }
       }
 
@@ -14887,17 +14911,19 @@ function render(){
   animFrom = null; slideSkipFly = false;
   try{ ggPintar(pos, sfxAnim ? lastMv : null); }catch(e){ console.error(e); }   // 2.496
   const vuelo = vigil && sfxAnim && ggVuelo ? Math.max(0, ggVuelo.fin - Date.now() - 900) : 0;   // en la Vigilia todo espera a que la piedra se pose
+  const tarda = vuelo || (sfxAnim ? llegada : 0);   // 2.643
   const mateMarco = rubble && mateSq && !vis && (oc === "checkmate" || vigil) ? { ri:rows.indexOf(mateSq[0]), ci:cols.indexOf(mateSq[1]) } : null;
   if(rubble && mateSq && !vis && (vigil || (oc === "checkmate" && reyAcorralado(pos)))){
     const parte = () => { try{ const rc = boardEl.querySelector(".cell.mate-king"); reyAgrietado(rc && rc.querySelector(":scope > .piece"), sfxAnim); if(rc && rc.querySelector(".rey-roto")) rc.classList.remove("check"); }catch(e){ console.error(e); } };
-    if(vuelo){ const linea = L(), cur = linea.cursor; setTimeout(() => { if(L() === linea && linea.cursor === cur) parte(); }, vuelo); }
+    if(tarda){ const linea = L(), cur = linea.cursor; setTimeout(() => { if(L() === linea && linea.cursor === cur) parte(); }, tarda); }
     else parte();
   }
   try{ MARCO.update(rubble ? { rows, cols, mate:mateMarco, anim:sfxAnim } : null); }catch(e){ console.error(e); }
   if(sfxAnim && mateSq && !vis){
-    try{ MATE.start(pos, liveGame ? liveGame.myColor : finView ? finView.color : vsMachine ? machineHumanColor : null, (mateMarco ? 1000 : 0) + vuelo); }catch(e){ console.error(e); }
+    try{ MATE.start(pos, liveGame ? liveGame.myColor : finView ? finView.color : vsMachine ? machineHumanColor : null, (mateMarco ? 1000 : 0) + tarda); }catch(e){ console.error(e); }
   } else if(MATE.active() && !mateSq) MATE.end(true);
-  try{ sfxOnRender(vuelo ? Object.assign({}, lastMv, { espera: vuelo / 1000 }) : lastMv || darkStepMv(), oc, sfxAnim); }catch(e){}
+  // en la niebla el espadazo no espera: su retraso delataría cuánto avanzó la pieza
+  try{ sfxOnRender(lastMv && (tarda || golpe) ? Object.assign({}, lastMv, { espera: tarda / 1000, golpe: vis ? 0 : golpe / 1000 }) : lastMv || darkStepMv(), oc, sfxAnim); }catch(e){}
   try{ hapEndWatch(); }catch(e){}   // 2.129   // 2.110: en Dark en línea la jugada oculta del rival también suena
   syncPieceSize();
   let farsa = null;
@@ -20033,7 +20059,7 @@ function updateLiveBanner(){
 // en el banner de la partida en vivo, para poder confirmar de un vistazo que
 // AMBAS laptops corren el mismo código (GitHub Pages cachea 10 minutos y una
 // pestaña ya abierta sigue con el JS viejo hasta recargar).
-const BUILD_ID = "2.642 · 29-dic-2026 · Covenants: llamas y flamazo fundidos en un solo fuego";
+const BUILD_ID = "2.643 · 30-dic-2026 · El ritmo de Covenants en todas las variantes";
 (function(){ const el = document.getElementById("build-stamp"); if(el) el.textContent = "Versión del Tablero: " + BUILD_ID; })();
 /* 2.87 · El rostro de CLAUDIA (ilustración de Arthur): recorte chico para el avatar y mayor para su tarjeta del Reto. */
 window.CLAUDIA_AV = "data:image/webp;base64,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";

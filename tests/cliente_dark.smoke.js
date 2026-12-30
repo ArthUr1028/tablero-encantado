@@ -570,7 +570,7 @@ const ok = (c, msg) => { console.log((c ? "  ok   " : "  FALLA ") + msg); if (!c
     liveGame = null; persistFrozen = false;
     newGame("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1"); render();
     const mv = legalMoves(liveState()).find(m => sameSq(m.from, [4,4]) && sameSq(m.to, [3,3]));
-    commitMove(mv); await new Promise(r => setTimeout(r, 150));
+    commitMove(mv); await new Promise(r => setTimeout(r, 650));   // 2.643: la sacudida llega con el golpe, al alcanzar la atacante a la víctima
     const hit = boardEl.classList.contains("quake");
     await new Promise(r => setTimeout(r, 600));
     return { hit, apagada: !boardEl.classList.contains("quake") };
