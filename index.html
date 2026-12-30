@@ -13808,21 +13808,18 @@ const CVP = (function(){
       const dx = px - x0, dy = py - y0, largo = Math.hypot(dx, dy), ux = dx / (largo || 1), uy = dy / (largo || 1);
       const sobra = Math.max(0, ms - viaje) / arde, ancho = (1 - sobra * sobra) * (ms < viaje ? 1 : 1 + .35 * Math.exp(-(ms - viaje) / 90));
       if(largo < 6 || ancho <= .02 || ux * Math.cos(mira) + uy * Math.sin(mira) < 0) return;   // si ya la rebasó, no escupe hacia atrás
-      // 2.635: en vez de cintas de color plano, jirones que viajan de la boca a la punta, abriéndose y enfriándose
-      const pal = farsa ? "alma" : undefined, ang = Math.atan2(dy, dx), N = Math.min(52, Math.max(8, Math.ceil(largo / 9))), jirones = [];
-      for(let i = 0; i < N; i++){ const h = (i * .618034 + fase) % 1, f = (i / N + ms / 300) % 1, d = f * largo;
-        const o = Math.sin(d / 29 - ms / 41 + h * 6.3) * (1 + 19 * f) + (h - .5) * 58 * f * f + Math.sin(d / 13 - ms / 23 + i) * 7 * f;
-        jirones.push({ f, h, i, x:x0 + ux * d - uy * o, y:y0 + uy * d + ux * o }); }
-      jirones.sort((a, b) => b.f - a.f);
-      for(const j of jirones) bocanada(j.x, j.y, (7 + 34 * j.f * (.55 + .9 * j.h)) * ancho, .1 + .66 * j.f + .14 * j.h, Math.min(1, ancho), j.i % 3, ang + (j.h - .5) * .5, 2.1 - .8 * j.f, pal);
-      cx.save(); cx.translate(x0, y0); cx.rotate(ang); cx.globalCompositeOperation = "lighter";   // corazón blanco, blando, junto a las fauces
-      cx.globalAlpha = .75 * Math.min(1, ancho); cx.drawImage(sprite(farsa ? "176,120,255" : "255,196,80"), -8, -13 * ancho, largo * .66, 26 * ancho);
-      cx.globalAlpha = .9 * Math.min(1, ancho); cx.drawImage(sprite(farsa ? "236,222,255" : "255,246,214"), -5, -6 * ancho, largo * .4, 12 * ancho);
+      // 2.640: la lengua es un solo cuerpo fluido (ver aliento), con un resplandor suave encima
+      const pal = farsa ? "alma" : undefined, ang = Math.atan2(dy, dx), tex = aliento(ms, fase, pal), L2 = largo * 1.14, alto = 118 * ancho, a = Math.min(1, ancho);
+      cx.save(); cx.translate(x0, y0); cx.rotate(ang);
+      cx.globalCompositeOperation = "lighter"; cx.globalAlpha = .2 * a; cx.drawImage(sprite(farsa ? "120,50,230" : "255,100,10"), -30, -alto * .75, L2 + 60, alto * 1.5);
+      cx.globalCompositeOperation = "source-over"; cx.globalAlpha = a; cx.drawImage(tex, -6, -alto / 2, L2, alto);
+      cx.globalCompositeOperation = "lighter"; cx.globalAlpha = .22 * a; cx.drawImage(tex, -6, -alto * .34, L2 * .86, alto * .68);
+      cx.globalAlpha = .7 * a; cx.drawImage(sprite(farsa ? "230,214,255" : "255,238,190"), -10, -11 * ancho, Math.min(90, largo * .5), 22 * ancho);
       cx.restore();
     } });
     emisor(t0 + carga, viaje + arde * .6, (e, dt) => {
       const [x0, y0] = boca(), dx = px - x0, dy = py - y0, largo = Math.hypot(dx, dy) || 1, ux = dx / largo, uy = dy / largo;
-      for(let i = cada(e, dt, 130); i > 0; i--){ const d = azar(largo * .2, largo), abre = 6 + 22 * d / largo; llama(x0 + ux * d + azar(-abre, abre), y0 + uy * d + azar(-abre, abre), azar(-70, 70), azar(-150, -30), reloj(), azar(9, 25), azar(240, 520), farsa ? "alma" : undefined); }
+      for(let i = cada(e, dt, 20); i > 0; i--){ const d = azar(largo * .2, largo), abre = 6 + 22 * d / largo; llama(x0 + ux * d + azar(-abre, abre), y0 + uy * d + azar(-abre, abre), azar(-70, 70), azar(-150, -30), reloj(), azar(9, 25), azar(240, 520), farsa ? "alma" : undefined); }
       if(reloj() < t0 + carga + viaje){ llama(px, py, -ux * 60, -uy * 60 - 30, reloj(), azar(30, 42), 260, farsa ? "alma" : undefined); chispas(px, py, farsa ? "120,255,180" : "255,200,70", reloj(), 2, 240, 420); }
     });
   }
@@ -13837,23 +13834,80 @@ const CVP = (function(){
       g.fillStyle = d; g.fillRect(x - t, y - t, t * 2, t * 2); }
     return s;
   }
-  const CALOR = [[0, "255,244,196"], [.2, "255,190,48"], [.42, "250,108,12"], [.66, "188,42,8"], [.86, "74,34,24"]];
-  const ALMA = [[0, "240,228,255"], [.2, "190,136,255"], [.42, "140,62,232"], [.66, "84,28,166"], [.86, "36,18,60"]];   // 2.635: fuego del impostor
-  function bocanada(x, y, tam, u, alfa, v, rot, estira, pal){   // un jirón de fuego de edad u (0 nace, 1 se apaga)
-    const C = pal === "alma" ? ALMA : CALOR; let i = C.length - 1; while(C[i][0] > u) i--;
-    const sig = C[Math.min(i + 1, C.length - 1)], m = sig[0] > C[i][0] ? (u - C[i][0]) / (sig[0] - C[i][0]) : 0;
-    const a = Math.max(0, Math.min(1, alfa * Math.min(1, u * 9) * (u < .55 ? 1 : (1 - u) / .45)));
-    if(a <= .02) return;
-    cx.save(); cx.translate(x, y); cx.rotate(rot); if(estira) cx.scale(estira, 1 / Math.sqrt(estira)); cx.globalCompositeOperation = "source-over";
-    cx.globalAlpha = a * (1 - m); cx.drawImage(gas(C[i][1], v), -tam, -tam, tam * 2, tam * 2);
-    if(m > .02){ cx.globalAlpha = a * m; cx.drawImage(gas(sig[1], v), -tam, -tam, tam * 2, tam * 2); }
-    if(u < .42){ cx.globalCompositeOperation = "lighter"; cx.globalAlpha = a * (1 - u / .42) * .75; cx.drawImage(gas(pal === "alma" ? "150,90,255" : "255,150,40", v), -tam * .7, -tam * .7, tam * 1.4, tam * 1.4); }
+  // 2.640 · fuego fluido: se calcula por píxel con ruido que corre y se deforma; núcleo brillante, bordes que se deshacen
+  const AZAR2 = new Float32Array(65536); for(let i = 0; i < 65536; i++) AZAR2[i] = Math.random();
+  function ruido(x, y, py){   // ruido suave 2D; py = periodo vertical (para ciclos sin costura)
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const y0 = (py ? ((yi % py) + py) % py : yi & 255), y1 = (py ? (((yi + 1) % py) + py) % py : (yi + 1) & 255), x0 = xi & 255, x1 = (xi + 1) & 255;
+    const a = AZAR2[(y0 << 8) | x0], b = AZAR2[(y0 << 8) | x1], c = AZAR2[(y1 << 8) | x0], d = AZAR2[(y1 << 8) | x1];
+    return a + (b - a) * u + (c - a + (a - b - c + d) * u) * v;
+  }
+  const RAMPAS = {   // temperatura → r, g, b, opacidad
+    fuego:[[0,40,8,4,0],[.1,70,14,6,.16],[.26,168,28,4,.62],[.45,238,82,6,.88],[.63,255,152,20,.96],[.8,255,214,82,1],[1,255,252,226,1]],
+    alma:[[0,20,6,40,0],[.1,36,12,70,.18],[.26,76,22,160,.64],[.45,122,48,226,.88],[.63,168,100,252,.96],[.8,212,172,255,1],[1,250,244,255,1]] };
+  const tablas = {};
+  function tabla(pal){
+    const k = pal === "alma" ? "alma" : "fuego"; let t = tablas[k]; if(t) return t;
+    t = tablas[k] = new Uint8ClampedArray(1024); const R = RAMPAS[k];
+    for(let i = 0; i < 256; i++){ const h = i / 255; let n = 0; while(n < R.length - 2 && h > R[n + 1][0]) n++;
+      const a = R[n], b = R[n + 1], m = (h - a[0]) / (b[0] - a[0]);
+      for(let c = 0; c < 4; c++) t[i * 4 + c] = (a[c + 1] + (b[c + 1] - a[c + 1]) * m) * (c === 3 ? 255 : 1); }
+    return t;
+  }
+  function paño(w, h){ const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); return { c, g, img:g.createImageData(w, h) }; }
+  const pinta1 = (d, o, T, calor) => { const n = (calor <= 0 ? 0 : calor >= 1 ? 255 : calor * 255 | 0) * 4; d[o] = T[n]; d[o + 1] = T[n + 1]; d[o + 2] = T[n + 2]; d[o + 3] = T[n + 3]; };
+  let paño_chorro = null;
+  function aliento(ms, semilla, pal){   // la lengua del Dragón: boca a la izquierda, punta a la derecha
+    const W2 = 200, H2 = 72; if(!paño_chorro) paño_chorro = paño(W2, H2);
+    const { c, g, img } = paño_chorro, d = img.data, T = tabla(pal), t = ms / 1000;
+    for(let x = 0; x < W2; x++){
+      const u = x / (W2 - 1), ancho = .1 + .72 * Math.pow(u, .85), punta = u < .52 ? 1 : Math.max(0, 1 - (u - .52) / .48), nace = Math.min(1, u * 22 + .25);
+      for(let y = 0; y < H2; y++){
+        let v = y / (H2 - 1) * 2 - 1;
+        v += (ruido(u * 5 - t * 6.5 + semilla, y * .045 + t * .9) - .5) * (.12 + .75 * u);   // el aire la retuerce
+        const n = ruido(u * 9 - t * 11, v * 4.2 + semilla) * .62 + ruido(u * 21 - t * 19 + 40, v * 9 + 7) * .38;
+        const q = Math.abs(v) / ancho;
+        let calor = (1.04 - q * q) * (1 - .46 * u) + (n - .5) * (.75 + 1.4 * u);
+        if(q < .55 && u < .72){ const nucleo = (1 - q / .55) * (1 - u / .72); calor += nucleo * nucleo * .34; }
+        calor *= nace * Math.max(0, Math.min(1, (1 - Math.abs(y / (H2 - 1) * 2 - 1)) * 5));
+        const o = (y * W2 + x) * 4; pinta1(d, o, T, calor);
+        if(punta < 1) d[o + 3] *= Math.max(0, Math.min(1, punta * punta + (n - .5) * 2.2 * punta));   // la punta se deshilacha, sin corte
+      }
+    }
+    g.putImageData(img, 0, 0); return c;
+  }
+  const NF = 24, lenguas = {};
+  function lengua(pal, i){   // 24 cuadros en ciclo de una llama suelta que sube
+    const k = pal === "alma" ? "alma" : "fuego"; let L = lenguas[k];
+    if(!L){ L = lenguas[k] = []; const T = tabla(k), W2 = 48, H2 = 72;
+      for(let f = 0; f < NF; f++){ const { c, g, img } = paño(W2, H2), d = img.data, sube = f / NF * 6;
+        for(let y = 0; y < H2; y++){ const h = 1 - y / (H2 - 1);   // 0 base, 1 punta
+          for(let x = 0; x < W2; x++){
+            let v = x / (W2 - 1) * 2 - 1; v += (ruido(v * 1.6 + 9, h * 3 - sube / 2, 3) - .5) * h * 1.1;
+            const n = ruido(v * 3.2 + 21, h * 6 - sube, 6) * .65 + ruido(v * 7 + 3, h * 12 - sube * 2, 12) * .35;
+            const ancho = .74 * Math.sqrt(Math.min(1, h * 4 + .12)) * (1 - h * .72), q = Math.abs(v) / ancho;
+            const borde = Math.max(0, Math.min(1, (1 - Math.abs(x / (W2 - 1) * 2 - 1)) * 4)) * Math.min(1, h * 7) * Math.min(1, (1 - h) * 4);
+            pinta1(d, (y * W2 + x) * 4, T, ((1.05 - q * q) * (1 - .55 * h) + (n - .5) * (.35 + 1.2 * h)) * borde);
+          } }
+        g.putImageData(img, 0, 0); L.push(c); }
+    }
+    return L[((i % NF) + NF) % NF];
+  }
+  function pintaLengua(x, y, tam, rot, alfa, cuadro, pal, fase){   // con fundido entre cuadros: fluye sin saltos
+    if(alfa <= .02 || tam <= .5) return;
+    const i = Math.floor(cuadro), m = cuadro - i, k = fase || 0, w = tam * (1.6 + .2 * k % 1.1), h = tam * (2.4 + (k * 1.7) % 1.2);
+    if(imp) pal = "alma";   // todo lo que arde por el impostor es violeta
+    cx.save(); cx.translate(x, y); cx.rotate(rot); if(k > 3.15) cx.scale(-1, 1);
+    cx.globalCompositeOperation = "source-over";
+    cx.globalAlpha = alfa * (1 - m * .5); cx.drawImage(lengua(pal, i), -w / 2, -h * .7, w, h);
+    cx.globalAlpha = alfa * m; cx.drawImage(lengua(pal, i + 1), -w / 2, -h * .7, w, h);
+    cx.globalCompositeOperation = "lighter"; cx.globalAlpha = alfa * .28; cx.drawImage(lengua(pal, i), -w * .34, -h * .5, w * .68, h * .68);
     cx.restore();
   }
   // lumbre: jirón suelto que sube y se enfría (la tierra que queda ardiendo)
   function lumbre(x, y, t0, tam, vida){
     const v = Math.floor(azar(0, 3)), rot = azar(0, 6.3), giro = azar(-2.4, 2.4), dx = azar(-16, 16), sube = azar(30, 62), f = azar(0, 6.3);
-    p({ k:"obj", t0, vida, x, y, pinta(u){ bocanada(x + dx * u + Math.sin(u * 7 + f) * 6, y - sube * u, tam * (.55 + .7 * u) * (1 - .35 * u * u), .12 + .88 * u, .95, v, rot + giro * u); } });
+    p({ k:"obj", t0, vida, x, y, pinta(u){ pintaLengua(x + dx * u + Math.sin(u * 7 + f) * 6, y - sube * u, tam * (.6 + .6 * u) * (1 - .45 * u * u), Math.sin(u * 5 + f) * .25, Math.min(1, u * 7) * (1 - u * u), u * vida / 60 + f * 4, undefined, f); } });
   }
   // ---- bucle ----
   function dibuja(q, u, t){
@@ -13882,7 +13936,7 @@ const CVP = (function(){
       cx.beginPath(); cx.moveTo(q.x, q.y); cx.lineTo(lx, ly); cx.stroke();
       cx.globalCompositeOperation = "lighter"; cx.strokeStyle = "rgb(255,250,225)"; cx.lineWidth = s * .45; cx.stroke();
     } else if(q.k === "llama"){
-      bocanada(q.x, q.y, s * (.75 + .5 * u), .1 + .9 * u, q.a, Math.floor(q.f) % 3, -1.5708 + Math.max(-.6, Math.min(.6, q.vx / 260)) + Math.sin(t / 90 + q.f) * .18, 1.45, q.pal);
+      pintaLengua(q.x, q.y, s * (.8 + .45 * u), Math.max(-.6, Math.min(.6, q.vx / 260)) + Math.sin(t / 170 + q.f) * .12, q.a * Math.min(1, u * 8) * (u < .5 ? 1 : (1 - u) / .5), t / 55 + q.f * 4, q.pal, q.f);
     } else {
       cx.globalCompositeOperation = q.add ? "lighter" : "source-over"; cx.drawImage(sprite(q.col), q.x - s, q.y - s, s * 2, s * 2);
     }
@@ -19948,7 +20002,7 @@ function updateLiveBanner(){
 // en el banner de la partida en vivo, para poder confirmar de un vistazo que
 // AMBAS laptops corren el mismo código (GitHub Pages cachea 10 minutos y una
 // pestaña ya abierta sigue con el JS viejo hasta recargar).
-const BUILD_ID = "2.639 · 29-dic-2026 · Covenants: el Dragón chamusca en vez de agrietar al rojo";
+const BUILD_ID = "2.640 · 29-dic-2026 · Covenants: fuego fluido del Dragón";
 (function(){ const el = document.getElementById("build-stamp"); if(el) el.textContent = "Versión del Tablero: " + BUILD_ID; })();
 /* 2.87 · El rostro de CLAUDIA (ilustración de Arthur): recorte chico para el avatar y mayor para su tarjeta del Reto. */
 window.CLAUDIA_AV = "data:image/webp;base64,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";
