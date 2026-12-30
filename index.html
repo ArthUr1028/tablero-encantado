@@ -1150,7 +1150,7 @@
   body #board .cell.cv-frozen > .piece.piece.b{ filter:drop-shadow(0 0 1px rgba(240,226,255,1)) drop-shadow(0 0 1px rgba(240,226,255,1)) drop-shadow(0 0 5px rgba(164,82,255,.9)) drop-shadow(0 0 10px rgba(130,56,240,.4)); }
   /* 2.627 · el impostor se delata: halo de los colores del Arlequín (va en <use> para no pisar el filtro de relieve ni el gesto del Dragón) */
   .piece.cv-farsa use{ animation:cv-farsa 2.4s linear infinite; }
-  @keyframes cv-farsa{ 0%,100%{ filter:drop-shadow(0 0 3px rgb(232,48,62)); } 25%{ filter:drop-shadow(0 0 3px rgb(255,194,48)); } 50%{ filter:drop-shadow(0 0 3px rgb(46,208,140)); } 75%{ filter:drop-shadow(0 0 3px rgb(150,96,255)); } }
+  @keyframes cv-farsa{ 0%,100%{ filter:drop-shadow(0 0 3px rgb(150,96,255)); } 50%{ filter:drop-shadow(0 0 3px rgb(46,208,140)); } }
   @media (prefers-reduced-motion: reduce){ .piece.cv-farsa use{ animation:none; filter:drop-shadow(0 0 3px rgb(150,96,255)); } }
   body #board .cell.cv-frozen > .piece.piece > svg{ filter:blur(.2px); -webkit-mask-image:linear-gradient(to top, rgba(0,0,0,.25) 6%, rgba(0,0,0,.75) 34%, #000 55%); mask-image:linear-gradient(to top, rgba(0,0,0,.25) 6%, rgba(0,0,0,.75) 34%, #000 55%); }
   body #board .cell.cv-frozen > .piece.piece::before{ display:none; }
@@ -13549,7 +13549,32 @@ const CVP = (function(){
   let lienzo = null, cx = null, raf = 0, antes = 0;
   let parts = [], emis = [], brujas = [], atadas = [];
   const azar = (a, b) => a + Math.random() * (b - a);
+  // 2.629 · tinte impostor: lo que nace con el tinte puesto se pinta en violeta y verde (grises y blancos no cambian)
+  let imp = false; const teñidos = {};
+  function tono(rgb){   // [r,g,b] → [r,g,b]
+    const [r, g, b] = rgb, M = Math.max(r, g, b), m = Math.min(r, g, b), l = (M + m) / 510;
+    if(M - m < 40) return rgb;
+    let h = M === r ? (g - b) / (M - m) : M === g ? 2 + (b - r) / (M - m) : 4 + (r - g) / (M - m); h = (h * 60 + 360) % 360;
+    if((h >= 90 && h <= 180) || (h >= 245 && h <= 300)) return rgb;   // ya es verde o violeta
+    const verde = (h >= 44 && h <= 75) || (h >= 190 && h < 212), H = verde ? 150 : 268, S = .88, L = Math.min(.86, Math.max(.16, l));
+    const a = S * Math.min(L, 1 - L), f = n => { const k = (n + H / 30) % 12; return Math.round(255 * (L - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    return [f(0), f(8), f(4)];
+  }
+  const teñir = col => !imp ? col : teñidos[col] || (teñidos[col] = tono(col.split(",").map(Number)).join(","));
+  function teñirCss(v){   // "#rrggbb", "rgb(…)" o "rgba(…)"
+    if(!imp || typeof v !== "string") return v;
+    if(v[0] === "#" && v.length === 7) return "rgb(" + tono([1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16))).join(",") + ")";
+    return v.replace(/^(rgba?\()(\d+),\s*(\d+),\s*(\d+)/, (t, a, r, g, b) => a + tono([+r, +g, +b]).join(","));
+  }
+  function prepara(c){   // los colores que pintan lanzas, rayos y grietas pasan por el mismo tinte
+    for(const prop of ["fillStyle", "strokeStyle", "shadowColor"]){ const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, prop);
+      if(d) Object.defineProperty(c, prop, { configurable:true, get(){ return d.get.call(c); }, set(v){ d.set.call(c, teñirCss(v)); } }); }
+    const lineal = c.createLinearGradient.bind(c);
+    c.createLinearGradient = (...a) => { const g = lineal(...a), pon = g.addColorStop.bind(g); g.addColorStop = (o, v) => pon(o, teñirCss(v)); return g; };
+    return c;
+  }
   function sprite(col){   // halo redondo de un color "r,g,b"
+    col = teñir(col);
     let s = sprites[col]; if(s) return s;
     s = sprites[col] = document.createElement("canvas"); s.width = s.height = 64;
     const g = s.getContext("2d"), d = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -13557,6 +13582,7 @@ const CVP = (function(){
     g.fillStyle = d; g.fillRect(0, 0, 64, 64); return s;
   }
   function lengua(col){   // lengua de fuego: gota con la punta hacia arriba
+    col = teñir(col);
     let s = sprites["f" + col]; if(s) return s;
     s = sprites["f" + col] = document.createElement("canvas"); s.width = 64; s.height = 112;
     const g = s.getContext("2d");
@@ -13569,6 +13595,7 @@ const CVP = (function(){
   }
   const FUEGO = { oro:["255,222,88", "255,122,16", "190,36,10"], alma:["226,204,255", "152,66,244", "72,20,150"] };
   function niebla(col){   // jirón irregular de niebla o humo
+    col = teñir(col);
     let s = sprites["n" + col]; if(s) return s;
     s = sprites["n" + col] = document.createElement("canvas"); s.width = s.height = 128;
     const g = s.getContext("2d");
@@ -13577,8 +13604,8 @@ const CVP = (function(){
       g.fillStyle = d; g.fillRect(x - t, y - t, t * 2, t * 2); }
     return s;
   }
-  function p(o){ if(parts.length < TOPE) parts.push(Object.assign({ k:"luz", vx:0, vy:0, g:0, roce:1, t0:reloj(), vida:500, s0:20, s1:4, a:1, col:"255,200,90", rot:0, giro:0 }, o)); }
-  function emisor(t0, dur, fn){ emis.push({ t0, t1:t0 + dur, fn, acc:0 }); }
+  function p(o){ if(parts.length < TOPE) parts.push(Object.assign({ imp, k:"luz", vx:0, vy:0, g:0, roce:1, t0:reloj(), vida:500, s0:20, s1:4, a:1, col:"255,200,90", rot:0, giro:0 }, o)); }
+  function emisor(t0, dur, fn){ emis.push({ t0, t1:t0 + dur, fn, acc:0, imp }); }
   function cada(e, dt, porSeg){ e.acc += dt * porSeg / 1000; const n = Math.floor(e.acc); e.acc -= n; return n; }
   // ---- ingredientes ----
   function chispas(x, y, col, t0, n, fuerza, grav){
@@ -13802,6 +13829,7 @@ const CVP = (function(){
   }
   // 2.615 · fuego natural: jirones irregulares y blandos que cambian de color al enfriarse (blanco, ámbar, rojo, humo)
   function gas(col, v){
+    col = teñir(col);
     const k = "g" + col + v; let s = sprites[k]; if(s) return s;
     s = sprites[k] = document.createElement("canvas"); s.width = s.height = 96;
     const g = s.getContext("2d");
@@ -13832,6 +13860,7 @@ const CVP = (function(){
     let a = q.a * (u < .12 ? u / .12 : 1 - (u - .12) / .88); const s = q.s0 + (q.s1 - q.s0) * u;
     if(q.titila) a *= .55 + .45 * Math.sin(t / 45 + q.x);
     if(a <= .01 || s <= 0) return;
+    imp = !!q.imp;
     if(q.k === "obj"){ q.pinta(u); return; }
     cx.globalAlpha = Math.min(1, a);
     if(q.k === "aguja"){
@@ -13883,7 +13912,7 @@ const CVP = (function(){
     const ahora = reloj();
     ambiente(ahora, dt);
     const cola = emis; emis = [];
-    const siguen = cola.filter(e => { if(ahora < e.t0) return true; const u = Math.min(1, (ahora - e.t0) / (e.t1 - e.t0 || 1)); e.fn(e, dt, u); return u < 1; });
+    const siguen = cola.filter(e => { if(ahora < e.t0) return true; const u = Math.min(1, (ahora - e.t0) / (e.t1 - e.t0 || 1)); imp = !!e.imp; e.fn(e, dt, u); imp = false; return u < 1; });
     emis = siguen.concat(emis);
     const vivas = [];
     // el humo debajo, para que el fuego brille encima
@@ -13898,13 +13927,13 @@ const CVP = (function(){
     parts = vivas; cx.globalAlpha = 1; cx.globalCompositeOperation = "source-over";
     if(parts.length || emis.length || brujas.length || atadas.length) raf = requestAnimationFrame(paso); else antes = 0;
   }
-  return { reloj,
+  return { tinte:v => { imp = !!v; }, reloj,
     // se llama en cada redibujo: coloca el lienzo y actualiza lo persistente
     pon(tablero, hex, ata){
       brujas = hex; atadas = ata;
       const ncol = tablero.querySelectorAll(":scope > .cell").length / 8 || 10;
       W = ncol * 100 + 2 * M;
-      if(!lienzo){ lienzo = document.createElement("canvas"); lienzo.className = "cv-lienzo"; lienzo.setAttribute("aria-hidden", "true"); cx = lienzo.getContext("2d"); }
+      if(!lienzo){ lienzo = document.createElement("canvas"); lienzo.className = "cv-lienzo"; lienzo.setAttribute("aria-hidden", "true"); cx = prepara(lienzo.getContext("2d")); }
       lienzo.style.left = (-100 * M / (ncol * 100)) + "%"; lienzo.style.width = (100 * W / (ncol * 100)) + "%";
       if(!lienzo.isConnected) tablero.appendChild(lienzo);
       if(!raf) raf = requestAnimationFrame(paso);
@@ -13919,7 +13948,7 @@ const CVP = (function(){
    · Cuando CAPTURA toma la figura de su víctima de mayor rango, se mueve con ella y recobra la suya al llegar.
    · Cuando es ÉL quien se acerca a la Hechicera rival, se queda disfrazado de Hechicera mientras dure el duelo. Si es ella quien se le acerca, no cambia.
    No se guarda nada: todo se deduce del historial de jugadas. */
-const CV_MUDA = 1100;   // tiempo de escena que tarda en transformarse antes de despegar
+const CV_MUDA = 850;   // tiempo de escena que tarda en transformarse antes de despegar
 const CV_IMP = { k:"rey", n:"dragon", a:"senescal", r:"assassin", p:"cazador", q:"hex" };
 function cvForma(prevBoard, mv){
   if(!mv || !mv.from || mv.suicide || (prevBoard[mv.from[0]][mv.from[1]] || "")[1] !== "b") return "";
@@ -13970,30 +13999,31 @@ function cvVestir(farsa){
   }
 }
 // Al llegar se deja ver un momento y recobra su figura (salvo que se quede de Hechicera impostora)
-// Se llama después de cvFx: la lupa va encima del gesto del Dragón (si va debajo, el gesto la tapa)
-function cvLupa(farsa){
-  const dibujo = farsa && boardEl.querySelector(".fly-layer .fly svg");
+// El brillo de la transformación, sobre los bordes de la propia pieza
+function cvBrillo(dibujo, ms){
   if(!dibujo) return;
-  // el impostor crece mientras se transforma, para que se le vean los detalles; se agranda el dibujo, no la pieza
-  // (escalar la pieza también escalaría su recorrido y la sacaría del tablero)
-  const lupa = dibujo.animate([{ scale:"1" }, { scale:"2.1", offset:.28 }, { scale:"2.1", offset:.82 }, { scale:"1" }],
-    { duration:Math.round(CV_MUDA * CV_LENTO), easing:"ease-in-out", composite:"add" });
-  lupa.id = "cv-lupa";
+  const luz = (a, b, br) => "drop-shadow(0 0 " + a + "px rgb(165,90,255)) drop-shadow(0 0 " + b + "px rgb(70,240,160)) brightness(" + br + ")";
+  dibujo.animate([{ filter:luz(0, 0, 1) }, { filter:luz(3, 7, 1.5), offset:.3 }, { filter:luz(5, 12, 2.6), offset:.5 }, { filter:luz(3, 7, 1.4), offset:.72 }, { filter:luz(0, 0, 1) }], { duration:ms, easing:"ease-in-out" });
+}
+// Se llama después de cvFx: todavía se ve el Arlequín, se enciende y en lo más brillante ya es el impostor
+function cvMuda(farsa){
+  const vuelo = farsa && boardEl.querySelector(".fly-layer .fly"), uso = vuelo && vuelo.querySelector("use");
+  if(!uso) return;
+  const ms = Math.round(CV_MUDA * CV_LENTO);
+  uso.setAttribute("href", "#cv-arlequin"); vuelo.classList.remove("cv-farsa");
+  cvBrillo(vuelo.querySelector("svg"), ms);
+  setTimeout(() => cvPonFigura(vuelo, farsa.forma), Math.round(ms * .5));
 }
 function cvDesvestir(farsa){
   if(!farsa || farsa.bruja) return;
   const vuelo = boardEl.querySelector(".fly-layer .fly");
   const ms = vuelo ? parseFloat(vuelo.dataset.dur) * 1000 : CV_MUDA * CV_LENTO;
-  setTimeout(() => cvPonFigura(farsa.pieza, ""), Math.round(ms + 900 * CV_LENTO));
+  setTimeout(() => { const luz = Math.round(700 * CV_LENTO);
+    cvBrillo(farsa.pieza.querySelector("svg"), luz); setTimeout(() => cvPonFigura(farsa.pieza, ""), Math.round(luz * .5)); }, Math.round(ms + 560 * CV_LENTO));
 }
 // El remolino de rombos de colores de la transformación
 function cvMudaFx(x, y, t){
-  ["232,48,62", "255,194,48", "46,208,140", "150,96,255"].forEach((col, i) => {
-    CVP.chispas(x, y, col, t + i * 60, 14, 250, 120);
-    CVP.emisor(t, CV_MUDA, (e, dt, u) => { const a = u * 13 + i * 1.571, rad = 58 * (1 - u) + 8;
-      CVP.p({ x:x + Math.cos(a) * rad, y:y + Math.sin(a) * rad * .7 + 26 - u * 40, vida:300, s0:17, s1:1, col }); });
-  });
-  CVP.destello(x, y, "150,96,255", t + CV_MUDA - 90, 70, 380);
+  ["165,90,255", "70,240,160"].forEach((col, i) => CVP.chispas(x, y, col, t + CV_MUDA * .45 + i * 60, 12, 190, -60));
 }
 
 let cvFxVivo = null;   // copias de las piezas caídas: { el, line, cursor, hasta }
@@ -14072,6 +14102,8 @@ function cvFx(pos, lastMv, nueva, rubble, farsa){
     const cell = casillas[rows.indexOf(r) * nc + cols.indexOf(c)];
     if(cell) cell.querySelectorAll(":scope > .scar").forEach(e => e.animate([{ opacity:0 }, { opacity:0 }], { duration:ms + 80 }));
   };
+  const teñido = !!farsa && !lastMv.suicide;
+  CVP.tinte(teñido);
   caidas.forEach(([r, c, p], n) => {
     // qué método la hizo caer (el Arlequín imita el de su víctima)
     let modo = lastMv.suicide ? "sacrificio" : tipo === "k" ? (r === tr && c === tc ? "rey" : "senescal") : tipo === "a" ? "senescal" : tipo === "n" ? "dragon" : tipo === "r" ? "assassin" : tipo === "p" ? "pinza" : "";
@@ -14096,7 +14128,7 @@ function cvFx(pos, lastMv, nueva, rubble, farsa){
           pz.animate(tiembla, { delay:R(t), duration:R(carga + 140) }); }
       });
       CVP.grieta(x, y, T + golpe, 1100, "#3d7cf0", "rgb(40,110,255)"); CVP.estallido(x, y, T + golpe, caidas.length > 1 ? .55 : 1);
-      muere = [{ transform:"scale(1)", opacity:1, filter:"brightness(1)" }, { transform:"scale(1.34)", opacity:1, filter:"brightness(3.4) drop-shadow(0 0 8px rgb(120,190,255))", offset:.35 }, { transform:"scale(1.7)", opacity:0, filter:"brightness(4)" }];
+      muere = [{ transform:"scale(1)", opacity:1, filter:"brightness(1)" }, { transform:"scale(1.34)", opacity:1, filter:"brightness(3.4) drop-shadow(0 0 8px " + (teñido ? "rgb(165,90,255)" : "rgb(120,190,255)") + ")", offset:.35 }, { transform:"scale(1.7)", opacity:0, filter:"brightness(4)" }];
       // electrocutada mientras la alcanza la descarga
       if(v){ const sacude = []; for(let i = 0; i <= 8; i++) sacude.push({ transform:"translate(" + (i && i < 8 ? (i % 2 ? 6 : -6) : 0) + "%," + (i && i < 8 ? (i % 3 - 1) * 4 : 0) + "%) scale(" + (1 + i * .012) + ")", filter:"brightness(" + (i % 2 ? 2.4 : 1) + ")" });
         setTimeout(() => { if(v.isConnected) v.animate(sacude, { duration:R(descarga - 40) }); }, R(t + carga + 40)); }
@@ -14171,7 +14203,7 @@ function cvFx(pos, lastMv, nueva, rubble, farsa){
       dura = 620;
     } else if(modo === "assassin"){   // 2.572: solo humo negro, que le arranca la vida a la víctima y corre tras el Assassin hasta entrar en él
       golpe = t + 520;
-      const nube = (px, py, o) => CVP.p(Object.assign({ k:"niebla", x:px, y:py, roce:.45, col:Math.random() < .7 ? "8,7,9" : "44,40,46", rot:azar(0, 6), giro:azar(-2.4, 2.4) }, o));
+      const nube = (px, py, o) => CVP.p(Object.assign({ k:"niebla", x:px, y:py, roce:.45, col:teñido ? (Math.random() < .7 ? "58,14,104" : "30,120,86") : Math.random() < .7 ? "8,7,9" : "44,40,46", rot:azar(0, 6), giro:azar(-2.4, 2.4) }, o));
       // la envuelve
       for(let i = 0; i < 30; i++) nube(x + azar(-34, 34), y + azar(-6, 36), { vx:azar(-55, 55), vy:-azar(15, 80), t0:T + Math.max(0, t - 140) + azar(0, 320), vida:azar(600, 1000), s0:azar(14, 26), s1:azar(40, 66), a:azar(.65, 1) });
       // tres jirones que salen de ella y alcanzan al Assassin, ondulando
@@ -14209,7 +14241,7 @@ function cvFx(pos, lastMv, nueva, rubble, farsa){
       CVP.chispas(x, y, "205,218,236", T + t + clava, 14, 230, 520);   // el choque de las puntas
       CVP.destello(x, y, "255,150,60", T + t + clava, 44, 260); CVP.chispas(x, y, "255,128,32", T + t + clava, 30, 320, 420); CVP.rescoldo(x, y, "255,110,30", T + golpe, 18);
       CVP.humo(x, y + 14, "132,112,84", T + golpe, 7, 46, 10);   // polvo del forcejeo
-      const filo = "brightness(1.25) drop-shadow(0 0 2px rgb(255,226,180)) drop-shadow(0 0 5px rgba(255,190,110,.9))";   // para que la presa se distinga en casilla oscura
+      const filo = teñido ? "brightness(1.25) drop-shadow(0 0 2px rgb(214,190,255)) drop-shadow(0 0 5px rgba(150,80,255,.9))" : "brightness(1.25) drop-shadow(0 0 2px rgb(255,226,180)) drop-shadow(0 0 5px rgba(255,190,110,.9))";   // para que la presa se distinga en casilla oscura
       muere = [{ transform:"scale(1)", opacity:1, filter:filo }, { transform:"scale(.8)", opacity:0, filter:filo }];
     } else {   // sacrificio: columna de fuego violeta y el alma que sube como fuego fatuo
       golpe = t + 420; dura = 800;
@@ -14221,7 +14253,7 @@ function cvFx(pos, lastMv, nueva, rubble, farsa){
       muere = [{ transform:"translateY(0) scale(1)", opacity:1, filter:"brightness(1) sepia(0) hue-rotate(220deg) saturate(1)" }, { transform:"translateY(-18%) scale(1.05)", opacity:.75, filter:"brightness(1.5) sepia(1) hue-rotate(220deg) saturate(5)", offset:.5 }, { transform:"translateY(-60%) scale(.7)", opacity:0, filter:"brightness(2) sepia(1) hue-rotate(220deg) saturate(3)" }];
     }
     if(tipo === "b" && !lastMv.suicide){   // el Arlequín firma con fatuos de colores en espiral
-      const colores = ["232,48,62", "255,194,48", "46,208,140", "150,96,255"];
+      const colores = ["165,90,255", "70,240,160", "120,50,220", "150,255,200"];
       CVP.emisor(T + golpe, 1150, (e, dt, u) => colores.forEach((col, i) => { const a = u * 12 + i * 1.571, rad = 14 + Math.sin(u * 2.6) * 96, px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad - u * 26;
         CVP.p({ x:px, y:py, vida:420, s0:19, s1:1, a:1 - u * .45, col }); CVP.p({ x:px, y:py, vida:60, s0:9, s1:9, a:1 - u, col:"255,255,240", add:1 }); }));
       colores.forEach((col, i) => { CVP.chispas(x, y, col, T + golpe, 16, 360); CVP.rescoldo(x, y, col, T + golpe + i * 90, 9); });
@@ -14241,11 +14273,12 @@ function cvFx(pos, lastMv, nueva, rubble, farsa){
     hasta(golpe + dura + 100);
     if(modo === "assassin") hasta(golpe + 900);
   });
+  CVP.tinte(false);
   caidas.forEach(([r, c]) => { if(!rotas.has(r + "," + c)) rompe(r, c, 40); });
   if(farsa){   // 2.627: remolino al transformarse y, si no se queda de Hechicera, otro al recobrar su figura
     cvMudaFx(ax, ay, T);
     const vuelta = farsa.forma === "n" ? Math.max(llega, 260) + CV_ESCUPE + CV_MUDA + 1750 : Math.max(llega, CV_MUDA) + 900;
-    if(!farsa.bruja){ CVP.destello(bx, by, "255,194,48", T + vuelta, 60, 340); ["232,48,62", "46,208,140", "150,96,255"].forEach(col => CVP.chispas(bx, by, col, T + vuelta, 12, 260, 200)); }
+    if(!farsa.bruja) cvMudaFx(bx, by, T + vuelta - CV_MUDA * .45);
     hasta(vuelta + 500);
   }
   // la Hechicera: dos fatuos la recorren hasta cada pieza que ACABA de quedar paralizada y la envuelven
@@ -14767,7 +14800,7 @@ function render(){
   let farsa = null;
   try{ farsa = cvDisfraz(pos, lastMv, sfxAnim, rows, cols); }catch(e){ console.error(e); }   // 2.627
   if(!vis) flyPieces();   // 2.294: el vuelo de La Senda en la partida (no en Dark Chess)
-  try{ cvVestir(farsa); cvFx(pos, lastMv, sfxAnim, rubble, farsa); cvLupa(farsa); cvDesvestir(farsa); }catch(e){ console.error(e); }   // 2.569 · 2.627
+  try{ cvVestir(farsa); cvFx(pos, lastMv, sfxAnim, rubble, farsa); cvMuda(farsa); cvDesvestir(farsa); }catch(e){ console.error(e); }   // 2.569 · 2.627
 
   renderNameplates();
   renderGraveyards();
@@ -19897,7 +19930,7 @@ function updateLiveBanner(){
 // en el banner de la partida en vivo, para poder confirmar de un vistazo que
 // AMBAS laptops corren el mismo código (GitHub Pages cachea 10 minutos y una
 // pestaña ya abierta sigue con el JS viejo hasta recargar).
-const BUILD_ID = "2.628 · 29-dic-2026 · Covenants: el impostor, más despacio y de frente";
+const BUILD_ID = "2.629 · 29-dic-2026 · Covenants: el impostor, todo en violeta y verde";
 (function(){ const el = document.getElementById("build-stamp"); if(el) el.textContent = "Versión del Tablero: " + BUILD_ID; })();
 /* 2.87 · El rostro de CLAUDIA (ilustración de Arthur): recorte chico para el avatar y mayor para su tarjeta del Reto. */
 window.CLAUDIA_AV = "data:image/webp;base64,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";
