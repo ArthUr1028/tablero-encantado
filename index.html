@@ -2723,6 +2723,27 @@
   .seg.seg4{ grid-template-columns:1fr 1fr; }
   /* 2.394 · Selector de variantes: desplegable con ilustración + ficha corta */
   .vpick{ margin:0 0 8px; }
+  /* Regin (9×9, runas) */
+  #rg-bar{ text-align:center; margin:0 0 6px; }
+  #rg-bar[hidden]{ display:none; }
+  #rg-bar .rg-runas{ display:flex; justify-content:center; gap:10px; }
+  #rg-bar .rg-runa{ width:78px; border:1px solid #2b3044; border-radius:12px; background:#10121a; padding:4px 0; font-size:12px; line-height:1.2; }
+  #rg-bar svg{ width:30px; height:36px; display:block; margin:0 auto; fill:none; stroke-width:3; stroke-linecap:round; }
+  #rg-bar .oro{ color:#ffd36b; } #rg-bar .oro svg{ stroke:#ffd36b; filter:drop-shadow(0 0 5px #ffc247); }
+  #rg-bar .rojo{ color:#e5533d; margin-left:8px; } #rg-bar .rojo svg{ stroke:#e5533d; filter:drop-shadow(0 0 5px #ff3b22); }
+  #rg-bar p{ margin:5px 0 0; font-size:.85rem; min-height:1.2em; }
+  #rg-bar .btn{ margin:4px 4px 0; }
+  .piece.rg-g{ font-family:Georgia,serif; font-weight:bold; }
+  #board .cell.rg-ve::after{ content:""; position:absolute; inset:0; pointer-events:none; box-shadow:inset 0 0 0 2px #e0b85a, inset 0 0 12px 3px rgba(255,196,71,.55); }
+  .cell.rg-piedra > .piece{ filter:grayscale(1) brightness(.75); }
+  .cell.rg-piedra::before{ content:attr(data-piedra); position:absolute; right:2px; bottom:1px; z-index:3; font:bold 11px sans-serif; color:#fff; text-shadow:0 0 3px #000; }
+  #board .cell.rg-puede::after, #board .cell.rg-muere::after, #board .cell.rg-petrea::after, #board .cell.rg-marcaM::after, #board .cell.rg-marcaP::after{ content:""; position:absolute; inset:0; pointer-events:none; }
+  #board .cell.rg-puede::after{ box-shadow:inset 0 0 0 2px #ffd36b; }
+  #board .cell.rg-muere::after{ box-shadow:inset 0 0 0 3px #ff4a32; }
+  #board .cell.rg-petrea::after{ box-shadow:inset 0 0 0 3px #eef2ff; }
+  #board .cell.rg-muere.rg-petrea::after{ box-shadow:inset 0 0 0 3px #ff4a32, inset 0 0 0 6px #eef2ff; }
+  #board .cell.rg-marcaM::after{ background:rgba(190,35,20,.6); }
+  #board .cell.rg-marcaP::after{ background:rgba(215,220,232,.62); }
   .vpick-head, .vpick-opt{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; cursor:pointer; padding:7px 10px 7px 7px;
     background:rgba(0,0,0,.25); color:var(--text-dim); border:1px solid var(--line); border-radius:4px; font:inherit; }
   .vpick-head{ border-color:var(--ember); }
@@ -2738,11 +2759,6 @@
   .vpick-list[hidden]{ display:none; }
   .vpick-opt[aria-pressed="true"]{ border-color:var(--ember); box-shadow:inset 3px 0 0 var(--ember); }
   .vpick-opt:disabled{ opacity:.5; cursor:default; }
-  /* El Vé (9×9) tiene pantalla propia: el núcleo del Tablero cuenta con 8 filas */
-  #ve-sala{ position:fixed; inset:0; z-index:2147483000; display:flex; flex-direction:column; background:#08090d; }
-  #ve-sala[hidden]{ display:none; }
-  #ve-sala iframe{ flex:1 1 auto; width:100%; border:0; }
-  #ve-salir{ align-self:flex-start; margin:6px 8px 0; padding:8px 14px; background:#171a26; color:#d8d6cf; border:1px solid #5d6478; border-radius:10px; font:15px Georgia,serif; }
   .vcard{ margin:0 0 12px; }
   .vcard-art{ margin:0 0 6px; border:1px solid var(--line); border-radius:4px; overflow:hidden; aspect-ratio:16 / 9; background:radial-gradient(circle at 50% 45%, rgba(255,220,170,.14), rgba(0,0,0,.55)); display:flex; align-items:center; justify-content:center; }
   .vcard-art img{ width:100%; height:100%; object-fit:cover; display:block; }
@@ -6147,6 +6163,7 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
     </defs></svg>
   <div class="stage">
     <div class="board-area">
+      <div id="rg-bar" class="free-hide" hidden></div>
       <div class="tq-bar" id="tq-bar" hidden><span id="tq-msg"></span><button class="btn mini" id="tq-reveal" type="button" hidden>Revelar</button></div>
       <div class="nameplate" id="nameplate-top" aria-hidden="true"></div>
       <div class="board-frame" id="board-frame">
@@ -6694,7 +6711,7 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
             <button type="button" id="variant-alicia" class="vpick-opt" data-v="alicia" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Ghosts of Avalon</strong><em>Cruza la bruma de Avalon</em></span></button>
             <button type="button" id="variant-covenants" class="vpick-opt" data-v="covenants" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Covenants</strong><em>El pacto de las tres sangres</em></span></button>
             <button type="button" id="variant-shatranj" class="vpick-opt" data-v="shatranj" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Shatranj</strong><em>El más antiguo</em></span></button>
-            <button type="button" id="variant-ve" class="vpick-opt vpick-pantalla"><span class="vpick-th" aria-hidden="true">&#x16C8;</span><span class="vpick-tx"><strong>El Vé</strong><em>Runas y dioses en 9×9</em></span></button>
+            <button type="button" id="variant-regin" class="vpick-opt" data-v="regin" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Regin</strong><em>La voluntad de los dioses</em></span></button>
           </div>
         </div>
         <div class="vcard" id="var-card">
@@ -7750,7 +7767,7 @@ function ggFsfFen(fen){   // la piedra va en la colocación como «*»; la marca
   }
   return f.join(" ");
 }
-const GLYPH = { k:"♚", q:"♛", r:"♜", b:"♝", n:"♞", p:"♟", a:"A", c:"C", m:"♛" };
+const GLYPH = { g:"Ð", k:"♚", q:"♛", r:"♜", b:"♝", n:"♞", p:"♟", a:"A", c:"C", m:"♛" };
 // piezas que se dibujan como ícono SVG propio (ver <defs> al inicio del
 // body) en vez de un glifo Unicode: Arzobispo/Canciller porque el bloque
 // Unicode "Chess Symbols" que los define casi no tiene soporte de fuentes;
@@ -8552,7 +8569,306 @@ function promoTypes(cols){ return cols >= 10 ? ["q","r","b","n","a","c"] : ["q",
 // detección es fiable jugada a jugada, incluida la posición final). Mismo
 // espíritu que el resto del motor: "nada queda fijo, todo se deriva del
 // tablero real".
+/* ---------- Regin (9×9) · dados de runas ----------
+   Bandera board.rg = { seed, n, p (piedras), x (quien perdió por profanar) }. Las runas salen de (seed, n): deshacer o recargar da las mismas. */
+const RG = (function(){
+
+/* Motor puro (sin DOM): lo usan la página y tests/runas.test.js */
+const TIPOS = ["p","n","b","r","q","k","g"];
+const VE = 4;     // el Vé: fila 4, columna 4 (e5)
+const VASALLOS = ["n","b","r","q","g"];
+const DURA = 2;   // turnos propios que dura la piedra
+const key = (r,c) => r + "," + c;
+const rival = x => x === "w" ? "b" : "w";
+const dentro = (r,c) => r>=0 && r<9 && c>=0 && c<9;
+const ORTO = [[1,0],[-1,0],[0,1],[0,-1]], DIAG = [[1,1],[1,-1],[-1,1],[-1,-1]];
+const SALTO = [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]];
+
+function inicial(){
+  const fila = c => ["r","n","b","q","k","g","b","n","r"].map(t => c+t);
+  const b = [fila("b"), Array(9).fill("bp")];
+  for(let i=0;i<5;i++) b.push(Array(9).fill(""));
+  b.push(Array(9).fill("wp"), fila("w"));
+  return { b, turno:"w", piedra:{}, enroque:{K:true,Q:true,k:true,q:true}, ep:null, n:0 };
+}
+function copia(s){
+  return { b:s.b.map(f=>f.slice()), turno:s.turno, piedra:Object.assign({},s.piedra), enroque:Object.assign({},s.enroque), ep:s.ep && s.ep.slice(), n:s.n };
+}
+/* ¿el bando «por» ataca (r,c)? Las piezas de piedra estorban pero no atacan. El rey rival cuenta siempre (nunca juntos). */
+function atacada(s,r,c,por){
+  const b=s.b, viva=(rr,cc,t)=>dentro(rr,cc) && b[rr][cc]===por+t && !s.piedra[key(rr,cc)];
+  const pr = por==="w" ? r+1 : r-1;
+  if(viva(pr,c-1,"p") || viva(pr,c+1,"p")) return true;
+  if(SALTO.some(([a,z])=>viva(r+a,c+z,"n"))) return true;
+  if([...ORTO,...DIAG].some(([a,z])=>dentro(r+a,c+z) && b[r+a][c+z]===por+"k")) return true;
+  const rayo=(dirs,tipos)=>dirs.some(([a,z])=>{
+    let rr=r+a, cc=c+z;
+    while(dentro(rr,cc)){
+      if(b[rr][cc]) return tipos.some(t=>viva(rr,cc,t));
+      rr+=a; cc+=z;
+    }
+    return false;
+  });
+  return rayo(ORTO,["r","q"]) || rayo(DIAG,["b","q"]);
+}
+function rey(s,color){
+  for(let r=0;r<9;r++) for(let c=0;c<9;c++) if(s.b[r][c]===color+"k") return [r,c];
+  return null;
+}
+function enJaque(s,color){ const k=rey(s,color); return !!k && atacada(s,k[0],k[1],rival(color)); }
+function pseudo(s,r,c){
+  const b=s.b, p=b[r][c], out=[];
+  if(!p || s.piedra[key(r,c)]) return out;
+  const yo=p[0], el=rival(yo), t=p[1];
+  const meter=(tr,tc,x)=>out.push(Object.assign({de:[r,c],a:[tr,tc]},x));
+  const libre=(tr,tc)=>dentro(tr,tc) && (!b[tr][tc] || (b[tr][tc][0]===el && b[tr][tc][1]!=="k"));
+  if(t==="p"){
+    const d = yo==="w" ? -1 : 1, salida = yo==="w" ? 7 : 1, fin = yo==="w" ? 0 : 8;
+    const corona=(tr,tc,x)=>{ if(tr===fin) for(const pr of ["q","r","b","n"]) meter(tr,tc,Object.assign({promo:pr},x)); else meter(tr,tc,x); };
+    if(dentro(r+d,c) && !b[r+d][c]){
+      corona(r+d,c);
+      if(r===salida && !b[r+2*d][c]) meter(r+2*d,c,{doble:true});
+    }
+    for(const z of [-1,1]){
+      const tr=r+d, tc=c+z;
+      if(!dentro(tr,tc)) continue;
+      if(b[tr][tc] && libre(tr,tc)) corona(tr,tc);
+      else if(!b[tr][tc] && s.ep && s.ep[0]===tr && s.ep[1]===tc && b[r][tc]===el+"p") meter(tr,tc,{ep:true});
+    }
+  } else if(t==="n" || t==="k"){
+    for(const [a,z] of (t==="n" ? SALTO : [...ORTO,...DIAG])) if(libre(r+a,c+z) && !(t==="k" && r+a===VE && c+z===VE)) meter(r+a,c+z);
+    const h = yo==="w" ? 8 : 0;
+    if(t==="k" && r===h && c===4 && !atacada(s,h,4,el)){
+      const torre=col=>b[h][col]===yo+"r" && !s.piedra[key(h,col)];
+      if(s.enroque[yo==="w"?"K":"k"] && torre(8) && !b[h][5] && !b[h][6] && !b[h][7] && !atacada(s,h,5,el)) meter(h,6,{enr:"K"});
+      if(s.enroque[yo==="w"?"Q":"q"] && torre(0) && !b[h][1] && !b[h][2] && !b[h][3] && !atacada(s,h,3,el)) meter(h,2,{enr:"Q"});
+    }
+  } else if(t==="g"){
+    for(const [a,z] of [...ORTO,...DIAG]) for(let i=1;i<=2;i++){
+      const tr=r+a*i, tc=c+z*i;
+      if(!dentro(tr,tc) || b[tr][tc]) break;
+      meter(tr,tc);
+    }
+  } else {
+    for(const [a,z] of (t==="r" ? ORTO : t==="b" ? DIAG : [...ORTO,...DIAG])){
+      let tr=r+a, tc=c+z;
+      while(libre(tr,tc)){ meter(tr,tc); if(b[tr][tc]) break; tr+=a; tc+=z; }
+    }
+  }
+  return out;
+}
+const enVe = x => x[0]===VE && x[1]===VE;
+/* mueve las piezas sin cerrar el turno; aquí el Vé se cobra su muerte */
+function aplicar(s,m){
+  const n=copia(s), b=n.b, [fr,fc]=m.de, [tr,tc]=m.a, p=b[fr][fc], yo=p[0];
+  delete n.piedra[key(tr,tc)];
+  b[tr][tc] = m.promo ? yo+m.promo : p; b[fr][fc]="";
+  if(m.ep){ b[fr][tc]=""; delete n.piedra[key(fr,tc)]; }
+  if(m.enr){ const [o,d] = m.enr==="K" ? [8,5] : [0,3]; b[fr][d]=b[fr][o]; b[fr][o]=""; }
+  n.ep = m.doble ? [(fr+tr)/2, fc] : null;
+  if(p[1]==="k"){ if(yo==="w"){ n.enroque.K=n.enroque.Q=false; } else { n.enroque.k=n.enroque.q=false; } }
+  for(const [x,y,f] of [[8,0,"Q"],[8,8,"K"],[0,0,"q"],[0,8,"k"]]) if((fr===x&&fc===y)||(tr===x&&tc===y)) n.enroque[f]=false;
+  delete n.golpe; delete n.caida;
+  if(enVe(m.a) && p[1]!=="g"){
+    if(ultimoGolpe(n,yo)) n.golpe=p; else { n.caida=b[tr][tc]; b[tr][tc]=""; }
+  }
+  return n;
+}
+/* ¿la pieza que acaba de entrar al Vé da jaque mate? */
+function ultimoGolpe(n,yo){
+  const el=rival(yo);
+  if(!enJaque(n,el) || enJaque(n,yo)) return false;
+  const t=copia(n); t.turno=el;
+  return !salidas(t).length;
+}
+function seguras(s){
+  const out=[];
+  for(let r=0;r<9;r++) for(let c=0;c<9;c++){
+    if(!s.b[r][c] || s.b[r][c][0]!==s.turno) continue;
+    for(const m of pseudo(s,r,c)) if(!enJaque(aplicar(s,m), s.turno)) out.push(m);
+  }
+  return out;
+}
+/* piezas que «color» puede entregar sin dejar a su rey en jaque */
+function vasallos(b9,color,menos){
+  const out=[];
+  for(let r=0;r<9;r++) for(let c=0;c<9;c++){
+    const p=b9.b[r][c];
+    if(!p || p[0]!==color || !VASALLOS.includes(p[1]) || key(r,c)===menos) continue;
+    if(!enJaque(quitar(b9,[key(r,c)]),color)) out.push(key(r,c));
+  }
+  return out;
+}
+function quitar(s,casillas){
+  const n=copia(s);
+  for(const k of casillas){ const [r,c]=k.split(",").map(Number); n.b[r][c]=""; delete n.piedra[k]; }
+  return n;
+}
+/* lo que hay que pagar tras m, habiendo entregado ya «pagos»: "pecado", "renta" o null */
+function deuda(s,m,pagos){
+  const n=aplicar(s,m), yo=s.turno;
+  if(n.golpe) return null;   // el último golpe gana antes de cualquier cobro
+  const pecado = s.b[m.a[0]][m.a[1]]===rival(yo)+"g";
+  const renta = s.b[VE][VE]===yo+"g" && !enVe(m.de);
+  const t=quitar(n,pagos||[]), hechos=(pagos||[]).length;
+  if(pecado && hechos<1){ const o=vasallos(t,yo,renta?key(VE,VE):null); return { tipo:"pecado", opciones:o }; }
+  if(renta && hechos<(pecado?2:1)) return { tipo:"renta", opciones:vasallos(t,yo,key(VE,VE)) };
+  return null;
+}
+const pierde = (s,m) => { const d=deuda(s,m); return !!d && d.tipo==="pecado" && !d.opciones.length; };
+function legales(s){
+  let out=seguras(s);
+  if(s.b[VE][VE]===s.turno+"g" && !vasallos(s,s.turno,key(VE,VE)).length){   // sin qué entregar: debe salir
+    const salen=out.filter(m=>enVe(m.de));
+    if(salen.length) out=salen;
+    else out=out.filter(m=>!enJaque(quitar(aplicar(s,m),[key(VE,VE)]),s.turno));
+  }
+  return out;
+}
+/* jugadas que no son perder por profanación */
+function salidas(s){ return legales(s).filter(m=>!pierde(s,m)); }
+/* Tirada del turno. «azar» devuelve [0,1). */
+function tirar(s,azar){
+  const mov=legales(s);
+  if(!mov.length) return null;
+  if(s.n<2) return { oro:null, rojo:null, movian:[] };   // apertura: sin runas
+  const pueden=[...new Set(mov.map(m=>s.b[m.de[0]][m.de[1]][1]))].sort();
+  const de=l=>l[Math.floor(azar()*l.length)];
+  return { oro:[de(pueden),de(pueden)], rojo:de(pueden), movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))] };
+}
+const obedece = (s,t,m) => !t.oro || t.oro.includes(s.b[m.de[0]][m.de[1]][1]) || (enVe(m.de) && s.b[VE][VE]===s.turno+"g");
+/* piezas del tipo rojo entre las que elige quien desobedece (ninguna si obedece) */
+function ofrendas(s,t,m,pagos){
+  if(obedece(s,t,m) || aplicar(s,m).golpe) return [];
+  const n=quitar(aplicar(s,m),pagos||[]), todas=[], movian=[];
+  for(let r=0;r<9;r++) for(let c=0;c<9;c++){
+    if(n.b[r][c]!==s.turno+t.rojo || n.piedra[key(r,c)]) continue;
+    todas.push(key(r,c));
+    /* casilla que ocupaba al empezar el turno */
+    let antes=key(r,c);
+    if(r===m.a[0] && c===m.a[1]) antes=key(m.de[0],m.de[1]);
+    else if(m.enr && t.rojo==="r" && r===m.de[0] && c===(m.enr==="K"?5:3)) antes=key(r,m.enr==="K"?8:0);
+    if(t.movian.includes(antes)) movian.push(key(r,c));
+  }
+  return movian.length ? movian : todas;
+}
+/* la furia: matar a la Gyðja desobedeciendo exige muerte y piedra a la vez; null si no es el caso
+   (si además se debe la renta del Vé, se cobra una deuda a la vez) */
+function furia(s,t,m){
+  const d=deuda(s,m,[]);
+  if(!d || d.tipo!=="pecado" || !d.opciones.length || d.opciones.some(x=>deuda(s,m,[x]))) return null;
+  if(!ofrendas(s,t,m).length) return null;
+  const tras=d.opciones.map(x=>ofrendas(s,t,m,[x]));
+  return {
+    muertes:d.opciones,
+    muerte: d.opciones.length===1 ? d.opciones[0] : null,   // único candidato: ya viene marcado
+    piedra: tras.every(o=>o.length===1 && o[0]===tras[0][0]) ? tras[0][0] : null
+  };
+}
+/* cierra el turno: pagos, cobro del Vé, la piedra vieja se gasta y después cae la nueva */
+function cerrar(s,m,sacrificio,pagos){
+  let n=quitar(aplicar(s,m),pagos||[]);
+  /* si la Gyðja sigue en el Vé y no hubo con qué pagar, los dioses se la llevan */
+  if(!n.golpe && s.b[VE][VE]===s.turno+"g" && !enVe(m.de)){
+    const pecado=s.b[m.a[0]][m.a[1]]===rival(s.turno)+"g";
+    if((pagos||[]).length < (pecado?2:1)) n=quitar(n,[key(VE,VE)]);
+  }
+  for(const k of Object.keys(n.piedra)){
+    const [r,c]=k.split(",").map(Number);
+    if(n.b[r][c][0]===s.turno && --n.piedra[k]<=0) delete n.piedra[k];
+  }
+  if(sacrificio) n.piedra[sacrificio]=DURA;
+  n.turno=rival(s.turno);
+  n.n=s.n+1;
+  return n;
+}
+function final(s){
+  if(s.b.every(f=>f.every(p=>!p || p[1]==="k" || p[1]==="g"))) return "Tablas: nadie puede dar mate.";
+  if(salidas(s).length) return null;
+  const gana="Ganan las " + (s.turno==="w"?"negras":"blancas") + ".";
+  if(enJaque(s,s.turno)) return "Jaque mate. " + gana;
+  return legales(s).length ? "Solo queda profanar. " + gana : "Tablas por rey ahogado.";
+}
+
+return {inicial,enJaque,aplicar,legales,salidas,deuda,pierde,quitar,tirar,obedece,ofrendas,furia,cerrar,final,key};
+})();
+const REGIN_START = "rnbqkgbnr/ppppppppp/9/9/9/9/9/PPPPPPPPP/RNBQKGBNR w KQkq - 0 1 rg:0.0";
+function rgSt(s){ return { b:s.board, turno:s.turn, piedra:Object.assign({}, s.board.rg.p), enroque:s.castle, ep:s.ep, n:s.board.rg.n }; }
+function rgMot(mv){ return { de:mv.from, a:mv.to, promo:mv.promo, ep:mv.ep, enr:mv.castle, doble:mv.dbl }; }
+function rgTirada(s){
+  let x = (s.board.rg.seed + (s.board.rg.n + 1) * 2654435761) >>> 0;
+  return RG.tirar(rgSt(s), () => { x = (x + 0x6D2B79F5) >>> 0; let t = x; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; });
+}
+function rgMoves(s){
+  if(s.board.rg.x) return [];
+  return RG.legales(rgSt(s)).map(m => {
+    const mv = { from:m.de, to:m.a, capture: s.board[m.a[0]][m.a[1]] || (m.ep ? (s.turn === "w" ? "bp" : "wp") : null) };
+    if(m.promo) mv.promo = m.promo; if(m.ep) mv.ep = true; if(m.enr) mv.castle = m.enr; if(m.doble) mv.dbl = true;
+    return mv;
+  });
+}
+function rgApply(s, mv){
+  const n = cloneState(s), st = rgSt(s), m = rgMot(mv), me = s.turn;
+  const tras = RG.aplicar(st, m);
+  if(tras.caida) mv.caida = tras.caida;
+  if(RG.pierde(st, m)){ n.board = cloneBoard(s.board); n.board[mv.to[0]][mv.to[1]] = n.board[mv.from[0]][mv.from[1]]; n.board[mv.from[0]][mv.from[1]] = ""; n.board.rg.x = me; return n; }
+  const r = RG.cerrar(st, m, mv.piedra, mv.pagos || []);
+  r.b.rg = { seed:s.board.rg.seed, n:r.n, p:r.piedra };
+  n.board = r.b; n.turn = r.turno; n.castle = r.enroque; n.ep = r.ep;
+  n.half = (s.board[mv.from[0]][mv.from[1]][1] === "p" || mv.capture) ? 0 : s.half + 1;
+  if(me === "b") n.full++;
+  return n;
+}
+function rgOutcome(s){
+  if(s.board.rg.x) return "checkmate";
+  const st = rgSt(s), f = RG.final(st);
+  if(f) return f.startsWith("Tablas: nadie") ? "material" : f.startsWith("Tablas") ? "stalemate" : "checkmate";
+  if(s.half >= 100) return "draw50";
+  return RG.enJaque(st, s.turn) ? "check" : "normal";
+}
+const rgSq = (b, [r, c]) => FILES[c] + (b.length - r);
+const rgCas = k => k.split(",").map(Number);
+function rgUci(mv, b){
+  return rgSq(b, mv.from) + rgSq(b, mv.to) + (mv.promo || "") + (mv.pagos && mv.pagos.length ? "|p=" + mv.pagos.join(";") : "") + (mv.piedra ? "|s=" + mv.piedra : "");
+}
+function rgMatch(pos, u){
+  const [base, ...extra] = String(u).split("|"), m = /^([a-i])(\d)([a-i])(\d)([qrbn])?$/.exec(base); if(!m) return undefined;
+  const n = pos.board.length, from = [n - +m[2], FILES.indexOf(m[1])], to = [n - +m[4], FILES.indexOf(m[3])];
+  const mv = rgMoves(pos).find(x => sameSq(x.from, from) && sameSq(x.to, to) && (!x.promo || x.promo === m[5]));
+  if(mv) for(const e of extra){ if(e.startsWith("p=")) mv.pagos = e.slice(2).split(";"); else if(e.startsWith("s=")) mv.piedra = e.slice(2); }
+  return mv;
+}
+function rgSAN(s, mv, legal){
+  const b = s.board, t = b[mv.from[0]][mv.from[1]][1], L = { n:"N", b:"B", r:"R", q:"Q", k:"K", g:"Ð" };
+  let str;
+  if(mv.castle) str = mv.castle === "K" ? "O-O" : "O-O-O";
+  else {
+    str = t === "p" ? (mv.capture ? FILES[mv.from[1]] : "") : L[t];
+    if(t !== "p" && legal.some(m => !sameSq(m.from, mv.from) && sameSq(m.to, mv.to) && b[m.from[0]][m.from[1]][1] === t)) str += rgSq(b, mv.from);
+    str += (mv.capture ? "x" : "") + rgSq(b, mv.to) + (mv.promo ? "=" + mv.promo.toUpperCase() : "");
+  }
+  for(const k of (mv.pagos || [])) str += " †" + rgSq(b, rgCas(k));
+  if(mv.piedra) str += " ◊" + rgSq(b, rgCas(mv.piedra));
+  return str;
+}
+function rgParse(txt){
+  const [seed, n, ...rest] = txt.split("."), o = { seed:+seed || 0, n:+n || 0, p:{} };
+  let ep = null;
+  for(const t of rest){
+    if(t[0] === "e") ep = t.slice(1).split("_").map(Number);
+    else if(t[0] === "x") o.x = t[1];
+    else if(t[0] === "s"){ const [r, c, k] = t.slice(1).split("_").map(Number); o.p[r + "," + c] = k; }
+  }
+  return { rg:o, ep };
+}
+function rgStr(s){
+  const g = s.board.rg;
+  return " rg:" + g.seed + "." + g.n + (s.ep ? ".e" + s.ep.join("_") : "") + (g.x ? ".x" + g.x : "") +
+    Object.keys(g.p).map(k => ".s" + k.replace(",", "_") + "_" + g.p[k]).join("");
+}
+
 function variantOf(board){
+  if(board.rg) return "regin";
   if(board.cv) return "covenants";   // 2.557
   if(board.al) return "alicia";   // 2.513
   if(board.atom) return "atomic";   // 2.367: Atomic (las capturas explotan)
@@ -8754,6 +9070,8 @@ function parseFEN(fen){
     return row;
   });
   while(board.length < 8) board.push(Array(cols).fill(""));
+  let rgEp = null;
+  if(seirPk === null && typeof gflags === "string" && gflags.startsWith("rg:")){ const x = rgParse(gflags.slice(3)); board.rg = x.rg; rgEp = x.ep; }
   if(seirPk === null && gflags === "dark") board.dark = true;   // 2.103: «… 0 1 dark»
   if(seirPk === null && gflags === "atomic") board.atom = true;
   if(seirPk === null && gflags === "cv") board.cv = true;   // 2.557
@@ -8780,7 +9098,7 @@ function parseFEN(fen){
   return {
     board, turn,
     castle:{ K:cast.includes("K"), Q:cast.includes("Q"), k:cast.includes("k"), q:cast.includes("q") },
-    ep: ep === "-" ? null : [8 - (+ep[1]), FILES.indexOf(ep[0])],
+    ep: board.rg ? rgEp : ep === "-" ? null : [8 - (+ep[1]), FILES.indexOf(ep[0])],
     half: +half || 0, full: +full || 1
   };
 }
@@ -8823,11 +9141,12 @@ function toFEN(s){
     for(const col of ["w", "b"]) for(const t of ["q","r","b","n","p"]) h += (col === "w" ? t.toUpperCase() : t).repeat(s.board.zh[col][t]);
     boardStr += "[" + h + "]";
   }
-  return `${boardStr} ${s.turn} ${cast} ${s.ep ? sqName(s.ep) : "-"} ${s.half} ${s.full}` + (s.board.dark ? " dark" : "") + (s.board.atom ? " atomic" : "") + (s.board.cv ? " cv" : "") + (s.board.al ? " al:" + alStr(s.board.al) : "") + (s.board.gg ? " gg:" + ggStr(s.board.gg) : "") + (s.board.tq ? " tq:" + tqStr(s.board.tq) : "") + (s.board.zh ? " zh" : "");
+  return `${boardStr} ${s.turn} ${cast} ${s.ep && !s.board.rg ? sqName(s.ep) : "-"} ${s.half} ${s.full}` + (s.board.rg ? rgStr(s) : "") + (s.board.dark ? " dark" : "") + (s.board.atom ? " atomic" : "") + (s.board.cv ? " cv" : "") + (s.board.al ? " al:" + alStr(s.board.al) : "") + (s.board.gg ? " gg:" + ggStr(s.board.gg) : "") + (s.board.tq ? " tq:" + tqStr(s.board.tq) : "") + (s.board.zh ? " zh" : "");
 }
 const cloneBoard = b => {
   const n = b.map(r=>r.slice());
   if(b.al) n.al = { ...b.al };   // 2.513: Alicia
+  if(b.rg) n.rg = { ...b.rg, p:{ ...b.rg.p } };
   if(b.dark) n.dark = true;   // 2.103
   if(b.atom) n.atom = true;   // 2.367
   if(b.cv) n.cv = true;   // 2.557
@@ -8891,7 +9210,7 @@ function kingPos(b, color){
   // en Modo Amazonas ambas piezas conviven: hay que preferir siempre el rey
   // real y usar la Amazona solo como respaldo si de verdad no hay rey.
   let fallback = null;
-  for(let r=0;r<8;r++) for(let c=0;c<cols;c++){
+  for(let r=0;r<b.length;r++) for(let c=0;c<cols;c++){
     const p = b[r][c];
     if(p === color+"k" || p === color+"s") return [r,c];
     if(p === color+"m" && !fallback) fallback = [r,c];
@@ -8899,6 +9218,7 @@ function kingPos(b, color){
   return fallback;
 }
 function inCheck(s, color){
+  if(s.board.rg) return RG.enJaque(rgSt(s), color);
   if(s.board.cv) return cvThreat(s, color === "w" ? "b" : "w");   // 2.557: se anuncia, no obliga
   if(s.board.al) return false;   // 2.516: Alicia no tiene jaque; se gana capturando al rey
   if(s.board.gg) return false;   // 2.496: con la Gárgola tampoco hay jaque
@@ -9011,7 +9331,7 @@ function pseudoMoves(s, R, C){
   return out;
 }
 
-function applyMove(s, mv){ return s.board.cv ? cvApply(s, mv) : s.board.al ? alApply(s, mv) : applyMoveBase(s, mv); }
+function applyMove(s, mv){ return s.board.rg ? rgApply(s, mv) : s.board.cv ? cvApply(s, mv) : s.board.al ? alApply(s, mv) : applyMoveBase(s, mv); }
 function applyMoveBase(s, mv){
   const n = cloneState(s);
   const b = n.board;
@@ -9128,8 +9448,9 @@ function uciOf(mv, seir){
   const pr = mv.promo ? (SEIR_GATE_UCI[mv.promo] || mv.promo) : "";
   return sqName(mv.from) + sqName(mv.to) + pr + sg;
 }
-const moveUci = (mv, board) => uciOf(mv, !!(board && board.seir)) + (mv.unveil ? "!" : "") + (mv.gg ? "^" + sqName(mv.gg) : "");   // 2.441: «d4e5!» = captura y desvelo
+const moveUci = (mv, board) => board && board.rg ? rgUci(mv, board) : uciOf(mv, !!(board && board.seir)) + (mv.unveil ? "!" : "") + (mv.gg ? "^" + sqName(mv.gg) : "");   // 2.441: «d4e5!» = captura y desvelo
 function legalMoves(s){
+  if(s.board.rg) return rgMoves(s);
   if(s.board.cv) return cvMoves(s);   // 2.557
   if(s.board.al) return alMoves(s);   // 2.516
   if(s.board.gg) return ggMoves(s);   // 2.496
@@ -9274,6 +9595,7 @@ function repCount(s, prev){
   return n;
 }
 function outcome(s, prev){
+  if(s.board.rg) return rgOutcome(s);
   if(s.board.cv) return cvOutcome(s, prev, repCount);   // 2.557
   if(s.darkLit) return "normal";   // 2.109: posición dibujada desde las observaciones de una partida oscura en línea: el cliente no conoce al rival, no hay nada que juzgar
   if(s.board.al){   // 2.516 · Alicia: gana quien captura al rey; quien se queda sin jugadas pierde (se codifica como «checkmate»: pierde quien tiene el turno)
@@ -9339,6 +9661,7 @@ function shatReason(s){
   return "ahogado";
 }
 function toSAN(s, mv, legal){
+  if(s.board.rg) return rgSAN(s, mv, legal);
   if(s.board.cv) return cvSAN(s, mv, legal);   // 2.557
   if(mv.reveal) return "Q*" + sqName(mv.to);   // 2.430: El Desvelo («Q*e2»)
   if(mv.drop) return mv.drop.toUpperCase() + "@" + sqName(mv.to);   // 2.319: Crazyhouse
@@ -10550,6 +10873,7 @@ function openPartidaPanel(opts){
   setTimeout(go, 450);   // por si un fundido o el cambio de modo recolocó la página
 }
 function newGame(fen, meta){
+  fen = String(fen).replace(" rg:0.", () => " rg:" + (1 + Math.floor(Math.random() * 4294967000)) + ".");
   try{ SFX.hush(); }catch(e){}
   if(liveGame && game && game.result) exitLiveGame();   // V210: partida en vivo terminada -> se sale sola (antes había que pulsar «Salir»)
   if(liveGame){
@@ -10593,9 +10917,10 @@ function atLive(){ return L().cursor === L().states.length - 1; }
 
 function deriveCastle(b){
   const g = castleGeom(b[0].length);
+  if(b.rg) return { K: b[8][4] === "wk" && b[8][8] === "wr", Q: b[8][4] === "wk" && b[8][0] === "wr", k: b[0][4] === "bk" && b[0][8] === "br", q: b[0][4] === "bk" && b[0][0] === "br" };
   return {
-    K: b[7][g.kingCol] === "wk" && b[7][g.ksRook] === "wr",
-    Q: b[7][g.kingCol] === "wk" && b[7][g.qsRook] === "wr",
+    K: b[b.length - 1][g.kingCol] === "wk" && b[b.length - 1][g.ksRook] === "wr",
+    Q: b[b.length - 1][g.kingCol] === "wk" && b[b.length - 1][g.qsRook] === "wr",
     k: b[0][g.kingCol] === "bk" && b[0][g.ksRook] === "br",
     q: b[0][g.kingCol] === "bk" && b[0][g.qsRook] === "br"
   };
@@ -10648,6 +10973,7 @@ function restore(forceFree){
   }
 }
 function matchUci(pos, u){
+  if(pos.board.rg) return rgMatch(pos, u);
   if(String(u).indexOf("^") >= 0){ const [base, g] = String(u).split("^"), m = matchUci(pos, base); return m && Object.assign({}, m, { gg: ggSq(g) }); }   // 2.496
   if(u[1] === "@"){   // 2.319: Crazyhouse, «N@e4»
     const to = [8 - (+u[3]), FILES.indexOf(u[2])];
@@ -12600,7 +12926,7 @@ function nieblaMascaraHuellas(fogV, seenAt, nCols){
 }
 function rubbleState(fogV){
   const variante = variantOf(liveState().board);
-  if(!HUELLAS.isOn() || LITE.isOn() || currentMode === "free") return null;
+  if(variante === "regin" || !HUELLAS.isOn() || LITE.isOn() || currentMode === "free") return null;
   const atomic = variante === "atomic";
   const mvs = capturedMoves(), nCols = liveState().board[0].length, celdas = new Map(), marcas = new Map(), nuevos = [], polvo = [];
   const golpes = []; mvs.forEach((mm, ii) => cvCapturas(mm).forEach(x => golpes.push([x, ii])));   // 2.557
@@ -12888,6 +13214,7 @@ function grabClase(tipo, r, c){
 }
 // ¿Qué insignia lleva la casilla (r, c)? La de la pieza mayor que nació ahí (filas 1 y 8), siempre: con pieza encima, vacía o con otra pieza. En Dark, solo si la casilla está a tu alcance.
 function grabNodo(pos, r, c){
+  if(pos.board.rg) return null;
   if(r !== 0 && r !== 7) return null;
   const v = variantOf(pos.board), base = grabBase(v); if(!base) return null;
   const ini = base[r] && base[r][c];
@@ -13321,7 +13648,7 @@ function renderNameplates(){
    sanListWithNumbers()/L() para combinar jugadas previas a una rama con
    las propias de la rama: game.moves hasta el punto de divergencia +
    branch.moves hasta su propio cursor. */
-const PIECE_VALUE = { p:1, n:3, b:3, r:5, a:6, c:7, q:9, m:11, k:0, s:0, f:2, l:2 };
+const PIECE_VALUE = { g:2, p:1, n:3, b:3, r:5, a:6, c:7, q:9, m:11, k:0, s:0, f:2, l:2 };
 function capturedMoves(){
   return branch
     ? game.moves.slice(0, branch.diverge).concat(branch.moves.slice(0, branch.cursor))
@@ -13506,7 +13833,8 @@ resultNoteEl.addEventListener("input", () => { game.resultNote = resultNoteEl.va
 
 function displayOrder(nCols){
   const seq = n => flipped ? Array.from({length:n}, (_,i)=>n-1-i) : Array.from({length:n}, (_,i)=>i);
-  return { rows: seq(8), cols: seq(nCols) };
+  let nRows = 8; try{ nRows = liveState().board.length; }catch(e){}
+  return { rows: seq(nRows), cols: seq(nCols) };
 }
 
 /* 2.103 · Dark Chess — niebla de guerra (reglas de chess.com).
@@ -14435,6 +14763,7 @@ function render(){
   if(retoActive && (branch || game.cursor !== game.states.length - 1)){ branch = null; game.cursor = game.states.length - 1; }
   const pos = liveState();
   try{ tqBar(pos); }catch(e){ console.error(e); }   // 2.430
+  if(!pos.board.rg) document.getElementById("rg-bar").hidden = true;
   setPieceSet(pos.board);   // V234
   const ggVista = ggPendiente(pos) ? applyMove(pos, ggPend.mv).board : null;   // 2.496: tu pieza ya movida, a la espera de la gárgola
   const nCols = pos.board[0].length;
@@ -14494,7 +14823,9 @@ function render(){
     }
   }
   const fogRects = [];
-  boardEl.style.aspectRatio = nCols + "/8";
+  boardEl.style.aspectRatio = nCols + "/" + rows.length;
+  boardEl.style.gridTemplateRows = "repeat(" + rows.length + ",1fr)";
+  ranksEl.style.gridTemplateRows = "repeat(" + rows.length + ",1fr)";
   filesEl.style.gridTemplateColumns = "repeat(" + nCols + ",1fr)";
   // El límite de ancho del tablero (--board-max-w, ver :root) se pensó
   // para un tablero cuadrado de 8x8: con más columnas (Capablanca, 10x8)
@@ -14507,7 +14838,7 @@ function render(){
   // que se fija por JS en cada render() y pisa el valor de :root; si
   // alguna vez se vuelve a tocar el margen del tablero, hay que cambiar
   // los DOS lugares, no solo :root).
-  const boardScale = nCols / 8;
+  const boardScale = nCols / rows.length;
   /* Ronda "parpadeo al seleccionar pieza, intento 2" (Versión 110,
      2026-09-18): la Versión 109 sacó la llamada a `syncStickyBoardHeight()`
      de acá adentro asumiendo que ESA era la única fuente del parpadeo —
@@ -14615,7 +14946,7 @@ function render(){
   // mano el `boardScale` correcto de la variante actual sin tener que
   // recorrer el tablero de nuevo.
   lastBoardScale = boardScale;
-  ranksEl.innerHTML = rows.map(r => "<span>" + (8 - r) + "</span>").join("");
+  ranksEl.innerHTML = rows.map(r => "<span>" + (rows.length - r) + "</span>").join("");
   filesEl.innerHTML = cols.map(c => "<span>" + FILES[c] + "</span>").join("");
   // 2.134: la pieza enemiga que estaba a la vista y deja de estarlo (se esconde en la niebla, o dejas de alcanzarla) se desvanece en su sitio en vez de desaparecer de golpe.
   // Se excluyen las que siguen visibles en otra casilla (deslizamiento) y la capturada por ti (ya se desmorona).
@@ -14674,7 +15005,10 @@ function render(){
   }
   if(rubble && animFrom && !(pos.board.cv && !cvQuieto())){   // 2.409 · en Dark solo vuelan y se deshacen los trozos que caen en casillas a tu alcance
     spawnShatter(rubble.nuevos.filter(f => seen(f.r, f.c)), rows, cols); spawnDust(rubble.polvo.filter(f => seen(f.r, f.c)), rows, cols); }
-  for(let ri=0; ri<8; ri++){
+  if(rgPend && rgPend.pos !== pos) rgPend = null;
+  const rgVista = rgPend ? RG.quitar(RG.aplicar(rgSt(pos), rgMot(rgPend.mv)), rgPend.pagos) : null;
+  const rgT = pos.board.rg && currentMode === "play" && !END_OC.includes(oc) ? rgTirada(pos) : null;
+  for(let ri=0; ri<rows.length; ri++){
     for(let ci=0; ci<nCols; ci++){
       const r = rows[ri], c = cols[ci];
       const cell = document.createElement("div");
@@ -14753,7 +15087,8 @@ function render(){
       if(cvVictims.has(r + "," + c)) cell.classList.add("cv-victim");
       if(mateSq && sameSq(mateSq,[r,c])) cell.classList.add("mate-king");
 
-      const p = seen(r, c) ? (ggVista || pos.board)[r][c] : "";   // 2.103: en la niebla no se pinta nada
+      if(pos.board.rg) rgCelda(cell, pos, rgVista, rgT, r, c, lastMv, !!animFrom);
+      const p = rgVista ? rgVista.b[r][c] : seen(r, c) ? (ggVista || pos.board)[r][c] : "";   // 2.103: en la niebla no se pinta nada
       if(ggVista){ if(sameSq(ggPend.mv.to, [r,c])) cell.classList.add("sel"); else if(showLegalMoves && !ggVista[r][c] && !(pos.board.gg.sq && sameSq(pos.board.gg.sq, [r,c]))) cell.classList.add("gg-libre"); }
       if(!p && fogV && lastMv && lastMv.promo && animFrom && sameSq(lastMv.to, [r,c])) spawnSummon(ri, ci, nCols, .26, "zap");   // 2.269: la coronación del rival también cae como rayo sobre su casilla en la niebla (la pieza no se dibuja ni se revela)
       if(p){
@@ -14937,6 +15272,7 @@ function render(){
   if(!vis) flyPieces();   // 2.294: el vuelo de La Senda en la partida (no en Dark Chess)
   try{ cvVestir(farsa); cvFx(pos, lastMv, sfxAnim, rubble, farsa); cvMuda(farsa); cvDesvestir(farsa); }catch(e){ console.error(e); }   // 2.569 · 2.627
 
+  if(pos.board.rg) rgBarra(pos, rgT, oc);
   renderNameplates();
   renderGraveyards();
   renderStatus(pos, oc);
@@ -15969,7 +16305,119 @@ function tryMove(from, to){
   }
   commitMove(candidates[0]);
 }
+/* ---------- Regin · runas en pantalla y cobro de los dioses ---------- */
+let rgPend = null;
+const RG_NOMBRE = { p:"Peón", n:"Caballo", b:"Alfil", r:"Torre", q:"Dama", k:"Rey", g:"Gyðja" };
+const RG_RUNA = { p:["Mannaz","M10 46V4l20 18M30 46V4L10 22"], n:["Ehwaz","M10 46V4l10 14L30 4v42"], b:["Ansuz","M12 46V4l18 14M12 18l18 14"],
+  r:["Uruz","M10 46V4l20 16v26"], q:["Berkana","M12 46V4l18 11-18 11 18 11-18 9"], k:["Tiwaz","M20 46V4M8 18L20 4l12 14"], g:["Perthro","M12 46V4l12 12 10-10M12 46l12-12 10 10"] };
+const rgEl = p => (p[1] === "q" || p[1] === "r" || p[1] === "g" ? "la " : "el ") + RG_NOMBRE[p[1]].toLowerCase();
+const rgPieza = (b, k) => { const [r, c] = rgCas(k); return b[r][c]; };
+function rgOfrendas(pagos){ return RG.ofrendas(rgSt(rgPend.pos), rgPend.t, rgMot(rgPend.mv), pagos); }
+function rgCelda(cell, pos, vista, t, r, c, lastMv, anim){
+  const k = r + "," + c, piedra = (vista ? vista.piedra : pos.board.rg.p)[k];
+  if(r === 4 && c === 4) cell.classList.add("rg-ve");
+  if(piedra){ cell.classList.add("rg-piedra"); cell.dataset.piedra = piedra; }
+  if(anim && lastMv && lastMv.caida && r === 4 && c === 4){   // la que profana el Vé se deshace allí mismo
+    const f = document.createElement("span"); f.className = "piece " + lastMv.caida[0] + (FAIRY[lastMv.caida[1]] ? " fairy" : " rg-g"); f.innerHTML = pieceMarkup(lastMv.caida[1]);
+    cell.appendChild(f); f.animate([{opacity:1, transform:"none"}, {opacity:1, offset:.35}, {opacity:0, transform:"scale(.45) translateY(30%)", filter:"blur(3px) sepia(1) saturate(4)"}], {duration:1100, fill:"forwards"}).onfinish = () => f.remove();
+  }
+  if(rgPend && rgPend.furia){
+    if(k === rgPend.muerte) cell.classList.add("rg-marcaM");
+    else if(k === rgPend.piedra) cell.classList.add("rg-marcaP");
+    else {
+      if(!rgPend.muerte && rgPend.muertes.includes(k)) cell.classList.add("rg-muere");
+      if(!rgPend.piedra && rgOfrendas(rgPend.muerte ? [rgPend.muerte] : []).includes(k)) cell.classList.add("rg-petrea");
+    }
+  } else if(rgPend){
+    if(rgPend.opciones.includes(k)) cell.classList.add(rgPend.tipo === "piedra" ? "rg-petrea" : "rg-muere");
+  } else if(!selected && t && t.oro){
+    const p = pos.board[r][c];
+    if(p && p[0] === pos.turn && t.oro.includes(p[1]) && rgMoves(pos).some(m => m.from[0] === r && m.from[1] === c)) cell.classList.add("rg-puede");
+  }
+}
+function rgBarra(pos, t, oc){
+  const bar = document.getElementById("rg-bar"); bar.hidden = false;
+  const runa = (x, cl) => '<div class="rg-runa ' + cl + '"><svg viewBox="0 0 40 50"><path d="' + RG_RUNA[x][1] + '"/></svg><b>' + RG_NOMBRE[x] + '</b><br><small>' + RG_RUNA[x][0] + '</small></div>';
+  let aviso = "";
+  if(rgPend && rgPend.furia) aviso = rgPend.duda ? "¿Qué hará " + rgEl(rgPieza(pos.board, rgPend.duda)) + " de " + rgSq(pos.board, rgCas(rgPend.duda)) + "?"
+    : "Los dioses enfurecen: " + [!rgPend.muerte ? "una muerte (rojo)" : "", !rgPend.piedra ? "una piedra (blanco)" : ""].filter(Boolean).join(" y ") + ".";
+  else if(rgPend) aviso = rgPend.tipo === "piedra" ? "Los dioses exigen un sacrificio. " + RG_NOMBRE[rgPend.t.rojo] + ": toca cuál quedará de piedra."
+    : (rgPend.tipo === "pecado" ? "Pecado imperdonable: " : "El Vé exige su precio: ") + "toca la pieza que entregas.";
+  else if(t && !t.oro) aviso = "Los dioses aún callan. Abre la batalla como quieras.";
+  else if(t){
+    const s = selected && !selected.drop ? pos.board[selected[0]][selected[1]] : "";
+    if(s) aviso = RG.obedece(rgSt(pos), t, { de:selected }) ? "Los dioses lo consienten." : "Desobedeces: " + (["q","r","g"].includes(t.rojo) ? "una " : "un ") + RG_NOMBRE[t.rojo].toLowerCase() + " quedará de piedra.";
+    else if(pos.board[4][4] === pos.turn + "g") aviso = "Saca a tu Gyðja del Vé o entrega una pieza.";
+    else if(t.oro[0] === t.oro[1]) aviso = "Los dioses exigen " + rgEl("x" + t.oro[0]) + ".";
+  }
+  bar.innerHTML = (t && t.oro ? '<div class="rg-runas">' + runa(t.oro[0], "oro") + runa(t.oro[1], "oro") + runa(t.rojo, "rojo") + '</div>' : "") + '<p aria-live="polite">' + aviso + '</p>';
+  const boton = (txt, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn mini"; b.textContent = txt; b.onclick = fn; bar.appendChild(b); };
+  if(rgPend && rgPend.duda){ const k = rgPend.duda; boton("Que muera", () => rgMarcar("muerte", k)); boton("De piedra", () => rgMarcar("piedra", k)); }
+  if(rgPend) boton("Deshacer la jugada", () => { rgPend = null; render(); });
+}
+/* Llamada desde commitMove: true si hay que esperar a que el jugador pague (la jugada se completa después) */
+function rgCobrar(pos, mv){
+  const t = rgTirada(pos), st = rgSt(pos), m = rgMot(mv);
+  if(RG.pierde(st, m)){
+    if(confirm("Matarla sin nada que entregar es perder la partida. ¿Seguro?")) return false;
+    selected = null; render(); return true;
+  }
+  rgPend = { pos, mv, t, pagos:[] }; selected = null;
+  const f = RG.furia(st, t, m);
+  if(f){ Object.assign(rgPend, { furia:true, muertes:f.muertes, muerte:f.muerte, piedra:f.piedra, fijaM:!!f.muerte, fijaP:!!f.piedra, duda:null }); rgResolver(); }
+  else rgSeguir();
+  return true;
+}
+function rgSeguir(){
+  const { pos, mv, t, pagos } = rgPend, d = RG.deuda(rgSt(pos), rgMot(mv), pagos);
+  if(d && d.opciones.length){ Object.assign(rgPend, { tipo:d.tipo, opciones:d.opciones }); render(); return; }
+  const o = rgOfrendas(pagos);
+  if(o.length > 1){ Object.assign(rgPend, { tipo:"piedra", opciones:o }); render(); return; }
+  rgCerrar(pagos, o[0]);
+}
+function rgResolver(){
+  if(rgPend.muerte){
+    const o = rgOfrendas([rgPend.muerte]);
+    if(!o.includes(rgPend.piedra)) rgPend.piedra = o.length === 1 ? o[0] : null;
+    if(!o.length || rgPend.piedra) return rgCerrar([rgPend.muerte], rgPend.piedra);
+  }
+  render();
+}
+function rgMarcar(rol, k){
+  const otro = rol === "muerte" ? "piedra" : "muerte";
+  if(rgPend[otro] === k) rgPend[otro] = null;
+  rgPend[rol] = k; rgPend.duda = null; rgResolver();
+}
+function rgTocar(r, c){
+  const k = r + "," + c, p = rgPend;
+  if(!p.furia){
+    if(!p.opciones.includes(k)) return;
+    if(p.tipo === "piedra") rgCerrar(p.pagos, k); else { p.pagos = p.pagos.concat(k); rgSeguir(); }
+    return;
+  }
+  if((p.fijaM && k === p.muerte) || (p.fijaP && k === p.piedra)) return;
+  if(k === p.muerte){ p.muerte = null; p.duda = null; return render(); }
+  if(k === p.piedra){ p.piedra = null; p.duda = null; return render(); }
+  const M = !p.fijaM && p.muertes.includes(k), P = !p.fijaP && rgOfrendas(p.muerte ? [p.muerte] : []).includes(k);
+  if(M && P){ p.duda = k; return render(); }
+  if(M) rgMarcar("muerte", k); else if(P) rgMarcar("piedra", k);
+}
+function rgCerrar(pagos, piedra){
+  const { pos, mv, t } = rgPend, b = pos.board, bando = pos.turn === "w" ? "blancas" : "negras";
+  const hecho = Object.assign({}, mv, { pagos, piedra: piedra || undefined, rgListo:true });
+  const tras = RG.quitar(RG.aplicar(rgSt(pos), rgMot(mv)), pagos).b, golpe = RG.aplicar(rgSt(pos), rgMot(mv)).golpe;
+  const dicho = [];
+  if(golpe) dicho.push("Último golpe en el Vé: asciende al Valhala.");
+  if(pagos.length) dicho.push("Las " + bando + " pagan con sangre.");
+  if(piedra){ const [r, c] = rgCas(piedra); dicho.push("Los dioses castigan: " + rgEl(tras[r][c]) + " de " + rgSq(b, [r, c]) + " queda de piedra."); }
+  else if(!golpe && !RG.obedece(rgSt(pos), t, rgMot(mv))) dicho.push("Las " + bando + " desobedecieron, pero no queda nada que petrificar.");
+  rgPend = null;
+  commitMove(hecho);
+  if(dicho.length) showBigToast(dicho.join(" "));
+}
+
 function commitMove(mv, cargada){
+  if(liveState().board.rg && currentMode === "play" && !mv.rgListo && rgCobrar(liveState(), mv)) return;
   if(liveGame && liveGame.dark){ darkSendMove(mv); return; }   // 2.109: Dark Chess en línea: la jugada la decide el servidor
   if(ejerActive && !ejerActive.busy && ejerGate(mv)) return;   // V262: ejercicio del Grimorium — solo pasa la jugada buscada
   const line = L();
@@ -16292,6 +16740,7 @@ function abortBoardGesture(){
   if(d.glyph) d.glyph.classList.remove("dragging");
 }
 boardEl.addEventListener("pointerdown", e => {
+  if(rgPend){ const sq = cellFromPoint(e.clientX, e.clientY); e.preventDefault(); if(sq) rgTocar(sq[0], sq[1]); return; }
   if(e.pointerType === "touch"){
     boardTouches.add(e.pointerId);
     if(boardTouches.size > 1){ abortBoardGesture(); return; }
@@ -16442,7 +16891,7 @@ document.getElementById("mode-free").onclick = () => setMode("free");
    más abajo), así que cargar un FEN, una partida de la Biblioteca o una
    del Salón de la Fama cambia de variante sola. Aquí solo arrancamos una
    posición inicial nueva en el ancho pedido. */
-const VARIANT_START = { covenants: COVENANTS_START, alicia: ALICIA_START, clasico: START, capablanca: CAPABLANCA_START, maharaja: MAHARAJA_START, amazonas: AMAZONAS_START, shatranj: SHATRANJ_START, seirawan: SEIRAWAN_START, crazyhouse: ZH_START, atomic: ATOMIC_START, throneless: TQ_START, dark: DARK_START, gargola: GG_START };
+const VARIANT_START = { regin: REGIN_START, covenants: COVENANTS_START, alicia: ALICIA_START, clasico: START, capablanca: CAPABLANCA_START, maharaja: MAHARAJA_START, amazonas: AMAZONAS_START, shatranj: SHATRANJ_START, seirawan: SEIRAWAN_START, crazyhouse: ZH_START, atomic: ATOMIC_START, throneless: TQ_START, dark: DARK_START, gargola: GG_START };
 /* V208 · «Entrar a la batalla» empieza SIEMPRE con ajedrez clásico en su posición inicial (en Partida), sin importar lo que hubiera quedado
    guardado de la visita anterior. Única excepción: un reto de CLAUDIA o una partida en vivo en curso, que no se deben pisar. */
 function startFreshClassic(){
@@ -16862,6 +17311,7 @@ function switchVariant(target){
   // 2.142: CLAUDIA ya juega Dark a ciegas, así que cambiar a Dark conserva al rival elegido (antes se apagaba)
   newGame(VARIANT_START[target], keepMeta);
   if(target === "throneless" && !vsMachine && !liveGame && !retoActive){ vsMachine = true; persistMachinePrefs(); try{ applyAutoNames(); }catch(e){} }   // 2.430: el secreto vive en este aparato: solo contra CLAUDIA
+  if(target === "regin" && vsMachine && !liveGame){ vsMachine = false; persistMachinePrefs(); try{ applyAutoNames(); }catch(e){} }
   renderPalette();
   persist(); render();
 }
@@ -16873,24 +17323,12 @@ document.getElementById("variant-seirawan").onclick = () => { if(variantOf(liveS
 document.getElementById("variant-crazyhouse").onclick = () => { if(variantOf(liveState().board) !== "crazyhouse") switchVariant("crazyhouse"); };   // 2.319
 document.getElementById("variant-atomic").onclick = () => { if(variantOf(liveState().board) !== "atomic") switchVariant("atomic"); };   // 2.367
 document.getElementById("variant-dark").onclick = () => { if(variantOf(liveState().board) !== "dark") switchVariant("dark"); };   // 2.103
-/* El Vé: se abre encima del Tablero, sin tocar la partida que haya debajo; la suya se guarda aparte */
-(function(){
-  let sala = null;
-  document.getElementById("variant-ve").onclick = () => {
-    if(!sala){
-      sala = document.createElement("div"); sala.id = "ve-sala";
-      sala.innerHTML = '<button type="button" id="ve-salir">&#x2190; Volver al Tablero</button><iframe title="El Vé" src="runas9.html"></iframe>';
-      document.body.appendChild(sala);
-      sala.querySelector("#ve-salir").onclick = () => { sala.hidden = true; document.documentElement.style.overflow = ""; };
-    }
-    sala.hidden = false; document.documentElement.style.overflow = "hidden";
-  };
-})();
 document.getElementById("dark-reveal").onclick = () => { darkReveal = !darkReveal; render(); };
 document.getElementById("variant-throneless").onclick = () => { if(variantOf(liveState().board) !== "throneless") switchVariant("throneless"); };   // 2.430
 document.getElementById("cv-sacrificio").onclick = () => { if(selected) tryMove(selected, selected.slice()); };   // 2.557
 document.getElementById("variant-covenants").onclick = () => { if(variantOf(liveState().board) !== "covenants") switchVariant("covenants"); };
 document.getElementById("variant-alicia").onclick = () => { if(variantOf(liveState().board) !== "alicia") switchVariant("alicia"); };   // 2.513
+document.getElementById("variant-regin").onclick = () => { if(variantOf(liveState().board) !== "regin") switchVariant("regin"); };
 document.getElementById("variant-gargola").onclick = () => { if(variantOf(liveState().board) !== "gargola") switchVariant("gargola"); };   // 2.496
 document.getElementById("variant-shatranj").onclick = () => { if(variantOf(liveState().board) !== "shatranj") switchVariant("shatranj"); };
 
@@ -16924,6 +17362,12 @@ const VARIANT_INFO = {
     "Enroque: solo cuenta el camino del rey en su mundo. El rey cruza a Avalon y la torre se queda en el Reino; sus casillas de llegada deben estar libres también en el otro mundo. No hay captura al paso; la coronación es normal.",
     "Tablas: solo por la regla de las 50 jugadas o por repetición de posición.",
     "Basada en Alice Chess, de V. R. Parton (1953)." ], note:"Juega contra CLAUDIA o con otra persona en el mismo aparato. Ya está en el Reto de claudIA (nivel por calibrar) y se puede jugar en línea con el Clan. Todavía sin Elo, y el Oraculum no la analiza." },
+  regin: { art:"dama1475", pos:"50% 12%", hof:"dama1475", rules:[
+    "9×9. Las dos runas de oro dicen qué piezas puedes mover sin castigo.",
+    "Si mueves otra, eliges una pieza del tipo de la runa roja: queda de piedra dos turnos.",
+    "La Gyðja (Ð) mueve hasta dos casillas; no mata ni da jaque. Matarla exige entregar una pieza (ni peón ni rey).",
+    "El Vé (centro) mata a quien se detiene en él, salvo que dé mate. El rey nunca lo pisa.",
+    "La Gyðja puede entrar al Vé, pero quedarse más de un turno cuesta una pieza." ], note:"Por ahora, dos personas en el mismo aparato: sin CLAUDIA, Oraculum ni Clan." },
   gargola: { art:"gargola", hof:"gargola", rules:[
     "El ajedrez de siempre, más una gárgola de piedra que no es de nadie.",
     "Cada turno: mueve una pieza y después lleva la gárgola a otra casilla vacía.",
@@ -17025,7 +17469,7 @@ function renderVariantPicker(variant){
 function varListOpen(on){
   const head = document.getElementById("var-pick"), list = document.getElementById("var-list");
   if(on){   // las miniaturas se montan la primera vez que se abre
-    list.querySelectorAll(".vpick-opt:not(.vpick-pantalla)").forEach(b => {
+    list.querySelectorAll(".vpick-opt").forEach(b => {
       const th = b.querySelector(".vpick-th");
       if(!th.firstChild){ const n = varArt(VARIANT_INFO[b.dataset.v], true); if(n) th.appendChild(n); }
     });
@@ -17086,7 +17530,7 @@ function updateModalityGuideUI(){
   const $ = id => document.getElementById(id);
   const free = currentMode === "free";
   let v = "clasico"; try{ v = variantOf(liveState().board); }catch(e){}
-  const VN = { covenants:"Covenants", alicia:"Ghosts of Avalon", clasico:"Clásico", capablanca:"Capablanca", maharaja:"Maharajá", amazonas:"Amazonas", shatranj:"Shatranj", seirawan:"Seirawan", crazyhouse:"Asara", atomic:"Atomic", throneless:"The Throneless Queen", gargola:"The Gargoyle's Shadow", dark:"Dark Chess" };
+  const VN = { regin:"Regin", covenants:"Covenants", alicia:"Ghosts of Avalon", clasico:"Clásico", capablanca:"Capablanca", maharaja:"Maharajá", amazonas:"Amazonas", shatranj:"Shatranj", seirawan:"Seirawan", crazyhouse:"Asara", atomic:"Atomic", throneless:"The Throneless Queen", gargola:"The Gargoyle's Shadow", dark:"Dark Chess" };
   if($("mode-hint")) $("mode-hint").textContent = free
     ? "Coloca y mueve las piezas para montar una posición. Copia su FEN para compartirla, o pulsa «Jugar desde esta posición»."
     : "Partida con turnos, jugadas anotadas y, si quieres, reloj.";
@@ -17149,6 +17593,8 @@ function updateVariantUI(variant){
   if(btnAl) btnAl.setAttribute("aria-pressed", String(variant === "alicia"));   // 2.513
   const btnCv = document.getElementById("variant-covenants");
   if(btnCv) btnCv.setAttribute("aria-pressed", String(variant === "covenants"));   // 2.557
+  const btnRg = document.getElementById("variant-regin");
+  if(btnRg) btnRg.setAttribute("aria-pressed", String(variant === "regin"));
   const btnGg = document.getElementById("variant-gargola");
   if(btnGg) btnGg.setAttribute("aria-pressed", String(variant === "gargola"));   // 2.496
   const dkRev = document.getElementById("dark-reveal");
@@ -17162,7 +17608,7 @@ function updateVariantUI(variant){
   // Modo Maharajá — decisión explícita de Arthur, sin motor de análisis en
   // esta variante por ahora.
   const liveBlock = liveFocusActive();
-  const oracleOff = (vsMachine && currentMode === "play") || variant === "maharaja" || variant === "shatranj" || variant === "dark" || variant === "alicia" || variant === "covenants" || liveBlock;
+  const oracleOff = (vsMachine && currentMode === "play") || variant === "maharaja" || variant === "shatranj" || variant === "dark" || variant === "alicia" || variant === "covenants" || variant === "regin" || liveBlock;
   const oSideSeg = document.getElementById("oracle-side");
   if(oSideSeg) oSideSeg.querySelectorAll("button").forEach(b => b.disabled = !!oracleOff);
   if(oracleOff){
@@ -17195,7 +17641,7 @@ function updateMachineUI(variant){
   const rivalMaquinaBtn = document.getElementById("rival-maquina");
   const panel = document.getElementById("machine-panel");
   if(!rivalHumanoBtn || !rivalMaquinaBtn || !panel) return;
-  rivalMaquinaBtn.disabled = false;   // 2.142: CLAUDIA ya juega Dark Chess (a ciegas)
+  rivalMaquinaBtn.disabled = variant === "regin";   // 2.142: CLAUDIA ya juega Dark Chess (a ciegas)
   rivalHumanoBtn.setAttribute("aria-pressed", String(!vsMachine));
   rivalMaquinaBtn.setAttribute("aria-pressed", String(vsMachine));
   panel.hidden = !vsMachine;
@@ -17413,7 +17859,7 @@ sb.auth.getSession().then(({ data }) => {
    conecta la partida creada al tablero en vivo — aceptar un reto solo crea
    la fila en `games` con status "en_curso"; jugarla de verdad llega en el
    paso 4 (sincronización por Realtime). */
-const VARIANT_LABEL = { covenants: "Covenants", alicia: "Ghosts of Avalon", gargola: "The Gargoyle's Shadow", clasico: "Clásico", capablanca: "Capablanca", maharaja: "Maharajá", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
+const VARIANT_LABEL = { regin: "Regin", covenants: "Covenants", alicia: "Ghosts of Avalon", gargola: "The Gargoyle's Shadow", clasico: "Clásico", capablanca: "Capablanca", maharaja: "Maharajá", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
 
 const clubPanelEl = document.getElementById("panel-club");
 const clubJoinerEl = document.getElementById("club-joiner");
@@ -18510,7 +18956,7 @@ const ACH_INFO = {
   reto_claudia_club:   { icon: "\u{1F916}", name: "Reto CLAUDIA · Praeceptor",   rule: "Vencer a CLAUDIA en el reto (Maharaj\u00e1 o Amazonas)", img: RETO_CLUB_IMG },
   reto_claudia_fuerte: { icon: "\u{1F9BE}", name: "Reto CLAUDIA · Senescallus", rule: "Vencer a CLAUDIA en el reto (Cl\u00e1sico o Capablanca)", img: RETO_FUERTE_IMG }
 };
-const MUS_VARIANT = { covenants: "Covenants", alicia: "Ghosts of Avalon", gargola: "The Gargoyle's Shadow", clasico: "Cl\u00e1sico", capablanca: "Capablanca", maharaja: "Maharaj\u00e1", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
+const MUS_VARIANT = { regin: "Regin", covenants: "Covenants", alicia: "Ghosts of Avalon", gargola: "The Gargoyle's Shadow", clasico: "Cl\u00e1sico", capablanca: "Capablanca", maharaja: "Maharaj\u00e1", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
 /* V212 \u00b7 Reto de CLAUDIA: cada victoria es una insignia propia (tabla reto_victorias), con su modalidad en el nombre.
    Mismo arte por nivel que antes (acero azulado = antes Club, ahora Praeceptor; dorado = antes Fuerte, ahora Senescallus). Las dos insignias antiguas
    (reto_claudia_club/fuerte) ya pasaron a esa tabla con 14_reto_victorias.sql: si la tabla responde, no se repiten. */
@@ -22123,7 +22569,7 @@ document.getElementById("match-start").onclick = async () => {
     // V209 · «Reiniciar» (antes el botón «Posición inicial» de La Partida): empieza de cero en la MISMA modalidad y arranca de una vez.
     const stdStart = VARIANT_START[variantOf(liveState().board)], fenStart = game.startFEN;
     let target = stdStart;
-    if(stdStart !== TQ_START && fenStart && fenStart !== stdStart){   // Throneless Queen: startFEN lleva los secretos; reiniciar = elegir de nuevo (sin menú)
+    if(stdStart !== TQ_START && fenStart && fenStart !== stdStart && !/ rg:\d+\.0$/.test(fenStart)){   // Throneless Queen: startFEN lleva los secretos; reiniciar = elegir de nuevo (sin menú)
       const c = await restartChoice();
       if(c === "cancel") return;
       if(currentMode !== "play" || liveLocked() || retoActive) return;
@@ -23453,6 +23899,7 @@ function atomicTactic(pos, level, engineMv, legal){   // devuelve la jugada expl
 }
 const CLASSIC_RANDOM_BLEND = { 0: 0.6, 5: 0.2 }; // fracción de jugadas al azar puro; sin entrada = 0
 function maybeMachineMove(){
+  if(liveState().board.rg) return;
   // Ronda "reloj": game.result ya puede estar puesto por un tiempo agotado
   // (ver clockTick) sin que eso se note en outcome(pos) — outcome() se
   // deriva solo del tablero, y el tablero no cambió. Sin este freno,
