@@ -2742,15 +2742,21 @@
   body.relieve #board .cell > .piece.piece.w.rg-oro:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 2px rgba(255,190,50,.95)); }
   body.relieve #board .cell > .piece.piece.w.rg-rojo:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 2px rgba(255,50,25,.95)); }
   body.relieve #board .cell > .piece.piece.w.rg-oro.rg-rojo:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 1px rgba(255,190,50,.9)) drop-shadow(0 0 2.5px rgba(255,40,20,.95)); }
-  #rg-bar{ text-align:center; margin:0 0 6px; }
+  /* Regin: las runas van grabadas en el filo del marco, del lado de quien juega (los dos filos miden siempre lo mismo: nada salta) */
+  .rg-filo{ height:34px; display:flex; align-items:center; justify-content:center; }
+  .rg-filo[hidden]{ display:none; }
+  #rg-bar{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-width:0; }
   #rg-bar[hidden]{ display:none; }
-  #rg-bar .rg-runas{ display:flex; justify-content:center; gap:10px; }
-  #rg-bar .rg-runa{ width:78px; border:1px solid #2b3044; border-radius:12px; background:#10121a; padding:4px 0; font-size:12px; line-height:1.2; }
-  #rg-bar svg{ width:30px; height:36px; display:block; margin:0 auto; fill:none; stroke-width:3; stroke-linecap:round; }
-  #rg-bar .oro{ color:#ffd36b; } #rg-bar .oro svg{ stroke:#ffd36b; filter:drop-shadow(0 0 5px #ffc247); }
-  #rg-bar .rojo{ color:#e5533d; margin-left:8px; } #rg-bar .rojo svg{ stroke:#e5533d; filter:drop-shadow(0 0 5px #ff3b22); }
-  #rg-bar p{ margin:5px 0 0; font-size:.85rem; min-height:1.2em; }
-  #rg-bar .btn{ margin:4px 4px 0; }
+  #rg-bar .rg-runas{ display:flex; flex:0 0 auto; gap:2px; }
+  #rg-bar .rg-runa{ width:26px; height:30px; padding:0; border:0; background:none; cursor:pointer; }
+  #rg-bar .rg-runa svg{ width:22px; height:28px; display:block; margin:0 auto; fill:none; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; overflow:visible; }
+  #rg-bar .rg-runa .surco{ stroke:rgba(0,0,0,.85); stroke-width:7; }
+  #rg-bar .rg-runa.oro .luz{ stroke:#ffd36b; filter:drop-shadow(0 0 3px #ffb52e); }
+  #rg-bar .rg-runa.rojo{ margin-left:7px; }
+  #rg-bar .rg-runa.rojo .luz{ stroke:#ff5a3c; filter:drop-shadow(0 0 3px #ff2a10); }
+  #rg-bar p{ margin:0; font-size:.74rem; line-height:1.15; min-width:0; text-align:left; font-style:italic; }
+  #rg-bar p:empty{ display:none; }
+  #rg-bar .btn{ flex:0 0 auto; margin:0; padding:3px 6px; font-size:.62rem; }
   .piece.rg-g{ font-family:Georgia,serif; font-weight:bold; }
   #board .cell .rg-grab{ position:absolute; inset:4%; width:92%; height:92%; fill:none; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; overflow:visible; }
   #board .cell .rg-grab.peon{ inset:14%; width:72%; height:72%; opacity:.7; }
@@ -6191,17 +6197,18 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
     </defs></svg>
   <div class="stage">
     <div class="board-area">
-      <div id="rg-bar" class="free-hide" hidden></div>
       <div class="tq-bar" id="tq-bar" hidden><span id="tq-msg"></span><button class="btn mini" id="tq-reveal" type="button" hidden>Revelar</button></div>
       <div class="nameplate" id="nameplate-top" aria-hidden="true"></div>
       <div class="board-frame" id="board-frame">
         <div class="graveyard" id="graveyard-top" aria-hidden="true"></div>
+        <div class="rg-filo free-hide" id="rg-filo-top" hidden></div>
         <div class="board-wrap">
           <div class="ranks" id="ranks" aria-hidden="true"></div>
           <div class="board" id="board" aria-label="Tablero de ajedrez"></div>
           <svg id="board-arrows" class="board-arrows" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
           <div class="files" id="files" aria-hidden="true"></div>
         </div>
+        <div class="rg-filo free-hide" id="rg-filo-bottom" hidden><div id="rg-bar" hidden></div></div>
         <div class="graveyard" id="graveyard-bottom" aria-hidden="true"></div>
       </div>
       <div class="nameplate" id="nameplate-bottom" aria-hidden="true"></div>
@@ -14806,7 +14813,7 @@ function render(){
   if(retoActive && (branch || game.cursor !== game.states.length - 1)){ branch = null; game.cursor = game.states.length - 1; }
   const pos = liveState();
   try{ tqBar(pos); }catch(e){ console.error(e); }   // 2.430
-  if(!pos.board.rg){ rgMarcaDe = null; rgHumoClave = ""; rgRitoFin(); document.getElementById("rg-bar").hidden = true; }
+  if(!pos.board.rg){ rgMarcaDe = null; rgHumoClave = ""; rgRitoFin(); document.getElementById("rg-bar").hidden = true; document.getElementById("rg-filo-top").hidden = document.getElementById("rg-filo-bottom").hidden = true; }
   setPieceSet(pos.board);   // V234
   const ggVista = ggPendiente(pos) ? applyMove(pos, ggPend.mv).board : null;   // 2.496: tu pieza ya movida, a la espera de la gárgola
   const nCols = pos.board[0].length;
@@ -16787,7 +16794,11 @@ function rgMarcas(sinHumo){
 
 function rgBarra(pos, t, oc){
   const bar = document.getElementById("rg-bar"); bar.hidden = false;
-  const runa = (x, cl) => '<div class="rg-runa ' + cl + '"><svg viewBox="0 0 40 50"><path d="' + RG_RUNA[x][1] + '"/></svg><b>' + RG_NOMBRE[x] + '</b><br><small>' + RG_RUNA[x][0] + '</small></div>';
+  const arriba = document.getElementById("rg-filo-top"), abajo = document.getElementById("rg-filo-bottom");
+  arriba.hidden = abajo.hidden = false;
+  const filo = (pos.turn === "w") !== !!flipped ? abajo : arriba;
+  if(bar.parentNode !== filo) filo.appendChild(bar);
+  const runa = (x, cl) => '<button type="button" class="rg-runa ' + cl + '" data-t="' + x + '" title="' + RG_NOMBRE[x] + ' · ' + RG_RUNA[x][0] + '" aria-label="' + RG_NOMBRE[x] + (cl === "rojo" ? " (castigo)" : "") + '"><svg viewBox="0 0 40 50"><path class="surco" d="' + RG_RUNA[x][1] + '"/><path class="luz" d="' + RG_RUNA[x][1] + '"/></svg></button>';
   let aviso = "";
   if(rgPend && rgPend.furia) aviso = rgPend.duda ? "¿Qué hará " + rgEl(rgPieza(pos.board, rgPend.duda)) + " de " + rgSq(pos.board, rgCas(rgPend.duda)) + "?"
     : "Los dioses enfurecen: " + [!rgPend.muerte ? "una muerte (rojo)" : "", !rgPend.piedra ? "una piedra (blanco)" : ""].filter(Boolean).join(" y ") + ".";
@@ -16801,6 +16812,7 @@ function rgBarra(pos, t, oc){
     else if(t.oro[0] === t.oro[1]) aviso = "Los dioses exigen " + rgEl("x" + t.oro[0]) + ".";
   }
   bar.innerHTML = (t && t.oro ? '<div class="rg-runas">' + runa(t.oro[0], "oro") + runa(t.oro[1], "oro") + runa(t.rojo, "rojo") + '</div>' : "") + '<p aria-live="polite">' + aviso + '</p>';
+  bar.querySelectorAll(".rg-runa").forEach(b => b.onclick = () => showBigToast(RG_NOMBRE[b.dataset.t] + " · " + RG_RUNA[b.dataset.t][0]));
   const boton = (txt, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn mini"; b.textContent = txt; b.onclick = fn; bar.appendChild(b); };
   if(rgPend && rgPend.duda){ const k = rgPend.duda; boton("Que muera", () => rgMarcar("muerte", k)); boton("De piedra", () => rgMarcar("piedra", k)); }
   if(rgPend) boton("Deshacer la jugada", () => { rgPend = null; render(); });
