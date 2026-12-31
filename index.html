@@ -2733,15 +2733,12 @@
   #rg-mesa .rg-escena{ position:absolute; left:0; top:50%; translate:0 -50%; width:100%; aspect-ratio:340/108; pointer-events:none; filter:drop-shadow(0 8px 10px #000); }
   #rg-mesa .rg-escena canvas{ position:absolute; inset:0; width:100%; height:100%; }
   #rg-hilos{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:1; }
-  #board .cell > .piece.rg-oro:has(> svg){ filter:drop-shadow(0 0 1.5px rgba(255,190,50,.95)); }
-  #board .cell > .piece.rg-rojo:has(> svg){ filter:drop-shadow(0 0 1.5px rgba(255,50,25,.95)); }
-  #board .cell > .piece.rg-oro.rg-rojo:has(> svg){ filter:drop-shadow(0 0 1px rgba(255,190,50,.9)) drop-shadow(0 0 2px rgba(255,40,20,.95)); }
-  body.relieve #board .cell > .piece.piece.b.rg-oro:has(> svg){ filter:url(#relieve-pieza) var(--halo) drop-shadow(0 0 2px rgba(255,190,50,.95)); }
-  body.relieve #board .cell > .piece.piece.b.rg-rojo:has(> svg){ filter:url(#relieve-pieza) var(--halo) drop-shadow(0 0 2px rgba(255,50,25,.95)); }
-  body.relieve #board .cell > .piece.piece.b.rg-oro.rg-rojo:has(> svg){ filter:url(#relieve-pieza) var(--halo) drop-shadow(0 0 1px rgba(255,190,50,.9)) drop-shadow(0 0 2.5px rgba(255,40,20,.95)); }
-  body.relieve #board .cell > .piece.piece.w.rg-oro:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 2px rgba(255,190,50,.95)); }
-  body.relieve #board .cell > .piece.piece.w.rg-rojo:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 2px rgba(255,50,25,.95)); }
-  body.relieve #board .cell > .piece.piece.w.rg-oro.rg-rojo:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 1px rgba(255,190,50,.9)) drop-shadow(0 0 2.5px rgba(255,40,20,.95)); }
+  #board .cell > .piece.rg-rojo:has(> svg){ filter:drop-shadow(0 0 1.5px #ff6a3c) drop-shadow(0 0 4px #ff2a10); }
+  body.relieve #board .cell > .piece.piece.b.rg-rojo:has(> svg){ filter:url(#relieve-pieza) var(--halo) drop-shadow(0 0 1.5px #ff6a3c) drop-shadow(0 0 4px #ff2a10); }
+  body.relieve #board .cell > .piece.piece.w.rg-rojo:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 1.5px #ff6a3c) drop-shadow(0 0 4px #ff2a10); }
+  #board .cell > .piece.rg-morado:has(> svg){ filter:drop-shadow(0 0 1.5px #b56bff) drop-shadow(0 0 4px #5b148f); }
+  body.relieve #board .cell > .piece.piece.b.rg-morado:has(> svg){ filter:url(#relieve-pieza) var(--halo) drop-shadow(0 0 1.5px #b56bff) drop-shadow(0 0 4px #5b148f); }
+  body.relieve #board .cell > .piece.piece.w.rg-morado:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 1.5px #b56bff) drop-shadow(0 0 4px #5b148f); }
   /* Regin: el aviso solo aparece cuando hay algo que decidir; flota sobre el filo del marco y no ocupa sitio */
   #rg-bar{ position:absolute; left:50%; bottom:2px; translate:-50% 0; z-index:12; width:max-content; max-width:96%; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:5px; padding:5px 10px; background:rgba(8,6,12,.93); border:1px solid #6b5a34; border-radius:10px; }
   #rg-bar[hidden]{ display:none; }
@@ -16653,7 +16650,7 @@ function rgBocanada(semilla, rgb=[156,148,184]){
 }
 function rgHilosCrear(){
   const c = document.createElement("canvas"); c.id = "rg-hilos"; c.setAttribute("aria-hidden", "true"); c.width = c.height = 684;
-  const g = c.getContext("2d"), P = [rgBocanada(71), rgBocanada(193), rgBocanada(311)], ROJAS = [71,193,311].map(s => rgBocanada(s, [178,38,30])), CENIZAS = [71,193,311].map(s => rgBocanada(s, [176,180,190]));
+  const g = c.getContext("2d"), P = [rgBocanada(71), rgBocanada(193), rgBocanada(311)], ROJAS = [71,193,311].map(s => rgBocanada(s, [178,38,30])), CENIZAS = [71,193,311].map(s => rgBocanada(s, [108,34,160]));
   let grises = [];
   let tinte = P, fuerza = .7;
   let raf = 0, sitios = [], desde = 0;
@@ -16761,7 +16758,7 @@ function rgRitual(pos, t, espera, otra){
 }
 /* Las piezas que piden los dioses: un brillo tenue del color de su runa y un poco de humo por detrás. */
 function rgMarcas(sinHumo){
-  boardEl.querySelectorAll(".piece.rg-oro, .piece.rg-rojo").forEach(p => p.classList.remove("rg-oro", "rg-rojo"));
+  boardEl.querySelectorAll(".piece.rg-rojo, .piece.rg-morado").forEach(p => p.classList.remove("rg-rojo", "rg-morado"));
   rgHuellas = rgHuellas.filter(h => h.ply <= capturedMoves().length);
   if(liveState().board.rg) rgHuellas.forEach(h => boardEl.appendChild(h.lienzo));
   const M = rgMarcaDe, sitios = [], piedra = [], celdas = [...boardEl.querySelectorAll(":scope > .cell")];
@@ -16773,17 +16770,17 @@ function rgMarcas(sinHumo){
       if(rgPend.muerte) rojos = [rgPend.muerte]; else rojos = rgPend.muertes;
       if(rgPend.piedra) grises = [rgPend.piedra]; else grises = rgOfrendas(rgPend.muerte ? [rgPend.muerte] : []).filter(k => !rojos.includes(k));
     } else if(rgPend.tipo === "piedra") grises = rgPend.opciones; else rojos = rgPend.opciones;
-    rojos.forEach(k => sitios.push(en(k))); grises.forEach(k => piedra.push(en(k))); sangre = true;
+    rojos.forEach(k => sitios.push(en(k)));
+    grises.forEach(k => { piedra.push(en(k)); const cel = rgCelDe(k), p = cel && cel.querySelector(":scope > .piece"); if(p) p.classList.add("rg-morado"); });
+    sangre = true;
   } else if(!sinHumo && M && !(rgCer && performance.now() < rgCer.listo)){
-    const { pos, t } = M, movibles = new Set(rgMoves(pos).map(m => m.from[0] + "," + m.from[1]));
-    movibles.forEach(k => {
-      const [r, c] = rgCas(k), tipo = pos.board[r][c][1], oro = t.oro.includes(tipo), rojo = t.rojo === tipo;
-      if(!oro && !rojo) return;
+    const { pos, t } = M, st = rgSt(pos), cumplen = new Set(rgMoves(pos).filter(m => RG.obedece(st, t, rgMot(m))).map(m => m.from[0] + "," + m.from[1]));
+    cumplen.forEach(k => {
       const cel = rgCelDe(k), p = cel && cel.querySelector(":scope > .piece");
       if(!p) return;
-      if(oro) p.classList.add("rg-oro"); if(rojo) p.classList.add("rg-rojo");
-      sitios.push(celdas.indexOf(cel));
+      p.classList.add("rg-rojo"); sitios.push(celdas.indexOf(cel));
     });
+    sangre = true;
   }
   sitios.sort((a, b) => a - b);
   if(!sitios.length && !piedra.length){ if(rgHumo){ rgHumo([], 0); rgHumo.lienzo.remove(); } rgHumoClave = ""; return; }
@@ -16801,19 +16798,17 @@ function rgLeyenda(t){
 function rgBarra(pos, t, oc){
   const bar = document.getElementById("rg-bar");
   let aviso = "";
-  if(rgPend && rgPend.furia) aviso = rgPend.duda ? "¿Qué hará " + rgEl(rgPieza(pos.board, rgPend.duda)) + " de " + rgSq(pos.board, rgCas(rgPend.duda)) + "?"
-    : "Los dioses enfurecen: " + [!rgPend.muerte ? "una muerte (rojo)" : "", !rgPend.piedra ? "una piedra (blanco)" : ""].filter(Boolean).join(" y ") + ".";
-  else if(rgPend) aviso = rgPend.tipo === "piedra" ? "Los dioses exigen un sacrificio. " + RG_NOMBRE[rgPend.t.rojo] + ": toca cuál quedará de piedra."
-    : (rgPend.tipo === "pecado" ? "Pecado imperdonable: " : "El Vé exige su precio: ") + "toca la pieza que entregas.";
+  if(rgPend && rgPend.furia){ if(rgPend.duda) aviso = "¿Qué hará " + rgEl(rgPieza(pos.board, rgPend.duda)) + " de " + rgSq(pos.board, rgCas(rgPend.duda)) + "?"; }
+  else if(rgPend){ if(rgPend.tipo !== "piedra") aviso = (rgPend.tipo === "pecado" ? "Pecado imperdonable: " : "El Vé exige su precio: ") + "toca la pieza que entregas."; }
   else if(t && t.oro){
     if(LITE.isOn() || rbQuieto()){ const l = rgLeyenda(t); aviso = l.exigen + "." + (l.tributo ? " " + l.tributo + "." : ""); }   // sin ceremonia, la leyenda va aquí
     else if(pos.board[4][4] === pos.turn + "g") aviso = "Saca a tu Gyðja del Vé o entrega una pieza.";
   }
-  bar.hidden = !aviso && !rgPend;
+  bar.hidden = !aviso;
   bar.innerHTML = aviso ? '<p aria-live="polite">' + aviso + '</p>' : "";
   const boton = (txt, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn mini"; b.textContent = txt; b.onclick = fn; bar.appendChild(b); };
   if(rgPend && rgPend.duda){ const k = rgPend.duda; boton("Que muera", () => rgMarcar("muerte", k)); boton("De piedra", () => rgMarcar("piedra", k)); }
-  if(rgPend) boton("Deshacer la jugada", () => { rgPend = null; render(); });
+  if(rgPend && aviso) boton("Deshacer la jugada", () => { rgPend = null; render(); });
 }
 /* Llamada desde commitMove: true si hay que esperar a que el jugador pague (la jugada se completa después) */
 function rgCobrar(pos, mv){
@@ -16852,6 +16847,7 @@ function rgMarcar(rol, k){
 }
 function rgTocar(r, c){
   if(rgXocupado) return;
+  if(sameSq(rgPend.mv.from, [r, c])){ rgPend = null; return render(); }
   const k = r + "," + c, p = rgPend;
   if(!p.furia){
     if(!p.opciones.includes(k)) return;
