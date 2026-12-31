@@ -2743,20 +2743,20 @@
   body.relieve #board .cell > .piece.piece.w.rg-rojo:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 2px rgba(255,50,25,.95)); }
   body.relieve #board .cell > .piece.piece.w.rg-oro.rg-rojo:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 1px rgba(255,190,50,.9)) drop-shadow(0 0 2.5px rgba(255,40,20,.95)); }
   /* Regin: las runas van grabadas en el filo del marco, del lado de quien juega (los dos filos miden siempre lo mismo: nada salta) */
-  .rg-filo{ height:34px; display:flex; align-items:center; justify-content:center; }
+  .rg-filo{ height:22px; display:flex; align-items:center; justify-content:center; }
   .rg-filo[hidden]{ display:none; }
   #rg-bar{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-width:0; }
   #rg-bar[hidden]{ display:none; }
   #rg-bar .rg-runas{ display:flex; flex:0 0 auto; gap:2px; }
-  #rg-bar .rg-runa{ width:26px; height:30px; padding:0; border:0; background:none; cursor:pointer; }
-  #rg-bar .rg-runa svg{ width:22px; height:28px; display:block; margin:0 auto; fill:none; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; overflow:visible; }
-  #rg-bar .rg-runa .surco{ stroke:rgba(0,0,0,.85); stroke-width:7; }
-  #rg-bar .rg-runa.oro .luz{ stroke:#ffd36b; filter:drop-shadow(0 0 3px #ffb52e); }
-  #rg-bar .rg-runa.rojo{ margin-left:7px; }
-  #rg-bar .rg-runa.rojo .luz{ stroke:#ff5a3c; filter:drop-shadow(0 0 3px #ff2a10); }
-  #rg-bar p{ margin:0; font-size:.74rem; line-height:1.15; min-width:0; text-align:left; font-style:italic; }
+  #rg-bar .rg-runa{ width:17px; height:21px; padding:0; border:0; background:none; cursor:pointer; }
+  #rg-bar .rg-runa svg{ width:12px; height:15px; display:block; margin:0 auto; fill:none; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; overflow:visible; }
+  #rg-bar .rg-runa .surco{ stroke:rgba(0,0,0,.85); stroke-width:9; }
+  #rg-bar .rg-runa.oro .luz{ stroke:#e9bd62; filter:drop-shadow(0 0 1.5px #ffb52e); }
+  #rg-bar .rg-runa.rojo{ margin-left:5px; }
+  #rg-bar .rg-runa.rojo .luz{ stroke:#e8533a; filter:drop-shadow(0 0 1.5px #ff2a10); }
+  #rg-bar p{ margin:0; font-size:.68rem; line-height:1; min-width:0; text-align:left; font-style:italic; }
   #rg-bar p:empty{ display:none; }
-  #rg-bar .btn{ flex:0 0 auto; margin:0; padding:3px 6px; font-size:.62rem; }
+  #rg-bar .btn{ flex:0 0 auto; margin:0; padding:1px 5px; font-size:.56rem; }
   .piece.rg-g{ font-family:Georgia,serif; font-weight:bold; }
   #board .cell .rg-grab{ position:absolute; inset:4%; width:92%; height:92%; fill:none; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; overflow:visible; }
   #board .cell .rg-grab.peon{ inset:14%; width:72%; height:72%; opacity:.7; }
