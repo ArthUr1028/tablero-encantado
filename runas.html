@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Runas · prototipo</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#08090d;color:#d8d6cf;font-family:Georgia,serif;text-align:center}
+main{max-width:460px;margin:0 auto;padding:10px}
+h1{font-size:19px;margin:4px 0;letter-spacing:.08em;font-variant:small-caps}
+#turno{margin:4px 0;font-size:16px;min-height:20px}
+#runas{display:flex;justify-content:center;gap:12px;margin:8px 0}
+.runa{width:88px;border:1px solid #2b3044;border-radius:14px;background:#10121a;padding:6px 0;font-size:13px}
+.runa svg{width:40px;height:48px;display:block;margin:0 auto;fill:none;stroke-width:3;stroke-linecap:round}
+.oro{color:#ffd36b}.oro svg{stroke:#ffd36b;filter:drop-shadow(0 0 6px #ffc247)}
+.rojo{color:#e5533d;margin-left:10px}.rojo svg{stroke:#e5533d;filter:drop-shadow(0 0 6px #ff3b22)}
+#aviso{min-height:38px;font-size:14px;color:#9aa3bd;margin:4px 0}
+#tablero{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;aspect-ratio:1;border:2px solid #3b4258}
+.c{position:relative;border:0;padding:0;font-size:min(10vw,44px);line-height:1;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;font-family:"Noto Sans Symbols2","Segoe UI Symbol",serif}
+.l{background:#6a7082}.d{background:#343a4c}
+.w{color:#f1ead6;text-shadow:0 0 2px #000,0 0 2px #000}
+.b{color:#0b0c11;text-shadow:0 0 2px #c9cfe2}
+.sel{outline:3px solid #7fe3ff;outline-offset:-3px}
+.meta::after{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(127,227,255,.55)}
+.meta.ocupada::after{width:86%;height:86%;background:none;border:3px solid rgba(127,227,255,.75)}
+.piedra{color:#8d9096!important;filter:grayscale(1);background-image:repeating-linear-gradient(115deg,transparent 0 9px,rgba(0,0,0,.28) 9px 11px)}
+.piedra i{position:absolute;right:2px;bottom:1px;font:bold 11px sans-serif;color:#fff;text-shadow:0 0 3px #000}
+.puede{box-shadow:inset 0 0 0 3px #ffd36b}
+.ofrenda{box-shadow:inset 0 0 0 3px #e5533d;background-color:#5a2a2a}
+.botones{display:flex;gap:8px;justify-content:center;margin:10px 0;flex-wrap:wrap}
+button.accion{background:#171a26;color:#d8d6cf;border:1px solid #5d6478;border-radius:10px;padding:10px 16px;font:15px Georgia,serif}
+details{text-align:left;font-size:14px;color:#9aa3bd}li{margin:4px 0}
+</style></head><body><main>
+<h1>Runas · prototipo</h1>
+<div id="turno"></div>
+<div id="runas"></div>
+<div id="aviso" aria-live="polite"></div>
+<div id="tablero"></div>
+<div class="botones" id="extra"></div>
+<div class="botones"><button class="accion" id="deshacer">Deshacer</button><button class="accion" id="nueva">Nueva partida</button></div>
+<details><summary>Reglas</summary><ul>
+<li>Las dos runas de oro dicen qué tipo de pieza puedes mover sin castigo. Tú eliges cuál.</li>
+<li>Puedes desobedecer y mover otra: entonces ofreces en sacrificio una pieza del tipo de la runa roja.</li>
+<li>El sacrificio debe ser una pieza que podía moverse; si ninguna podía, cualquiera de ese tipo.</li>
+<li>La pieza queda de piedra durante tus dos turnos siguientes: no mueve, no ataca, no defiende; estorba y se puede capturar.</li>
+<li>El rey también puede quedar de piedra. Los reyes nunca pueden estar juntos.</li>
+<li>Jaque, mate y ahogado valen como en el ajedrez.</li>
+</ul></details>
+</main>
+<script id="motor">
+/* Motor puro (sin DOM): lo usan la página y tests/runas.test.js */
+const TIPOS = ["p","n","b","r","q","k"];
+const DURA = 2;   // turnos propios que dura la piedra
+const key = (r,c) => r + "," + c;
+const rival = x => x === "w" ? "b" : "w";
+const dentro = (r,c) => r>=0 && r<8 && c>=0 && c<8;
+const ORTO = [[1,0],[-1,0],[0,1],[0,-1]], DIAG = [[1,1],[1,-1],[-1,1],[-1,-1]];
+const SALTO = [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]];
+
+function inicial(){
+  const fila = c => ["r","n","b","q","k","b","n","r"].map(t => c+t);
+  const b = [fila("b"), Array(8).fill("bp")];
+  for(let i=0;i<4;i++) b.push(Array(8).fill(""));
+  b.push(Array(8).fill("wp"), fila("w"));
+  return { b, turno:"w", piedra:{}, enroque:{K:true,Q:true,k:true,q:true}, ep:null };
+}
+function copia(s){
+  return { b:s.b.map(f=>f.slice()), turno:s.turno, piedra:Object.assign({},s.piedra), enroque:Object.assign({},s.enroque), ep:s.ep && s.ep.slice() };
+}
+/* ¿el bando «por» ataca (r,c)? Las piezas de piedra estorban pero no atacan. El rey rival cuenta siempre (nunca juntos). */
+function atacada(s,r,c,por){
+  const b=s.b, viva=(rr,cc,t)=>dentro(rr,cc) && b[rr][cc]===por+t && !s.piedra[key(rr,cc)];
+  const pr = por==="w" ? r+1 : r-1;
+  if(viva(pr,c-1,"p") || viva(pr,c+1,"p")) return true;
+  if(SALTO.some(([a,z])=>viva(r+a,c+z,"n"))) return true;
+  if([...ORTO,...DIAG].some(([a,z])=>dentro(r+a,c+z) && b[r+a][c+z]===por+"k")) return true;
+  const rayo=(dirs,tipos)=>dirs.some(([a,z])=>{
+    let rr=r+a, cc=c+z;
+    while(dentro(rr,cc)){
+      if(b[rr][cc]) return tipos.some(t=>viva(rr,cc,t));
+      rr+=a; cc+=z;
+    }
+    return false;
+  });
+  return rayo(ORTO,["r","q"]) || rayo(DIAG,["b","q"]);
+}
+function rey(s,color){
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(s.b[r][c]===color+"k") return [r,c];
+  return null;
+}
+function enJaque(s,color){ const k=rey(s,color); return !!k && atacada(s,k[0],k[1],rival(color)); }
+function pseudo(s,r,c){
+  const b=s.b, p=b[r][c], out=[];
+  if(!p || s.piedra[key(r,c)]) return out;
+  const yo=p[0], el=rival(yo), t=p[1];
+  const meter=(tr,tc,x)=>out.push(Object.assign({de:[r,c],a:[tr,tc]},x));
+  const libre=(tr,tc)=>dentro(tr,tc) && (!b[tr][tc] || (b[tr][tc][0]===el && b[tr][tc][1]!=="k"));
+  if(t==="p"){
+    const d = yo==="w" ? -1 : 1, salida = yo==="w" ? 6 : 1, fin = yo==="w" ? 0 : 7;
+    const corona=(tr,tc,x)=>{ if(tr===fin) for(const pr of ["q","r","b","n"]) meter(tr,tc,Object.assign({promo:pr},x)); else meter(tr,tc,x); };
+    if(dentro(r+d,c) && !b[r+d][c]){
+      corona(r+d,c);
+      if(r===salida && !b[r+2*d][c]) meter(r+2*d,c,{doble:true});
+    }
+    for(const z of [-1,1]){
+      const tr=r+d, tc=c+z;
+      if(!dentro(tr,tc)) continue;
+      if(b[tr][tc] && libre(tr,tc)) corona(tr,tc);
+      else if(!b[tr][tc] && s.ep && s.ep[0]===tr && s.ep[1]===tc && b[r][tc]===el+"p") meter(tr,tc,{ep:true});
+    }
+  } else if(t==="n" || t==="k"){
+    for(const [a,z] of (t==="n" ? SALTO : [...ORTO,...DIAG])) if(libre(r+a,c+z)) meter(r+a,c+z);
+    const h = yo==="w" ? 7 : 0;
+    if(t==="k" && r===h && c===4 && !atacada(s,h,4,el)){
+      const torre=col=>b[h][col]===yo+"r" && !s.piedra[key(h,col)];
+      if(s.enroque[yo==="w"?"K":"k"] && torre(7) && !b[h][5] && !b[h][6] && !atacada(s,h,5,el)) meter(h,6,{enr:"K"});
+      if(s.enroque[yo==="w"?"Q":"q"] && torre(0) && !b[h][1] && !b[h][2] && !b[h][3] && !atacada(s,h,3,el)) meter(h,2,{enr:"Q"});
+    }
+  } else {
+    for(const [a,z] of (t==="r" ? ORTO : t==="b" ? DIAG : [...ORTO,...DIAG])){
+      let tr=r+a, tc=c+z;
+      while(libre(tr,tc)){ meter(tr,tc); if(b[tr][tc]) break; tr+=a; tc+=z; }
+    }
+  }
+  return out;
+}
+/* mueve las piezas sin cerrar el turno */
+function aplicar(s,m){
+  const n=copia(s), b=n.b, [fr,fc]=m.de, [tr,tc]=m.a, p=b[fr][fc], yo=p[0];
+  delete n.piedra[key(tr,tc)];
+  b[tr][tc] = m.promo ? yo+m.promo : p; b[fr][fc]="";
+  if(m.ep){ b[fr][tc]=""; delete n.piedra[key(fr,tc)]; }
+  if(m.enr){ const [o,d] = m.enr==="K" ? [7,5] : [0,3]; b[fr][d]=b[fr][o]; b[fr][o]=""; }
+  n.ep = m.doble ? [(fr+tr)/2, fc] : null;
+  if(p[1]==="k"){ if(yo==="w"){ n.enroque.K=n.enroque.Q=false; } else { n.enroque.k=n.enroque.q=false; } }
+  for(const [x,y,f] of [[7,0,"Q"],[7,7,"K"],[0,0,"q"],[0,7,"k"]]) if((fr===x&&fc===y)||(tr===x&&tc===y)) n.enroque[f]=false;
+  return n;
+}
+function legales(s){
+  const out=[];
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++){
+    if(!s.b[r][c] || s.b[r][c][0]!==s.turno) continue;
+    for(const m of pseudo(s,r,c)) if(!enJaque(aplicar(s,m), s.turno)) out.push(m);
+  }
+  return out;
+}
+/* Tirada del turno. «azar» devuelve [0,1). */
+function tirar(s,azar){
+  const mov=legales(s);
+  if(!mov.length) return null;
+  const pueden=[...new Set(mov.map(m=>s.b[m.de[0]][m.de[1]][1]))].sort();
+  const tengo=TIPOS.filter(t=>s.b.some((f,r)=>f.some((p,c)=>p===s.turno+t && !s.piedra[key(r,c)])));
+  const de=l=>l[Math.floor(azar()*l.length)];
+  return { oro:[de(pueden),de(pueden)], rojo:de(tengo), movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))] };
+}
+const obedece = (s,t,m) => t.oro.includes(s.b[m.de[0]][m.de[1]][1]);
+/* casillas que pueden ofrecerse en sacrificio tras la jugada desobediente m */
+function ofrendas(s,t,m){
+  const n=aplicar(s,m), todas=[], movian=[];
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++){
+    if(n.b[r][c]!==s.turno+t.rojo || n.piedra[key(r,c)]) continue;
+    todas.push(key(r,c));
+    /* casilla que ocupaba al empezar el turno */
+    let antes=key(r,c);
+    if(r===m.a[0] && c===m.a[1]) antes=key(m.de[0],m.de[1]);
+    else if(m.enr && t.rojo==="r" && r===m.de[0] && c===(m.enr==="K"?5:3)) antes=key(r,m.enr==="K"?7:0);
+    if(t.movian.includes(antes)) movian.push(key(r,c));
+  }
+  return movian.length ? movian : todas;
+}
+/* cierra el turno: la piedra vieja se gasta y después cae la nueva */
+function cerrar(s,m,sacrificio){
+  const n=aplicar(s,m);
+  for(const k of Object.keys(n.piedra)){
+    const [r,c]=k.split(",").map(Number);
+    if(n.b[r][c][0]===s.turno && --n.piedra[k]<=0) delete n.piedra[k];
+  }
+  if(sacrificio) n.piedra[sacrificio]=DURA;
+  n.turno=rival(s.turno);
+  return n;
+}
+function final(s){
+  if(s.b.every(f=>f.every(p=>!p || p[1]==="k"))) return "Tablas: solo quedan los reyes.";
+  if(legales(s).length) return null;
+  return enJaque(s,s.turno) ? "Jaque mate. Ganan las " + (s.turno==="w"?"negras":"blancas") + "." : "Tablas por rey ahogado.";
+}
+if(typeof module!=="undefined") module.exports={inicial,copia,atacada,enJaque,pseudo,aplicar,legales,tirar,obedece,ofrendas,cerrar,final,key};
+</script>
+<script>
+(function(){
+const PIEZA={k:"\u265A",q:"\u265B",r:"\u265C",b:"\u265D",n:"\u265E",p:"\u265F"};
+const NOMBRE={p:"Peón",n:"Caballo",b:"Alfil",r:"Torre",q:"Dama",k:"Rey"};
+const RUNA={p:["Mannaz","M10 46V4l20 18M30 46V4L10 22"],n:["Ehwaz","M10 46V4l10 14L30 4v42"],b:["Ansuz","M12 46V4l18 14M12 18l18 14"],
+  r:["Uruz","M10 46V4l20 16v26"],q:["Berkana","M12 46V4l18 11-18 11 18 11-18 9"],k:["Tiwaz","M20 46V4M8 18L20 4l12 14"]};
+const $=id=>document.getElementById(id);
+let e, sel=null, pendiente=null, corona=null, historia=[];
+const bando=()=>e.s.turno==="w"?"blancas":"negras";
+function guardar(){ try{ localStorage.setItem("runas-proto",JSON.stringify({e,historia:historia.slice(-60)})); }catch(x){} }
+function nueva(){ const s=inicial(); e={s,t:tirar(s,Math.random),fin:null}; historia=[]; sel=pendiente=corona=null; pintar(); guardar(); }
+function terminar(m,sac){
+  historia.push(e);
+  const s=cerrar(e.s,m,sac), fin=final(s);
+  e={s,t:fin?null:tirar(s,Math.random),fin};
+  sel=pendiente=corona=null; pintar(); guardar();
+}
+function jugar(m){
+  sel=corona=null;
+  if(obedece(e.s,e.t,m)) return terminar(m,null);
+  const o=ofrendas(e.s,e.t,m);
+  if(o.length<=1){ pendiente={m,o}; pintar(); return; }
+  pendiente={m,o}; pintar();
+}
+function tocar(r,c){
+  if(e.fin || corona) return;
+  const k=key(r,c);
+  if(pendiente){ if(pendiente.o.includes(k)) terminar(pendiente.m,k); return; }
+  if(sel){
+    const ms=legales(e.s).filter(m=>m.de[0]===sel[0]&&m.de[1]===sel[1]&&m.a[0]===r&&m.a[1]===c);
+    if(ms.length>1){ corona=ms; pintar(); return; }
+    if(ms.length) return jugar(ms[0]);
+  }
+  sel = e.s.b[r][c] && e.s.b[r][c][0]===e.s.turno && !e.s.piedra[k] ? [r,c] : null;
+  pintar();
+}
+function runa(t,clase){ return '<div class="runa '+clase+'"><svg viewBox="0 0 40 50"><path d="'+RUNA[t][1]+'"/></svg><b>'+NOMBRE[t]+'</b><br><small>'+RUNA[t][0]+'</small></div>'; }
+function pintar(){
+  const s=pendiente ? aplicar(e.s,pendiente.m) : e.s;
+  const jaque=enJaque(e.s,e.s.turno);
+  $("turno").textContent = e.fin ? e.fin : "Juegan las "+bando()+(jaque?" · ¡jaque!":"");
+  $("runas").innerHTML = e.t ? runa(e.t.oro[0],"oro")+runa(e.t.oro[1],"oro")+runa(e.t.rojo,"rojo") : "";
+  const mv = !pendiente && !e.fin ? legales(e.s) : [];
+  let aviso="Obedece a las runas de oro, o mueve otra pieza y paga.";
+  if(e.fin) aviso="";
+  if(sel){ const t=e.s.b[sel[0]][sel[1]][1]; aviso = e.t.oro.includes(t) ? "Los dioses lo consienten." : "Desobedeces: ofrecerás en sacrificio "+(e.t.rojo==="q"||e.t.rojo==="r"?"una ":"un ")+NOMBRE[e.t.rojo].toLowerCase()+"."; }
+  if(pendiente) aviso = pendiente.o.length ? "Los dioses exigen un sacrificio: toca la pieza marcada en rojo que entregas." : "No queda nada que sacrificar: los dioses callan.";
+  if(corona) aviso="¿En qué se corona?";
+  $("aviso").textContent=aviso;
+  const tab=$("tablero"); tab.innerHTML="";
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++){
+    const k=key(r,c), p=s.b[r][c], el=document.createElement("button");
+    el.className="c "+((r+c)%2?"d":"l")+(p?" "+p[0]:"");
+    el.dataset.k=k;
+    el.textContent=p?PIEZA[p[1]]+"\uFE0E":"";
+    el.setAttribute("aria-label", "abcdefgh"[c]+(8-r)+(p?" "+NOMBRE[p[1]]+(p[0]==="w"?" blanco":" negro"):""));
+    if(s.piedra[k]){ el.classList.add("piedra"); el.insertAdjacentHTML("beforeend","<i>"+s.piedra[k]+"</i>"); }
+    if(sel && sel[0]===r && sel[1]===c) el.classList.add("sel");
+    else if(!sel && !pendiente && e.t && p && p[0]===e.s.turno && e.t.oro.includes(p[1]) && mv.some(m=>m.de[0]===r&&m.de[1]===c)) el.classList.add("puede");
+    if(sel && mv.some(m=>m.de[0]===sel[0]&&m.de[1]===sel[1]&&m.a[0]===r&&m.a[1]===c)) el.classList.add("meta",p?"ocupada":"libre");
+    if(pendiente && pendiente.o.includes(k)) el.classList.add("ofrenda");
+    el.onclick=()=>tocar(r,c);
+    tab.appendChild(el);
+  }
+  const ex=$("extra"); ex.innerHTML="";
+  const boton=(txt,fn)=>{ const b=document.createElement("button"); b.className="accion"; b.textContent=txt; b.onclick=fn; ex.appendChild(b); };
+  if(corona) corona.forEach(m=>boton(NOMBRE[m.promo],()=>jugar(m)));
+  if(pendiente){
+    if(!pendiente.o.length) boton("Continuar",()=>terminar(pendiente.m,null));
+    boton("Me arrepiento",()=>{ pendiente=null; pintar(); });
+  }
+}
+$("nueva").onclick=()=>{ if(!historia.length || confirm("¿Empezar de nuevo?")) nueva(); };
+/* deshacer devuelve las mismas runas: no sirve para volver a tirarlas */
+$("deshacer").onclick=()=>{ if(pendiente||sel||corona){ pendiente=sel=corona=null; } else if(historia.length) e=historia.pop(); pintar(); guardar(); };
+try{ const g=JSON.parse(localStorage.getItem("runas-proto")); if(g&&g.e&&g.e.s){ e=g.e; historia=g.historia||[]; pintar(); } else nueva(); }catch(x){ nueva(); }
+})();
+</script>
+</body></html>
