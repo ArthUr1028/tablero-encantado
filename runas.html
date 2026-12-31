@@ -228,7 +228,8 @@ function pintar(){
   $("turno").textContent = e.fin ? e.fin : "Juegan las "+bando()+(jaque?" · ¡jaque!":"");
   $("runas").innerHTML = e.t ? runa(e.t.oro[0],"oro")+runa(e.t.oro[1],"oro")+runa(e.t.rojo,"rojo") : "";
   const mv = !pendiente && !e.fin ? legales(e.s) : [];
-  let aviso="Obedece a las runas de oro, o mueve otra pieza y paga.";
+  let aviso="Obedecer es gratis. Si mueves otra pieza, pagarás.";
+  if(e.t && e.t.oro[0]===e.t.oro[1]) aviso="Los dioses exigen "+(e.t.oro[0]==="q"||e.t.oro[0]==="r"?"la ":"el ")+NOMBRE[e.t.oro[0]].toLowerCase()+".";
   if(e.fin) aviso="";
   if(sel){ const t=e.s.b[sel[0]][sel[1]][1]; aviso = e.t.oro.includes(t) ? "Los dioses lo consienten." : "Desobedeces: ofrecerás en sacrificio "+(e.t.rojo==="q"||e.t.rojo==="r"?"una ":"un ")+NOMBRE[e.t.rojo].toLowerCase()+"."; }
   if(pendiente) aviso = pendiente.o.length ? "Los dioses exigen un sacrificio: toca la pieza marcada en rojo que entregas." : "No queda nada que sacrificar: los dioses callan.";
