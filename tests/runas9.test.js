@@ -68,6 +68,15 @@ prueba("la runa roja nunca pide un tipo que no pueda moverse",()=>{
   const s=R.inicial(); s.n=2;
   for(let i=0;i<50;i++){ const t=R.tirar(s,()=>i/50); assert(["p","n"].includes(t.rojo), t.rojo); }
 });
+prueba("furia: matar a la Gyðja desobedeciendo exige muerte y piedra juntas",()=>{
+  const s=vacio({"a1":"wk","c1":"wr","c4":"bg","h1":"wn","b1":"wn","a2":"wp","i9":"bk"});
+  const m=jug(s,"c1","c4"), movian=[k("h1"),k("b1"),k("c1"),k("a2"),k("a1")];
+  const f=R.furia(s,{oro:["p","p"],rojo:"n",movian},m);
+  assert.deepStrictEqual(f.muertes.sort(),[k("c4"),k("h1"),k("b1")].sort());
+  assert.strictEqual(f.muerte,null); assert.strictEqual(f.piedra,null);
+  assert.strictEqual(R.furia(s,{oro:["p","p"],rojo:"p",movian},m).piedra,k("a2"));
+  assert.strictEqual(R.furia(s,{oro:["r","r"],rojo:"p",movian},m),null);
+});
 prueba("400 partidas al azar sin romperse",()=>{
   let semilla=11; const azar=()=>(semilla=(semilla*48271)%2147483647)/2147483647;
   const c={mate:0,otro:0,larga:0,golpe:0,pecado:0,caidas:0};
