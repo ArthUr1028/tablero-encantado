@@ -25,7 +25,9 @@ h1{font-size:19px;margin:4px 0;letter-spacing:.08em;font-variant:small-caps}
 .piedra{color:#8d9096!important;filter:grayscale(1);background-image:repeating-linear-gradient(115deg,transparent 0 9px,rgba(0,0,0,.28) 9px 11px)}
 .piedra i{position:absolute;right:2px;bottom:1px;font:bold 11px sans-serif;color:#fff;text-shadow:0 0 3px #000}
 .puede{box-shadow:inset 0 0 0 3px #ffd36b}
-.ofrenda{box-shadow:inset 0 0 0 3px #e5533d;background-color:#5a2a2a}
+#marco{position:relative}
+#castigo{position:absolute;inset:0;width:100%;border:0;background:rgba(8,6,9,.72);color:#ffb3a3;font:19px/1.4 Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;z-index:2}
+#castigo[hidden]{display:none}#castigo span{font-size:13px;color:#9aa3bd}
 .botones{display:flex;gap:8px;justify-content:center;margin:10px 0;flex-wrap:wrap}
 button.accion{background:#171a26;color:#d8d6cf;border:1px solid #5d6478;border-radius:10px;padding:10px 16px;font:15px Georgia,serif}
 details{text-align:left;font-size:14px;color:#9aa3bd}li{margin:4px 0}
@@ -34,14 +36,14 @@ details{text-align:left;font-size:14px;color:#9aa3bd}li{margin:4px 0}
 <div id="turno"></div>
 <div id="runas"></div>
 <div id="aviso" aria-live="polite"></div>
-<div id="tablero"></div>
+<div id="marco"><div id="tablero"></div><button id="castigo" hidden><p role="alert"></p><span>Toca para continuar</span></button></div>
 <div class="botones" id="extra"></div>
 <div class="botones"><button class="accion" id="deshacer">Deshacer</button><button class="accion" id="nueva">Nueva partida</button></div>
 <details><summary>Reglas</summary><ul>
 <li>Las dos runas de oro dicen qué tipo de pieza puedes mover sin castigo. Tú eliges cuál.</li>
-<li>Puedes desobedecer y mover otra: entonces ofreces en sacrificio una pieza del tipo de la runa roja.</li>
+<li>Puedes desobedecer y mover otra: entonces los dioses petrifican al azar una pieza tuya del tipo de la runa roja.</li>
 <li>En el primer turno de cada bando no hay runas: mueves libremente.</li>
-<li>El sacrificio debe ser una pieza que podía moverse; si ninguna podía, cualquiera de ese tipo.</li>
+<li>Caen primero sobre las que podían moverse; si ninguna podía, sobre cualquiera de ese tipo.</li>
 <li>La pieza queda de piedra durante tus dos turnos siguientes: no mueve, no ataca, no defiende; estorba y se puede capturar.</li>
 <li>El rey también puede quedar de piedra. Los reyes nunca pueden estar juntos.</li>
 <li>Jaque, mate y ahogado valen como en el ajedrez.</li>
@@ -152,7 +154,7 @@ function tirar(s,azar){
   const pueden=[...new Set(mov.map(m=>s.b[m.de[0]][m.de[1]][1]))].sort();
   const tengo=TIPOS.filter(t=>s.b.some((f,r)=>f.some((p,c)=>p===s.turno+t && !s.piedra[key(r,c)])));
   const de=l=>l[Math.floor(azar()*l.length)];
-  return { oro:[de(pueden),de(pueden)], rojo:de(tengo), movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))] };
+  return { oro:[de(pueden),de(pueden)], rojo:de(tengo), movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))], suerte:azar() };
 }
 const obedece = (s,t,m) => !t.oro || t.oro.includes(s.b[m.de[0]][m.de[1]][1]);
 /* casillas que pueden ofrecerse en sacrificio tras la jugada desobediente m */
@@ -168,6 +170,12 @@ function ofrendas(s,t,m){
     if(t.movian.includes(antes)) movian.push(key(r,c));
   }
   return movian.length ? movian : todas;
+}
+/* la pieza que los dioses petrifican; la suerte se echa con las runas, así deshacer no la cambia */
+function castigo(s,t,m){
+  if(obedece(s,t,m)) return null;
+  const o=ofrendas(s,t,m);
+  return o.length ? o[Math.floor((t.suerte||0)*o.length)] : null;
 }
 /* cierra el turno: la piedra vieja se gasta y después cae la nueva */
 function cerrar(s,m,sacrificio){
@@ -186,7 +194,7 @@ function final(s){
   if(legales(s).length) return null;
   return enJaque(s,s.turno) ? "Jaque mate. Ganan las " + (s.turno==="w"?"negras":"blancas") + "." : "Tablas por rey ahogado.";
 }
-if(typeof module!=="undefined") module.exports={inicial,copia,atacada,enJaque,pseudo,aplicar,legales,tirar,obedece,ofrendas,cerrar,final,key};
+if(typeof module!=="undefined") module.exports={inicial,copia,atacada,enJaque,pseudo,aplicar,legales,tirar,obedece,ofrendas,castigo,cerrar,final,key};
 </script>
 <script>
 (function(){
@@ -195,27 +203,27 @@ const NOMBRE={p:"Peón",n:"Caballo",b:"Alfil",r:"Torre",q:"Dama",k:"Rey"};
 const RUNA={p:["Mannaz","M10 46V4l20 18M30 46V4L10 22"],n:["Ehwaz","M10 46V4l10 14L30 4v42"],b:["Ansuz","M12 46V4l18 14M12 18l18 14"],
   r:["Uruz","M10 46V4l20 16v26"],q:["Berkana","M12 46V4l18 11-18 11 18 11-18 9"],k:["Tiwaz","M20 46V4M8 18L20 4l12 14"]};
 const $=id=>document.getElementById(id);
-let e, sel=null, pendiente=null, corona=null, historia=[];
+let e, sel=null, corona=null, historia=[];
 const bando=()=>e.s.turno==="w"?"blancas":"negras";
 function guardar(){ try{ localStorage.setItem("runas-proto",JSON.stringify({e,historia:historia.slice(-60)})); }catch(x){} }
-function nueva(){ const s=inicial(); e={s,t:tirar(s,Math.random),fin:null}; historia=[]; sel=pendiente=corona=null; pintar(); guardar(); }
-function terminar(m,sac){
-  historia.push(e);
+function nueva(){ const s=inicial(); e={s,t:tirar(s,Math.random),fin:null}; historia=[]; sel=corona=null; pintar(); guardar(); }
+function terminar(m){
+  const sac=castigo(e.s,e.t,m), pago=!obedece(e.s,e.t,m), quienes=bando();
+  let aviso=null;
+  if(pago){
+    if(sac){ const [r,c]=sac.split(",").map(Number), t=aplicar(e.s,m).b[r][c][1];
+      aviso="Los dioses castigan a las "+quienes+": "+(t==="q"||t==="r"?"la ":"el ")+NOMBRE[t].toLowerCase()+" de "+"abcdefgh"[c]+(8-r)+" queda de piedra."; }
+    else aviso="Las "+quienes+" desobedecieron, pero no queda nada que petrificar. Los dioses callan.";
+  }
+  historia.push(Object.assign({},e,{castigo:null}));
   const s=cerrar(e.s,m,sac), fin=final(s);
-  e={s,t:fin?null:tirar(s,Math.random),fin};
-  sel=pendiente=corona=null; pintar(); guardar();
+  e={s,t:fin?null:tirar(s,Math.random),fin,castigo:aviso};
+  sel=corona=null; pintar(); guardar();
 }
-function jugar(m){
-  sel=corona=null;
-  if(obedece(e.s,e.t,m)) return terminar(m,null);
-  const o=ofrendas(e.s,e.t,m);
-  if(o.length<=1){ pendiente={m,o}; pintar(); return; }
-  pendiente={m,o}; pintar();
-}
+function jugar(m){ terminar(m); }
 function tocar(r,c){
   if(e.fin || corona) return;
   const k=key(r,c);
-  if(pendiente){ if(pendiente.o.includes(k)) terminar(pendiente.m,k); return; }
   if(sel){
     const ms=legales(e.s).filter(m=>m.de[0]===sel[0]&&m.de[1]===sel[1]&&m.a[0]===r&&m.a[1]===c);
     if(ms.length>1){ corona=ms; pintar(); return; }
@@ -226,17 +234,16 @@ function tocar(r,c){
 }
 function runa(t,clase){ return '<div class="runa '+clase+'"><svg viewBox="0 0 40 50"><path d="'+RUNA[t][1]+'"/></svg><b>'+NOMBRE[t]+'</b><br><small>'+RUNA[t][0]+'</small></div>'; }
 function pintar(){
-  const s=pendiente ? aplicar(e.s,pendiente.m) : e.s;
+  const s=e.s;
   const jaque=enJaque(e.s,e.s.turno);
   $("turno").textContent = e.fin ? e.fin : "Juegan las "+bando()+(jaque?" · ¡jaque!":"");
   $("runas").innerHTML = e.t && e.t.oro ? runa(e.t.oro[0],"oro")+runa(e.t.oro[1],"oro")+runa(e.t.rojo,"rojo") : "";
-  const mv = !pendiente && !e.fin ? legales(e.s) : [];
+  const mv = !e.fin ? legales(e.s) : [];
   let aviso="Obedecer es gratis. Si mueves otra pieza, pagarás.";
   if(e.t && e.t.oro && e.t.oro[0]===e.t.oro[1]) aviso="Los dioses exigen "+(e.t.oro[0]==="q"||e.t.oro[0]==="r"?"la ":"el ")+NOMBRE[e.t.oro[0]].toLowerCase()+".";
   if(e.t && !e.t.oro) aviso="Los dioses aún callan. Abre la batalla como quieras.";
   if(e.fin) aviso="";
-  if(sel){ const t=e.s.b[sel[0]][sel[1]][1]; if(e.t.oro) aviso = e.t.oro.includes(t) ? "Los dioses lo consienten." : "Desobedeces: ofrecerás en sacrificio "+(e.t.rojo==="q"||e.t.rojo==="r"?"una ":"un ")+NOMBRE[e.t.rojo].toLowerCase()+"."; }
-  if(pendiente) aviso = pendiente.o.length ? "Los dioses exigen un sacrificio: toca la pieza marcada en rojo que entregas." : "No queda nada que sacrificar: los dioses callan.";
+  if(sel){ const t=e.s.b[sel[0]][sel[1]][1]; if(e.t.oro) aviso = e.t.oro.includes(t) ? "Los dioses lo consienten." : "Desobedeces: "+(e.t.rojo==="q"||e.t.rojo==="r"?"una ":"un ")+NOMBRE[e.t.rojo].toLowerCase()+" quedará de piedra."; }
   if(corona) aviso="¿En qué se corona?";
   $("aviso").textContent=aviso;
   const tab=$("tablero"); tab.innerHTML="";
@@ -248,20 +255,17 @@ function pintar(){
     el.setAttribute("aria-label", "abcdefgh"[c]+(8-r)+(p?" "+NOMBRE[p[1]]+(p[0]==="w"?" blanco":" negro"):""));
     if(s.piedra[k]){ el.classList.add("piedra"); el.insertAdjacentHTML("beforeend","<i>"+s.piedra[k]+"</i>"); }
     if(sel && sel[0]===r && sel[1]===c) el.classList.add("sel");
-    else if(!sel && !pendiente && e.t && e.t.oro && p && p[0]===e.s.turno && e.t.oro.includes(p[1]) && mv.some(m=>m.de[0]===r&&m.de[1]===c)) el.classList.add("puede");
+    else if(!sel && e.t && e.t.oro && p && p[0]===e.s.turno && e.t.oro.includes(p[1]) && mv.some(m=>m.de[0]===r&&m.de[1]===c)) el.classList.add("puede");
     if(sel && mv.some(m=>m.de[0]===sel[0]&&m.de[1]===sel[1]&&m.a[0]===r&&m.a[1]===c)) el.classList.add("meta",p?"ocupada":"libre");
-    if(pendiente && pendiente.o.includes(k)) el.classList.add("ofrenda");
     el.onclick=()=>tocar(r,c);
     tab.appendChild(el);
   }
   const ex=$("extra"); ex.innerHTML="";
   const boton=(txt,fn)=>{ const b=document.createElement("button"); b.className="accion"; b.textContent=txt; b.onclick=fn; ex.appendChild(b); };
   if(corona) corona.forEach(m=>boton(NOMBRE[m.promo],()=>jugar(m)));
-  if(pendiente){
-    if(!pendiente.o.length) boton("Continuar",()=>terminar(pendiente.m,null));
-    boton("Me arrepiento",()=>{ pendiente=null; pintar(); });
-  }
+  const v=$("castigo"); v.hidden=!e.castigo; v.querySelector("p").textContent=e.castigo||"";
 }
+$("castigo").onclick=()=>{ e.castigo=null; pintar(); guardar(); };
 $("nueva").onclick=()=>{ if(!historia.length || confirm("¿Empezar de nuevo?")) nueva(); };
 /* deshacer devuelve las mismas runas: no sirve para volver a tirarlas */
 $("deshacer").onclick=()=>{ if(pendiente||sel||corona){ pendiente=sel=corona=null; } else if(historia.length) e=historia.pop(); pintar(); guardar(); };

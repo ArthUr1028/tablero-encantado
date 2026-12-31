@@ -22,6 +22,12 @@ prueba("sacrificio: solo piezas que podían moverse",()=>{
   const m2=R.legales(s).find(m=>s.b[m.de[0]][m.de[1]]==="wp");
   assert.strictEqual(R.ofrendas(s,t,m2).length,2);
 });
+prueba("el castigo cae solo, sobre una pieza válida, y no cambia al deshacer",()=>{
+  const s=R.inicial(); s.n=2; const t=R.tirar(s,()=>0.99); t.oro=["q","q"]; t.rojo="n";
+  const m=R.legales(s).find(m=>s.b[m.de[0]][m.de[1]]==="wp");
+  const k=R.castigo(s,t,m); assert(R.ofrendas(s,t,m).includes(k)); assert.strictEqual(R.castigo(s,t,m),k);
+  t.oro=["p","p"]; assert.strictEqual(R.castigo(s,t,m),null);
+});
 prueba("la piedra dura dos turnos propios",()=>{
   let s=R.inicial(); const paso=(de,a,sac)=>{ s=R.cerrar(s,{de,a},sac); };
   paso([6,0],[5,0],K(7,6)); assert.strictEqual(s.piedra[K(7,6)],2);
@@ -58,7 +64,7 @@ prueba("300 partidas al azar sin romperse",()=>{
     let s=R.inicial(), i=0, fin=null;
     while(!(fin=R.final(s)) && i<300){
       const t=R.tirar(s,azar), ms=R.legales(s), m=ms[Math.floor(azar()*ms.length)];
-      let sac=null; if(!R.obedece(s,t,m)){ const o=R.ofrendas(s,t,m); sac=o[Math.floor(azar()*o.length)]||null; }
+      const sac=R.castigo(s,t,m);
       s=R.cerrar(s,m,sac); i++;
       assert.strictEqual(s.b.flat().filter(x=>x==="wk"||x==="bk").length,2);
       assert(!R.enJaque(s, s.turno==="w"?"b":"w"), "el que movió quedó en jaque");
