@@ -2742,26 +2742,16 @@
   body.relieve #board .cell > .piece.piece.w.rg-oro:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 2px rgba(255,190,50,.95)); }
   body.relieve #board .cell > .piece.piece.w.rg-rojo:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 2px rgba(255,50,25,.95)); }
   body.relieve #board .cell > .piece.piece.w.rg-oro.rg-rojo:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 1px rgba(255,190,50,.9)) drop-shadow(0 0 2.5px rgba(255,40,20,.95)); }
-  /* Regin: las runas van grabadas dentro del borde del marco, del lado de quien juega; no ocupan sitio propio */
-  .rg-filo{ position:absolute; left:0; right:0; height:clamp(12px,2.4vw,20px); display:flex; align-items:center; justify-content:center; z-index:9; pointer-events:none; }
-  .rg-filo[hidden]{ display:none; }
-  #rg-filo-top{ top:0; } #rg-filo-bottom{ bottom:0; }
-  #rg-bar{ display:flex; align-items:center; justify-content:center; gap:7px; max-width:100%; pointer-events:auto; }
+  /* Regin: el aviso solo aparece cuando hay algo que decidir; flota sobre el filo del marco y no ocupa sitio */
+  #rg-bar{ position:absolute; left:50%; bottom:2px; translate:-50% 0; z-index:12; width:max-content; max-width:96%; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:5px; padding:5px 10px; background:rgba(8,6,12,.93); border:1px solid #6b5a34; border-radius:10px; }
   #rg-bar[hidden]{ display:none; }
-  #rg-bar .rg-runas{ display:flex; flex:0 0 auto; gap:3px; }
-  #rg-bar .rg-runa{ width:13px; height:18px; padding:0; border:0; background:none; cursor:pointer; }
-  #rg-bar .rg-runa svg{ width:11px; height:14px; display:block; margin:0 auto; fill:none; stroke-linecap:round; stroke-linejoin:round; overflow:visible; }
-  #rg-bar .rg-runa .surco{ stroke:rgba(0,0,0,.85); stroke-width:9; }
-  #rg-bar .rg-runa .luz{ stroke-width:3.6; animation:rgFulgor 2.6s ease-in-out infinite; }
-  #rg-bar .rg-runa:nth-child(2) .luz{ animation-delay:-.9s; }
-  #rg-bar .rg-runa.oro .luz{ stroke:#ffe29a; --g:#ffb52e; }
-  #rg-bar .rg-runa.rojo{ margin-left:5px; }
-  #rg-bar .rg-runa.rojo .luz{ stroke:#ff8a66; --g:#ff2a10; animation-delay:-1.7s; }
-  @keyframes rgFulgor{ 0%,100%{ filter:drop-shadow(0 0 1px var(--g)); opacity:.82; } 50%{ filter:drop-shadow(0 0 2px var(--g)) drop-shadow(0 0 5px var(--g)); opacity:1; } }
-  @media (prefers-reduced-motion:reduce){ #rg-bar .rg-runa .luz{ animation:none; filter:drop-shadow(0 0 2px var(--g)); } }
-  #rg-bar p{ margin:0; min-width:0; font-size:.68rem; line-height:1.15; font-style:italic; text-align:left; background:rgba(8,6,12,.9); border-radius:8px; padding:1px 7px; }
-  #rg-bar p:empty{ display:none; }
-  #rg-bar .btn{ flex:0 0 auto; margin:0; padding:2px 6px; font-size:.56rem; background:#181420; }
+  #rg-bar p{ margin:0; font-size:.78rem; line-height:1.2; font-style:italic; text-align:center; }
+  #rg-bar .btn{ margin:0; padding:3px 8px; font-size:.62rem; }
+  #rg-mesa .rg-leyenda{ position:absolute; left:3%; right:3%; top:66%; text-align:center; font-family:"Cinzel",serif; font-weight:700; pointer-events:none; container-type:inline-size; }
+  #rg-mesa .rg-leyenda p{ margin:0 0 .35em; font-size:clamp(12px,4.3cqw,23px); line-height:1.3; opacity:0; animation:rgDice 6.3s ease 2.4s forwards; }
+  #rg-mesa .rg-leyenda .oro{ color:#ffe29a; text-shadow:0 1px 2px #000, 0 0 8px #000, 0 0 12px rgba(255,181,46,.7); }
+  #rg-mesa .rg-leyenda .rojo{ color:#ff8a66; text-shadow:0 1px 2px #000, 0 0 8px #000, 0 0 12px rgba(255,42,16,.7); }
+  @keyframes rgDice{ 0%{ opacity:0; } 10%,76%{ opacity:1; } 100%{ opacity:0; } }
   .piece.rg-g{ font-family:Georgia,serif; font-weight:bold; }
   #board .cell .rg-grab{ position:absolute; inset:4%; width:92%; height:92%; fill:none; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; overflow:visible; }
   #board .cell .rg-grab.peon{ inset:14%; width:72%; height:72%; opacity:.7; }
@@ -6206,14 +6196,13 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
       <div class="nameplate" id="nameplate-top" aria-hidden="true"></div>
       <div class="board-frame" id="board-frame">
         <div class="graveyard" id="graveyard-top" aria-hidden="true"></div>
-        <div class="rg-filo free-hide" id="rg-filo-top" hidden></div>
         <div class="board-wrap">
           <div class="ranks" id="ranks" aria-hidden="true"></div>
           <div class="board" id="board" aria-label="Tablero de ajedrez"></div>
           <svg id="board-arrows" class="board-arrows" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
           <div class="files" id="files" aria-hidden="true"></div>
         </div>
-        <div class="rg-filo free-hide" id="rg-filo-bottom" hidden><div id="rg-bar" hidden></div></div>
+        <div id="rg-bar" class="free-hide" hidden></div>
         <div class="graveyard" id="graveyard-bottom" aria-hidden="true"></div>
       </div>
       <div class="nameplate" id="nameplate-bottom" aria-hidden="true"></div>
@@ -14818,7 +14807,7 @@ function render(){
   if(retoActive && (branch || game.cursor !== game.states.length - 1)){ branch = null; game.cursor = game.states.length - 1; }
   const pos = liveState();
   try{ tqBar(pos); }catch(e){ console.error(e); }   // 2.430
-  if(!pos.board.rg){ rgMarcaDe = null; rgHumoClave = ""; rgRitoFin(); document.getElementById("rg-bar").hidden = true; document.getElementById("rg-filo-top").hidden = document.getElementById("rg-filo-bottom").hidden = true; }
+  if(!pos.board.rg){ rgMarcaDe = null; rgHumoClave = ""; rgRitoFin(); document.getElementById("rg-bar").hidden = true; }
   setPieceSet(pos.board);   // V234
   const ggVista = ggPendiente(pos) ? applyMove(pos, ggPend.mv).board : null;   // 2.496: tu pieza ya movida, a la espera de la gárgola
   const nCols = pos.board[0].length;
@@ -16583,8 +16572,8 @@ function rgEscena(el, pos, t, animar, espera){
   const cuadro = ahora => {
     if(rgRito !== R || !el.isConnected) return;
     const real = (ahora - nacio) / 1000, s = real + ADELANTO;
-    if(!quieto && s < 7.4) R.raf = requestAnimationFrame(cuadro);
-    piedrasC.style.opacity = quieto ? 1 : 1 - tramo(s, 5.2, 7.2);
+    if(!quieto && s < 8.9) R.raf = requestAnimationFrame(cuadro);
+    piedrasC.style.opacity = quieto ? 1 : 1 - tramo(s, 6.7, 8.7);
     if(previo >= 0 && ahora - previo < 32) return;   // ~30 cuadros por segundo
     previo = ahora;
     g.clearRect(0, 0, W, Ht);
@@ -16634,10 +16623,10 @@ function rgVeloCrear(c, sombra){
     nacio = performance.now(); let previo = 0;
     const cuadro = ahora => {
       const s = (ahora - nacio) / 1000;
-      if(s < 7.4) raf = requestAnimationFrame(cuadro);
+      if(s < 8.9) raf = requestAnimationFrame(cuadro);
       if(ahora - previo < 32) return; previo = ahora;
       gl.clear(gl.COLOR_BUFFER_BIT);
-      const d = tramo(s, 0, 2.2) * (1 - tramo(s, 5.2, 7.2)); sombra.style.opacity = d; if(d <= 0) return;
+      const d = tramo(s, 0, 2.2) * (1 - tramo(s, 6.7, 8.7)); sombra.style.opacity = d; if(d <= 0) return;
       gl.uniform1f(U.t, (ahora / 1000) % 600); gl.uniform1f(U.densa, d * 1.15); gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     raf = requestAnimationFrame(cuadro);
@@ -16730,7 +16719,7 @@ function rgTragar(pagos, fin){
 function rgMesaCrear(){
   if(rgMesaEl) return;
   rgMesaEl = document.createElement("div"); rgMesaEl.id = "rg-mesa"; rgMesaEl.setAttribute("aria-hidden", "true"); rgMesaEl.hidden = true;
-  rgMesaEl.innerHTML = '<div class="rg-sombra"></div><canvas class="rg-velo" width="300" height="300"></canvas><div class="rg-escena"></div>';
+  rgMesaEl.innerHTML = '<div class="rg-sombra"></div><canvas class="rg-velo" width="300" height="300"></canvas><div class="rg-escena"></div><div class="rg-leyenda"></div>';
   document.body.appendChild(rgMesaEl);
   rgVelo = rgVeloCrear(rgMesaEl.children[1], rgMesaEl.children[0]);
   rgMesaEl.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); rgRitoFin(); });
@@ -16750,7 +16739,7 @@ function rgRitual(pos, t, espera){
   rgDichos.add(clave);
   if(LITE.isOn() || rbQuieto()) return;
   rgMesaCrear();
-  const C = rgCer = { clave, listo:performance.now() + espera + 5600, timers:[] };
+  const C = rgCer = { clave, listo:performance.now() + espera + 7100, timers:[] };
   const luego = (ms, fn) => C.timers.push(setTimeout(fn, ms));
   document.getElementById("rg-bar").style.visibility = "hidden";
   luego(espera, () => {
@@ -16758,9 +16747,10 @@ function rgRitual(pos, t, espera){
     rgMesaEl.style.cssText = "left:" + (caja.left + scrollX) + "px;top:" + (caja.top + scrollY) + "px;width:" + caja.width + "px;height:" + caja.height + "px";
     rgMesaEl.hidden = false; rgVelo();
     rgEscena(rgMesaEl.children[2], pos, t, true, 0);
+    const l = rgLeyenda(t); rgMesaEl.children[3].innerHTML = '<p class="oro">' + l.exigen + '</p><p class="rojo">' + l.tributo + '</p>';
   });
-  luego(espera + 5600, () => { document.getElementById("rg-bar").style.visibility = ""; rgMarcas(); });
-  luego(espera + 7400, rgRitoFin);
+  luego(espera + 7100, () => { document.getElementById("rg-bar").style.visibility = ""; rgMarcas(); });
+  luego(espera + 8900, rgRitoFin);
 }
 /* Las piezas que piden los dioses: un brillo tenue del color de su runa y un poco de humo por detrás. */
 function rgMarcas(sinHumo){
@@ -16797,27 +16787,23 @@ function rgMarcas(sinHumo){
   if(clave !== rgHumoClave){ rgHumoClave = clave; rgHumo(sitios, 0, sangre, piedra); }
 }
 
+function rgLeyenda(t){
+  const a = rgEl("x" + t.oro[0]), b = rgEl("x" + t.oro[1]);
+  return { exigen:"Los dioses exigen mover " + (t.oro[0] === t.oro[1] ? a : a + " o " + b), tributo:"Si desobedeces, tu tributo será " + rgEl("x" + t.rojo) };
+}
 function rgBarra(pos, t, oc){
-  const bar = document.getElementById("rg-bar"); bar.hidden = false;
-  const arriba = document.getElementById("rg-filo-top"), abajo = document.getElementById("rg-filo-bottom");
-  arriba.hidden = abajo.hidden = false;
-  const filo = (pos.turn === "w") !== !!flipped ? abajo : arriba;
-  if(bar.parentNode !== filo) filo.appendChild(bar);
-  const runa = (x, cl) => '<button type="button" class="rg-runa ' + cl + '" data-t="' + x + '" title="' + RG_NOMBRE[x] + ' · ' + RG_RUNA[x][0] + '" aria-label="' + RG_NOMBRE[x] + (cl === "rojo" ? " (castigo)" : "") + '"><svg viewBox="0 0 40 50"><path class="surco" d="' + RG_RUNA[x][1] + '"/><path class="luz" d="' + RG_RUNA[x][1] + '"/></svg></button>';
+  const bar = document.getElementById("rg-bar");
   let aviso = "";
   if(rgPend && rgPend.furia) aviso = rgPend.duda ? "¿Qué hará " + rgEl(rgPieza(pos.board, rgPend.duda)) + " de " + rgSq(pos.board, rgCas(rgPend.duda)) + "?"
     : "Los dioses enfurecen: " + [!rgPend.muerte ? "una muerte (rojo)" : "", !rgPend.piedra ? "una piedra (blanco)" : ""].filter(Boolean).join(" y ") + ".";
   else if(rgPend) aviso = rgPend.tipo === "piedra" ? "Los dioses exigen un sacrificio. " + RG_NOMBRE[rgPend.t.rojo] + ": toca cuál quedará de piedra."
     : (rgPend.tipo === "pecado" ? "Pecado imperdonable: " : "El Vé exige su precio: ") + "toca la pieza que entregas.";
-  else if(t && !t.oro) aviso = "Los dioses aún callan. Abre la batalla como quieras.";
-  else if(t){
-    const s = selected && !selected.drop ? pos.board[selected[0]][selected[1]] : "";
-    if(s) aviso = RG.obedece(rgSt(pos), t, { de:selected }) ? "Los dioses lo consienten." : "Desobedeces: " + (["q","r","g"].includes(t.rojo) ? "una " : "un ") + RG_NOMBRE[t.rojo].toLowerCase() + " quedará de piedra.";
+  else if(t && t.oro){
+    if(LITE.isOn() || rbQuieto()){ const l = rgLeyenda(t); aviso = l.exigen + ". " + l.tributo + "."; }   // sin ceremonia, la leyenda va aquí
     else if(pos.board[4][4] === pos.turn + "g") aviso = "Saca a tu Gyðja del Vé o entrega una pieza.";
-    else if(t.oro[0] === t.oro[1]) aviso = "Los dioses exigen " + rgEl("x" + t.oro[0]) + ".";
   }
-  bar.innerHTML = (t && t.oro ? '<div class="rg-runas">' + runa(t.oro[0], "oro") + runa(t.oro[1], "oro") + runa(t.rojo, "rojo") + '</div>' : "") + '<p aria-live="polite">' + aviso + '</p>';
-  bar.querySelectorAll(".rg-runa").forEach(b => b.onclick = () => showBigToast(RG_NOMBRE[b.dataset.t] + " · " + RG_RUNA[b.dataset.t][0]));
+  bar.hidden = !aviso && !rgPend;
+  bar.innerHTML = aviso ? '<p aria-live="polite">' + aviso + '</p>' : "";
   const boton = (txt, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn mini"; b.textContent = txt; b.onclick = fn; bar.appendChild(b); };
   if(rgPend && rgPend.duda){ const k = rgPend.duda; boton("Que muera", () => rgMarcar("muerte", k)); boton("De piedra", () => rgMarcar("piedra", k)); }
   if(rgPend) boton("Deshacer la jugada", () => { rgPend = null; render(); });
