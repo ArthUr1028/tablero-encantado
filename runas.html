@@ -13,6 +13,7 @@ h1{font-size:19px;margin:4px 0;letter-spacing:.08em;font-variant:small-caps}
 .runa svg{width:40px;height:48px;display:block;margin:0 auto;fill:none;stroke-width:3;stroke-linecap:round}
 .oro{color:#ffd36b}.oro svg{stroke:#ffd36b;filter:drop-shadow(0 0 6px #ffc247)}
 .rojo{color:#e5533d;margin-left:10px}.rojo svg{stroke:#e5533d;filter:drop-shadow(0 0 6px #ff3b22)}
+.dormida{margin-left:10px;color:#6d4a48;border-style:dashed;font-size:36px;display:flex;flex-direction:column;justify-content:center}.dormida br{display:none}.dormida small{font-size:13px}
 #aviso{min-height:38px;font-size:14px;color:#9aa3bd;margin:4px 0}
 #tablero{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;aspect-ratio:1;border:2px solid #3b4258}
 .c{position:relative;border:0;padding:0;font-size:min(10vw,44px);line-height:1;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;font-family:"Noto Sans Symbols2","Segoe UI Symbol",serif}
@@ -40,6 +41,7 @@ details{text-align:left;font-size:14px;color:#9aa3bd}li{margin:4px 0}
 <details><summary>Reglas</summary><ul>
 <li>Las dos runas de oro dicen qué tipo de pieza puedes mover sin castigo. Tú eliges cuál.</li>
 <li>Puedes desobedecer y mover otra: entonces ofreces en sacrificio una pieza del tipo de la runa roja.</li>
+<li>En la primera jugada de cada bando la runa roja sale boca abajo: no hay castigo.</li>
 <li>El sacrificio debe ser una pieza que podía moverse; si ninguna podía, cualquiera de ese tipo.</li>
 <li>La pieza queda de piedra durante tus dos turnos siguientes: no mueve, no ataca, no defiende; estorba y se puede capturar.</li>
 <li>El rey también puede quedar de piedra. Los reyes nunca pueden estar juntos.</li>
@@ -61,10 +63,10 @@ function inicial(){
   const b = [fila("b"), Array(8).fill("bp")];
   for(let i=0;i<4;i++) b.push(Array(8).fill(""));
   b.push(Array(8).fill("wp"), fila("w"));
-  return { b, turno:"w", piedra:{}, enroque:{K:true,Q:true,k:true,q:true}, ep:null };
+  return { b, turno:"w", piedra:{}, enroque:{K:true,Q:true,k:true,q:true}, ep:null, n:0 };
 }
 function copia(s){
-  return { b:s.b.map(f=>f.slice()), turno:s.turno, piedra:Object.assign({},s.piedra), enroque:Object.assign({},s.enroque), ep:s.ep && s.ep.slice() };
+  return { b:s.b.map(f=>f.slice()), turno:s.turno, piedra:Object.assign({},s.piedra), enroque:Object.assign({},s.enroque), ep:s.ep && s.ep.slice(), n:s.n };
 }
 /* ¿el bando «por» ataca (r,c)? Las piezas de piedra estorban pero no atacan. El rey rival cuenta siempre (nunca juntos). */
 function atacada(s,r,c,por){
@@ -150,9 +152,9 @@ function tirar(s,azar){
   const pueden=[...new Set(mov.map(m=>s.b[m.de[0]][m.de[1]][1]))].sort();
   const tengo=TIPOS.filter(t=>s.b.some((f,r)=>f.some((p,c)=>p===s.turno+t && !s.piedra[key(r,c)])));
   const de=l=>l[Math.floor(azar()*l.length)];
-  return { oro:[de(pueden),de(pueden)], rojo:de(tengo), movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))] };
+  return { oro:[de(pueden),de(pueden)], rojo:s.n<2 ? null : de(tengo), movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))] };
 }
-const obedece = (s,t,m) => t.oro.includes(s.b[m.de[0]][m.de[1]][1]);
+const obedece = (s,t,m) => !t.rojo || t.oro.includes(s.b[m.de[0]][m.de[1]][1]);
 /* casillas que pueden ofrecerse en sacrificio tras la jugada desobediente m */
 function ofrendas(s,t,m){
   const n=aplicar(s,m), todas=[], movian=[];
@@ -176,6 +178,7 @@ function cerrar(s,m,sacrificio){
   }
   if(sacrificio) n.piedra[sacrificio]=DURA;
   n.turno=rival(s.turno);
+  n.n=s.n+1;
   return n;
 }
 function final(s){
@@ -226,12 +229,13 @@ function pintar(){
   const s=pendiente ? aplicar(e.s,pendiente.m) : e.s;
   const jaque=enJaque(e.s,e.s.turno);
   $("turno").textContent = e.fin ? e.fin : "Juegan las "+bando()+(jaque?" · ¡jaque!":"");
-  $("runas").innerHTML = e.t ? runa(e.t.oro[0],"oro")+runa(e.t.oro[1],"oro")+runa(e.t.rojo,"rojo") : "";
+  $("runas").innerHTML = e.t ? runa(e.t.oro[0],"oro")+runa(e.t.oro[1],"oro")+(e.t.rojo ? runa(e.t.rojo,"rojo") : '<div class="runa dormida" aria-label="Runa roja boca abajo">ᛜ<br><small>Duerme</small></div>') : "";
   const mv = !pendiente && !e.fin ? legales(e.s) : [];
   let aviso="Obedecer es gratis. Si mueves otra pieza, pagarás.";
   if(e.t && e.t.oro[0]===e.t.oro[1]) aviso="Los dioses exigen "+(e.t.oro[0]==="q"||e.t.oro[0]==="r"?"la ":"el ")+NOMBRE[e.t.oro[0]].toLowerCase()+".";
+  if(e.t && !e.t.rojo) aviso="La runa del castigo yace boca abajo: en la primera jugada mueves sin pagar.";
   if(e.fin) aviso="";
-  if(sel){ const t=e.s.b[sel[0]][sel[1]][1]; aviso = e.t.oro.includes(t) ? "Los dioses lo consienten." : "Desobedeces: ofrecerás en sacrificio "+(e.t.rojo==="q"||e.t.rojo==="r"?"una ":"un ")+NOMBRE[e.t.rojo].toLowerCase()+"."; }
+  if(sel){ const t=e.s.b[sel[0]][sel[1]][1]; if(e.t.rojo) aviso = e.t.oro.includes(t) ? "Los dioses lo consienten." : "Desobedeces: ofrecerás en sacrificio "+(e.t.rojo==="q"||e.t.rojo==="r"?"una ":"un ")+NOMBRE[e.t.rojo].toLowerCase()+"."; }
   if(pendiente) aviso = pendiente.o.length ? "Los dioses exigen un sacrificio: toca la pieza marcada en rojo que entregas." : "No queda nada que sacrificar: los dioses callan.";
   if(corona) aviso="¿En qué se corona?";
   $("aviso").textContent=aviso;

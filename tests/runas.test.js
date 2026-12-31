@@ -12,6 +12,12 @@ prueba("salida: 20 jugadas y el oro solo ofrece peón o caballo",()=>{
   const s=R.inicial(); assert.strictEqual(R.legales(s).length,20);
   for(let i=0;i<200;i++){ const t=R.tirar(s,Math.random); for(const o of t.oro) assert("pn".includes(o)); }
 });
+prueba("primera jugada de cada bando: runa roja boca abajo y sin castigo",()=>{
+  let s=R.inicial();
+  for(let i=0;i<2;i++){ const t=R.tirar(s,()=>0); assert.strictEqual(t.rojo,null);
+    for(const m of R.legales(s)) assert(R.obedece(s,t,m)); s=R.cerrar(s,R.legales(s)[0],null); }
+  assert(R.tirar(s,()=>0).rojo);
+});
 prueba("sacrificio: solo piezas que podían moverse",()=>{
   const s=R.inicial(), t=R.tirar(s,()=>0); t.oro=["p","p"]; t.rojo="r";
   const m=R.legales(s).find(m=>s.b[m.de[0]][m.de[1]]==="wn");
