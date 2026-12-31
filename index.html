@@ -8766,7 +8766,9 @@ function tirar(s,azar){
   if(s.n<2) return { oro:null, rojo:null, movian:[] };   // apertura: sin runas
   const pueden=[...new Set(mov.map(m=>s.b[m.de[0]][m.de[1]][1]))].sort();
   const de=l=>l[Math.floor(azar()*l.length)];
-  return { oro:[de(pueden),de(pueden)], rojo:de(pueden), movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))] };
+  const oro=[de(pueden),de(pueden)], resto=pueden.filter(x=>!oro.includes(x));
+  /* la roja nunca repite una dorada; si las doradas cubren todo lo que puede moverse, no hay runa roja (no hay cómo desobedecer) */
+  return { oro, rojo:resto.length ? de(resto) : null, movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))] };
 }
 const obedece = (s,t,m) => !t.oro || t.oro.includes(s.b[m.de[0]][m.de[1]][1]) || (enVe(m.de) && s.b[VE][VE]===s.turno+"g");
 /* piezas del tipo rojo entre las que elige quien desobedece (ninguna si obedece) */
@@ -16554,12 +16556,12 @@ function rgEscena(el, pos, t, animar, espera){
   const lienzo = clase => { const c = document.createElement("canvas"); c.className = clase; el.appendChild(c); return c; };
   const piedrasC = lienzo("rg-piedras"); piedrasC.width = W * dpr; piedrasC.height = Ht * dpr;
   const g = piedrasC.getContext("2d"); g.scale(dpr, dpr);
-  el.setAttribute("role", "img"); el.setAttribute("aria-label", "Runas: " + RG_NOMBRE[t.oro[0]] + " y " + RG_NOMBRE[t.oro[1]] + " en oro; " + RG_NOMBRE[t.rojo] + " en rojo");
+  el.setAttribute("role", "img"); el.setAttribute("aria-label", "Runas: " + RG_NOMBRE[t.oro[0]] + " y " + RG_NOMBRE[t.oro[1]] + " en oro" + (t.rojo ? "; " + RG_NOMBRE[t.rojo] + " en rojo" : ""));
   let gl = null, U = null;
   const R = rgRito = { clave, el, W, lite, gl, timers:[], raf:0 };
   const rad = Ht * .37;
-  const piedras = [t.oro[0], t.oro[1], t.rojo].map((k, i) => ({ k, rojo:i === 2, tex:rgPiedraTex(31 + i * 977 + pos.board.rg.n * 131, RG_RUNA[k][1], i === 2),
-    x:W * [.19, .5, .81][i], y:Ht * .5, sale:1, arde:2.4, giro:[-.09, .03, .1][i] }));
+  const piedras = [t.oro[0], t.oro[1], t.rojo].filter(Boolean).map((k, i) => ({ k, rojo:i === 2, tex:rgPiedraTex(31 + i * 977 + pos.board.rg.n * 131, RG_RUNA[k][1], i === 2),
+    x:W * (t.rojo ? [.19, .5, .81] : [.34, .66])[i], y:Ht * .5, sale:1, arde:2.4, giro:[-.09, .03, .1][i] }));
   const pausa = nuevo ? espera : 0, ADELANTO = nuevo ? 0 : 20;   // lo ya visto aparece de una vez
   if(nuevo){
     const suena = (cuando, fn) => R.timers.push(setTimeout(() => { try{ SFX[fn](); }catch(e){} }, pausa + cuando * 1000));
@@ -16794,7 +16796,7 @@ function rgMarcas(sinHumo){
 
 function rgLeyenda(t){
   const a = rgEl("x" + t.oro[0]), b = rgEl("x" + t.oro[1]);
-  return { exigen:"Los dioses exigen mover " + (t.oro[0] === t.oro[1] ? a : a + " o " + b), tributo:"Si desobedeces, tu tributo será " + rgEl("x" + t.rojo) };
+  return { exigen:"Los dioses exigen mover " + (t.oro[0] === t.oro[1] ? a : a + " o " + b), tributo:t.rojo ? "Si desobedeces, tu tributo será " + rgEl("x" + t.rojo) : "" };
 }
 function rgBarra(pos, t, oc){
   const bar = document.getElementById("rg-bar");
@@ -16804,7 +16806,7 @@ function rgBarra(pos, t, oc){
   else if(rgPend) aviso = rgPend.tipo === "piedra" ? "Los dioses exigen un sacrificio. " + RG_NOMBRE[rgPend.t.rojo] + ": toca cuál quedará de piedra."
     : (rgPend.tipo === "pecado" ? "Pecado imperdonable: " : "El Vé exige su precio: ") + "toca la pieza que entregas.";
   else if(t && t.oro){
-    if(LITE.isOn() || rbQuieto()){ const l = rgLeyenda(t); aviso = l.exigen + ". " + l.tributo + "."; }   // sin ceremonia, la leyenda va aquí
+    if(LITE.isOn() || rbQuieto()){ const l = rgLeyenda(t); aviso = l.exigen + "." + (l.tributo ? " " + l.tributo + "." : ""); }   // sin ceremonia, la leyenda va aquí
     else if(pos.board[4][4] === pos.turn + "g") aviso = "Saca a tu Gyðja del Vé o entrega una pieza.";
   }
   bar.hidden = !aviso && !rgPend;
