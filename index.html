@@ -2762,13 +2762,8 @@
   @media (prefers-reduced-motion:reduce){ #board .cell.rg-ve > u{ animation:none; opacity:.6; } }
   .cell.rg-piedra > .piece{ filter:grayscale(1) brightness(.75); }
   .cell.rg-piedra::before{ content:attr(data-piedra); position:absolute; right:2px; bottom:1px; z-index:3; font:bold 11px sans-serif; color:#fff; text-shadow:0 0 3px #000; }
-  #board .cell.rg-puede::after, #board .cell.rg-muere::after, #board .cell.rg-petrea::after, #board .cell.rg-marcaM::after, #board .cell.rg-marcaP::after{ content:""; position:absolute; inset:0; pointer-events:none; }
-  #board .cell.rg-puede::after{ box-shadow:inset 0 0 0 2px #ffd36b; }
-  #board .cell.rg-muere::after{ box-shadow:inset 0 0 0 3px #ff4a32; }
-  #board .cell.rg-petrea::after{ box-shadow:inset 0 0 0 3px #eef2ff; }
-  #board .cell.rg-muere.rg-petrea::after{ box-shadow:inset 0 0 0 3px #ff4a32, inset 0 0 0 6px #eef2ff; }
-  #board .cell.rg-marcaM::after{ background:rgba(190,35,20,.6); }
-  #board .cell.rg-marcaP::after{ background:rgba(215,220,232,.62); }
+  #board .cell.rg-muere > .piece, #board .cell.rg-petrea > .piece{ translate:0 -6%; cursor:pointer; }
+  #board .cell.rg-marcaM > .piece, #board .cell.rg-marcaP > .piece{ translate:0 -12%; scale:1.14; }
   .vpick-head, .vpick-opt{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; cursor:pointer; padding:7px 10px 7px 7px;
     background:rgba(0,0,0,.25); color:var(--text-dim); border:1px solid var(--line); border-radius:4px; font:inherit; }
   .vpick-head{ border-color:var(--ember); }
@@ -12687,7 +12682,7 @@ function seededRandom(seed){   // mulberry32
 }
 // Los trozos de UNA captura. Todo sale de la semilla y va en coordenadas del tablero (no de la pantalla): no cambia al redibujar, retroceder o girar.
 function rubbleFrags(m, ply, nCols, ov){   // 2.409: ov = otra pieza destruida por la misma jugada (Atomic): { q, r, c, ang, abre, nX, nM, nS, espera, n }
-  const q = ov ? ov.q : m.capture;
+  const q = ov ? ov.q : m.capture, nF = nCols === 9 ? 9 : 8;
   const r0 = ov ? ov.r : m.ep ? m.from[0] : m.to[0], c0 = ov ? ov.c : m.to[1], type = q[1], color = q[0];
   const seed = (ply + 1) * 4099 + r0 * 131 + c0 * 17 + type.charCodeAt(0) + (ov ? ov.n * 7907 : 0);
   const rnd = seededRandom(seed), R = (a, b) => a + rnd() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -12706,8 +12701,8 @@ function rubbleFrags(m, ply, nCols, ov){   // 2.409: ov = otra pieza destruida p
     const av = angVuelo + (ang - ang0) * .22, dv = .55 + d * 1.25;
     let x = c0 + .5 + (vuela ? Math.cos(av) * dv : Math.cos(ang) * d), y = r0 + .55 + (vuela ? Math.sin(av) * dv : Math.sin(ang) * d);
     x = Math.abs(x); if(x > nCols) x = 2 * nCols - x;   // rebota en el borde del tablero
-    y = Math.abs(y); if(y > 8) y = 16 - y;
-    const c = clamp(Math.floor(x), 0, nCols - 1), r = clamp(Math.floor(y), 0, 7);
+    y = Math.abs(y); if(y > nF) y = 2 * nF - y;
+    const c = clamp(Math.floor(x), 0, nCols - 1), r = clamp(Math.floor(y), 0, nF - 1);
     let u = clamp(x - c, .15, .85), v = clamp(y - r, .15, .85);
     if(k !== "s"){   // los trozos grandes nunca descansan en el centro de una casilla: se confundirían con una pieza
       const du = u - .5, dv = v - .5, dist = Math.hypot(du, dv);
@@ -12974,7 +12969,7 @@ function nieblaMascaraHuellas(fogV, seenAt, nCols){
 }
 function rubbleState(fogV){
   const variante = variantOf(liveState().board);
-  if(variante === "regin" || !HUELLAS.isOn() || LITE.isOn() || currentMode === "free") return null;
+  if(!HUELLAS.isOn() || LITE.isOn() || currentMode === "free") return null;
   const atomic = variante === "atomic";
   const mvs = capturedMoves(), nCols = liveState().board[0].length, celdas = new Map(), marcas = new Map(), nuevos = [], polvo = [];
   const golpes = []; mvs.forEach((mm, ii) => cvCapturas(mm).forEach(x => golpes.push([x, ii])));   // 2.557
@@ -13300,7 +13295,7 @@ const rbQuieto = () => { try{ return !!(window.matchMedia && window.matchMedia("
 function spawnShatter(frags, rows, cols, dest){   // 2.418: dest = { el, pinta } para otro tablero (La Senda del Caballero)
   if(!frags.length || LITE.isOn() || rbQuieto()) return;
   const seed = frags[0].seed;
-  if(rubbleBorn.has(seed) && Date.now() - rubbleBorn.get(seed) < 600) return;   // un segundo render() de la misma jugada no la repite
+  if(rubbleBorn.has(seed) && (Date.now() - rubbleBorn.get(seed) < 600 || cols.length === 9 && frags[0].type === "g" && !dest)) return;   // un segundo render() de la misma jugada no la repite (en Regin la Gyðja ya se rompió al caer)
   const ahora = Date.now(); frags.forEach(f => rubbleBorn.set(f.seed, ahora));
   try{
     const nCols = cols.length, cs = ((dest ? dest.el : boardEl).getBoundingClientRect().width / nCols) || 44, girado = rows[0] !== 0;
@@ -13314,7 +13309,7 @@ function spawnShatter(frags, rows, cols, dest){   // 2.418: dest = { el, pinta }
       if(!f.espera || f.desvelo || f.cv || enteras.has(f.seed)) return;   // en el Desvelo la figura entera ya la pinta tqDesveloFx
       enteras.add(f.seed);   // 2.643: una sola figura por víctima (antes se apilaba una por cada trozo)
       const e = document.createElement("div"); e.className = "rb-entera";
-      e.style.left = (cols.indexOf(f.c0) / nCols * 100) + "%"; e.style.top = (rows.indexOf(f.r0) / 8 * 100) + "%"; e.style.width = (100 / nCols) + "%"; e.style.height = "12.5%";
+      e.style.left = (cols.indexOf(f.c0) / nCols * 100) + "%"; e.style.top = (rows.indexOf(f.r0) / rows.length * 100) + "%"; e.style.width = (100 / nCols) + "%"; e.style.height = (rows.length === 9 ? 100 / 9 : 12.5) + "%";
       e.innerHTML = '<span class="piece ' + f.color + (FAIRY[f.type] ? " fairy" : "") + '">' + pieceMarkup(f.type) + "</span>";
       g.appendChild(e); setTimeout(() => { try{ e.remove(); }catch(x){} }, (RB_SALIDA + f.espera) * 1000);
     });
@@ -13322,7 +13317,7 @@ function spawnShatter(frags, rows, cols, dest){   // 2.418: dest = { el, pinta }
       const ci = cols.indexOf(f.c), ri = rows.indexOf(f.r), ci0 = cols.indexOf(f.c0), ri0 = rows.indexOf(f.r0);
       const u = girado ? 1 - f.u : f.u, v = girado ? 1 - f.v : f.v;
       const caja = document.createElement("div"); caja.className = "rb-aire";
-      caja.style.left = (ci / nCols * 100) + "%"; caja.style.top = (ri / 8 * 100) + "%"; caja.style.width = (100 / nCols) + "%"; caja.style.height = "12.5%";
+      caja.style.left = (ci / nCols * 100) + "%"; caja.style.top = (ri / rows.length * 100) + "%"; caja.style.width = (100 / nCols) + "%"; caja.style.height = (rows.length === 9 ? 100 / 9 : 12.5) + "%";
       caja.style.transformOrigin = (u * 100).toFixed(1) + "% " + (v * 100).toFixed(1) + "%";
       const trozo = rubblePiece(f, u, v, rubbleLook(f, 0)); if(dest) dest.pinta(trozo, f);
       caja.appendChild(trozo);
@@ -13344,7 +13339,7 @@ function spawnShatter(frags, rows, cols, dest){   // 2.418: dest = { el, pinta }
       setTimeout(() => { try{ caja.remove(); }catch(e){} }, (sale + f.dur) * 1000 + 40);
     });
     const nube = document.createElement("i"); nube.className = "rb-polvo"; nube.style.setProperty("--rb-d", ((frags[0].cv ? frags[0].espera : 0) + .1).toFixed(2) + "s");
-    nube.style.left = ((cols.indexOf(frags[0].c0) + .5) / nCols * 100) + "%"; nube.style.top = ((rows.indexOf(frags[0].r0) + .65) / 8 * 100) + "%"; nube.style.width = (130 / nCols) + "%"; nube.style.height = "10%";
+    nube.style.left = ((cols.indexOf(frags[0].c0) + .5) / nCols * 100) + "%"; nube.style.top = ((rows.indexOf(frags[0].r0) + .65) / rows.length * 100) + "%"; nube.style.width = (130 / nCols) + "%"; nube.style.height = "10%";
     g.appendChild(nube);
     setTimeout(() => { try{ g.remove(); }catch(e){} }, fin * 1000 + 500);
   }catch(e){}
@@ -13357,7 +13352,7 @@ function spawnDust(frags, rows, cols){
     frags.forEach(f => {
       const u = girado ? 1 - f.u : f.u, v = girado ? 1 - f.v : f.v;
       const d = document.createElement("i"); d.className = "rb-polvo huella-polvo";
-      d.style.left = ((cols.indexOf(f.c) + u) / nCols * 100) + "%"; d.style.top = ((rows.indexOf(f.r) + v) / 8 * 100) + "%";
+      d.style.left = ((cols.indexOf(f.c) + u) / nCols * 100) + "%"; d.style.top = ((rows.indexOf(f.r) + v) / rows.length * 100) + "%";
       d.style.width = ((f.k === "s" ? 55 : 80) / nCols) + "%"; d.style.height = (f.k === "s" ? 5 : 7.5) + "%";
       crumbLayer().appendChild(d);
       setTimeout(() => { try{ d.remove(); }catch(e){} }, 1300);
@@ -15034,7 +15029,7 @@ function render(){
   }
   const rubble = rubbleState(fogV);   // 2.406 · restos de las piezas caídas
   if(crumbLayerEl){   // al retroceder, empezar otra partida o apagar las huellas, no queda nada volando
-    crumbLayerEl.querySelectorAll(".huella").forEach(g => { if(!rubble || (!animFrom && !rubble.nuevos.some(f => String(f.seed) === g.dataset.seed))) g.remove(); });
+    crumbLayerEl.querySelectorAll(".huella").forEach(g => { if(!g.dataset.rg && (!rubble || (!animFrom && !rubble.nuevos.some(f => String(f.seed) === g.dataset.seed)))) g.remove(); });
   }
   // 2.643 · si esta jugada capturó y la atacante va a deslizarse a la vista, todo lo de la captura espera a que llegue (Covenants ya lo hace con sus propias escenas)
   let golpe = 0, llegada = 0;
@@ -15322,9 +15317,10 @@ function render(){
 
   if(pos.board.rg){
     rgBarra(pos, rgT, oc);
-    if(rgT && rgT.oro && !rgPend && matchStarted && !matchPaused && atLive()) rgRitual(pos, rgT, Math.max(tarda, lastMv && lastMv.caida ? 1100 : 0) + (sfxAnim ? 250 : 0));
+    if(rgT && rgT.oro && !rgPend && matchStarted && !matchPaused && atLive()) rgRitual(pos, rgT, Math.max(tarda, lastMv && lastMv.caida ? 7400 : 0) + (sfxAnim ? 250 : 0));
     else rgRitoFin();
     rgMarcaDe = rgT && rgT.oro && !rgPend ? { pos, t:rgT } : null;
+    if(pos.board.rg) rgEscenas().catch(() => {});
     rgMarcas();
   }
   renderNameplates();
@@ -16417,10 +16413,7 @@ function rgCelda(cell, pos, vista, t, r, c, lastMv, anim){
   if(r === 4 && c === 4){ cell.classList.add("rg-ve"); cell.insertAdjacentHTML("beforeend", RG_LOSA); }
   else if(r <= 1 || r >= 7) cell.insertAdjacentHTML("beforeend", rgGrabada(r === 0 || r === 8 ? "rnbqkgbnr"[c] : "p", r * 9 + c));
   if(piedra){ cell.classList.add("rg-piedra"); cell.dataset.piedra = piedra; }
-  if(anim && lastMv && lastMv.caida && r === 4 && c === 4){   // la que profana el Vé se deshace allí mismo
-    const f = document.createElement("span"); f.className = "piece " + lastMv.caida[0] + (FAIRY[lastMv.caida[1]] ? " fairy" : " rg-g"); f.innerHTML = pieceMarkup(lastMv.caida[1]);
-    cell.appendChild(f); f.animate([{opacity:1, transform:"none"}, {opacity:1, offset:.35}, {opacity:0, transform:"scale(.45) translateY(30%)", filter:"blur(3px) sepia(1) saturate(4)"}], {duration:1100, fill:"forwards"}).onfinish = () => f.remove();
-  }
+  if(anim && lastMv && lastMv.caida && r === 4 && c === 4){ const q = lastMv.caida; setTimeout(() => rgProfana(q), 0); }   // la que profana el Vé arde allí mismo
   if(rgPend && rgPend.furia){
     if(k === rgPend.muerte) cell.classList.add("rg-marcaM");
     else if(k === rgPend.piedra) cell.classList.add("rg-marcaP");
@@ -16684,6 +16677,44 @@ function rgHilosCrear(){
   api.lienzo = c;
   return api;
 }
+let rgXcarga = null, rgXocupado = false, rgHuellas = [];
+function rgEscenas(){
+  if(!rgXcarga) rgXcarga = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "regin-escenas.js"; sc.onload = () => ok(window.RGX); sc.onerror = () => { rgXcarga = null; no(new Error("escenas")); }; document.head.appendChild(sc); });
+  return rgXcarga;
+}
+function rgFigura(tipo, color, c){   // la figura en un lienzo, mirando hacia el centro como en el tablero
+  const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+  const g = cv.getContext("2d"), d = document.querySelector("#" + RG_FIG[tipo] + " path").getAttribute("d");
+  if("nbrqg".includes(tipo) && displayOrder(9).cols.indexOf(c) < 4.5){ g.translate(256, 0); g.scale(-1, 1); }
+  g.scale(2.56, 2.56); const p = new Path2D(d);
+  g.lineWidth = 2.4; g.strokeStyle = color === "w" ? "#6b5a34" : "#c9b189"; g.stroke(p); g.fillStyle = color === "w" ? "#f1ead9" : "#26211d"; g.fill(p, "evenodd");
+  return cv;
+}
+const rgCelDe = k => { const [r, c] = rgCas(k); return boardEl.querySelector(':scope > .cell[data-r="' + r + '"][data-c="' + c + '"]'); };
+function rgProfana(pieza){
+  if(LITE.isOn() || rbQuieto()) return;
+  rgEscenas().then(X => { const cel = rgCelDe("4,4"); if(cel) X.profana(cel, rgFigura(pieza[1], pieza[0], 4), 650); }).catch(e => console.error(e));
+}
+/* cayó la Gyðja: se rompe como todas las piezas, hablan los dioses y después se elige el tributo */
+function rgIra(pos, mv){
+  if(LITE.isOn() || rbQuieto()) return;
+  const { rows, cols } = displayOrder(9);
+  spawnShatter(rubbleFrags(mv, capturedMoves().length, 9), rows, cols);
+  boardEl.querySelectorAll(":scope > .huella").forEach(e => e.remove());
+  crumbLayerEl && crumbLayerEl.querySelectorAll(".huella").forEach(e => e.dataset.rg = "1");
+  const p = rgPend; rgXocupado = true;
+  rgEscenas().then(X => { if(rgPend !== p){ rgXocupado = false; return; } X.ira(!!p.furia, () => { rgXocupado = false; if(rgPend === p) rgMarcas(); }); rgMarcas(); })
+    .catch(e => { console.error(e); rgXocupado = false; rgMarcas(); });
+}
+/* la tierra se traga a cada tributo de sangre antes de cerrar la jugada */
+function rgTragar(pagos, fin){
+  if(!pagos.length || LITE.isOn() || rbQuieto()) return fin();
+  const pos = rgPend.pos, k = pagos[0], cel = rgCelDe(k), q = rgPend && RG.aplicar(rgSt(pos), rgMot(rgPend.mv)).b[rgCas(k)[0]][rgCas(k)[1]];
+  if(!cel || !q) return fin();
+  rgXocupado = true; rgMarcaDe = null; rgMarcas(true);
+  rgEscenas().then(X => X.tragar(cel, rgFigura(q[1], q[0], rgCas(k)[1]), huella => { rgXocupado = false; if(huella) rgHuellas.push({ ply:capturedMoves().length, lienzo:huella }); fin(); }))
+    .catch(e => { console.error(e); rgXocupado = false; fin(); });
+}
 function rgMesaCrear(){
   if(rgMesaEl) return;
   rgMesaEl = document.createElement("div"); rgMesaEl.id = "rg-mesa"; rgMesaEl.setAttribute("aria-hidden", "true"); rgMesaEl.hidden = true;
@@ -16720,27 +16751,38 @@ function rgRitual(pos, t, espera){
   luego(espera + 7400, rgRitoFin);
 }
 /* Las piezas que piden los dioses: un brillo tenue del color de su runa y un poco de humo por detrás. */
-function rgMarcas(){
+function rgMarcas(sinHumo){
   boardEl.querySelectorAll(".piece.rg-oro, .piece.rg-rojo").forEach(p => p.classList.remove("rg-oro", "rg-rojo"));
-  const M = rgMarcaDe, sitios = [];
-  if(M && !(rgCer && performance.now() < rgCer.listo)){
-    const { pos, t } = M, { rows, cols } = displayOrder(9), celdas = boardEl.querySelectorAll(":scope > .cell"), movibles = new Set(rgMoves(pos).map(m => m.from[0] + "," + m.from[1]));
+  rgHuellas = rgHuellas.filter(h => h.ply <= capturedMoves().length);
+  if(liveState().board.rg) rgHuellas.forEach(h => boardEl.appendChild(h.lienzo));
+  const M = rgMarcaDe, sitios = [], piedra = [], celdas = [...boardEl.querySelectorAll(":scope > .cell")];
+  let sangre = false;
+  if(!sinHumo && rgPend && !rgXocupado){   // los candidatos al sacrificio: humo rojizo (muerte) o gris (piedra)
+    const en = k => celdas.indexOf(rgCelDe(k));
+    let rojos = [], grises = [];
+    if(rgPend.furia){
+      if(rgPend.muerte) rojos = [rgPend.muerte]; else rojos = rgPend.muertes;
+      if(rgPend.piedra) grises = [rgPend.piedra]; else grises = rgOfrendas(rgPend.muerte ? [rgPend.muerte] : []).filter(k => !rojos.includes(k));
+    } else if(rgPend.tipo === "piedra") grises = rgPend.opciones; else rojos = rgPend.opciones;
+    rojos.forEach(k => sitios.push(en(k))); grises.forEach(k => piedra.push(en(k))); sangre = true;
+  } else if(!sinHumo && M && !(rgCer && performance.now() < rgCer.listo)){
+    const { pos, t } = M, movibles = new Set(rgMoves(pos).map(m => m.from[0] + "," + m.from[1]));
     movibles.forEach(k => {
       const [r, c] = rgCas(k), tipo = pos.board[r][c][1], oro = t.oro.includes(tipo), rojo = t.rojo === tipo;
       if(!oro && !rojo) return;
-      const i = rows.indexOf(r) * 9 + cols.indexOf(c), p = celdas[i] && celdas[i].querySelector(":scope > .piece");
+      const cel = rgCelDe(k), p = cel && cel.querySelector(":scope > .piece");
       if(!p) return;
       if(oro) p.classList.add("rg-oro"); if(rojo) p.classList.add("rg-rojo");
-      sitios.push(i);
+      sitios.push(celdas.indexOf(cel));
     });
   }
   sitios.sort((a, b) => a - b);
-  if(!sitios.length){ if(rgHumo){ rgHumo([], 0); rgHumo.lienzo.remove(); } rgHumoClave = ""; return; }
+  if(!sitios.length && !piedra.length){ if(rgHumo){ rgHumo([], 0); rgHumo.lienzo.remove(); } rgHumoClave = ""; return; }
   if(LITE.isOn()) return;
   rgHumo = rgHumo || rgHilosCrear();
   if(rgHumo.lienzo.parentNode !== boardEl) boardEl.appendChild(rgHumo.lienzo);
-  const clave = sitios.join();
-  if(clave !== rgHumoClave){ rgHumoClave = clave; rgHumo(sitios, 0); }
+  const clave = sitios.join() + "/" + piedra.join() + sangre;
+  if(clave !== rgHumoClave){ rgHumoClave = clave; rgHumo(sitios, 0, sangre, piedra); }
 }
 
 function rgBarra(pos, t, oc){
@@ -16771,6 +16813,8 @@ function rgCobrar(pos, mv){
     selected = null; render(); return true;
   }
   rgPend = { pos, mv, t, pagos:[] }; selected = null;
+  const cae = !!(mv.capture && mv.capture[1] === "g");
+  if(cae) rgIra(pos, mv);
   const f = RG.furia(st, t, m);
   if(f){ Object.assign(rgPend, { furia:true, muertes:f.muertes, muerte:f.muerte, piedra:f.piedra, fijaM:!!f.muerte, fijaP:!!f.piedra, duda:null }); rgResolver(); }
   else rgSeguir();
@@ -16797,6 +16841,7 @@ function rgMarcar(rol, k){
   rgPend[rol] = k; rgPend.duda = null; rgResolver();
 }
 function rgTocar(r, c){
+  if(rgXocupado) return;
   const k = r + "," + c, p = rgPend;
   if(!p.furia){
     if(!p.opciones.includes(k)) return;
@@ -16819,9 +16864,7 @@ function rgCerrar(pagos, piedra){
   if(pagos.length) dicho.push("Las " + bando + " pagan con sangre.");
   if(piedra){ const [r, c] = rgCas(piedra); dicho.push("Los dioses castigan: " + rgEl(tras[r][c]) + " de " + rgSq(b, [r, c]) + " queda de piedra."); }
   else if(!golpe && !RG.obedece(rgSt(pos), t, rgMot(mv))) dicho.push("Las " + bando + " desobedecieron, pero no queda nada que petrificar.");
-  rgPend = null;
-  commitMove(hecho);
-  if(dicho.length) showBigToast(dicho.join(" "));
+  rgTragar(pagos, () => { rgPend = null; commitMove(hecho); if(dicho.length) showBigToast(dicho.join(" ")); });
 }
 
 function commitMove(mv, cargada){
