@@ -268,7 +268,7 @@ function pintar(){
 $("castigo").onclick=()=>{ e.castigo=null; pintar(); guardar(); };
 $("nueva").onclick=()=>{ if(!historia.length || confirm("¿Empezar de nuevo?")) nueva(); };
 /* deshacer devuelve las mismas runas: no sirve para volver a tirarlas */
-$("deshacer").onclick=()=>{ if(pendiente||sel||corona){ pendiente=sel=corona=null; } else if(historia.length) e=historia.pop(); pintar(); guardar(); };
+$("deshacer").onclick=()=>{ if(sel||corona){ sel=corona=null; } else if(historia.length) e=historia.pop(); pintar(); guardar(); };
 try{ const g=JSON.parse(localStorage.getItem("runas-proto")); if(g&&g.e&&g.e.s){ e=g.e; historia=g.historia||[]; pintar(); } else nueva(); }catch(x){ nueva(); }
 })();
 </script>
