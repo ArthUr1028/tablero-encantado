@@ -2738,6 +2738,11 @@
   .vpick-list[hidden]{ display:none; }
   .vpick-opt[aria-pressed="true"]{ border-color:var(--ember); box-shadow:inset 3px 0 0 var(--ember); }
   .vpick-opt:disabled{ opacity:.5; cursor:default; }
+  /* El Vé (9×9) tiene pantalla propia: el núcleo del Tablero cuenta con 8 filas */
+  #ve-sala{ position:fixed; inset:0; z-index:2147483000; display:flex; flex-direction:column; background:#08090d; }
+  #ve-sala[hidden]{ display:none; }
+  #ve-sala iframe{ flex:1 1 auto; width:100%; border:0; }
+  #ve-salir{ align-self:flex-start; margin:6px 8px 0; padding:8px 14px; background:#171a26; color:#d8d6cf; border:1px solid #5d6478; border-radius:10px; font:15px Georgia,serif; }
   .vcard{ margin:0 0 12px; }
   .vcard-art{ margin:0 0 6px; border:1px solid var(--line); border-radius:4px; overflow:hidden; aspect-ratio:16 / 9; background:radial-gradient(circle at 50% 45%, rgba(255,220,170,.14), rgba(0,0,0,.55)); display:flex; align-items:center; justify-content:center; }
   .vcard-art img{ width:100%; height:100%; object-fit:cover; display:block; }
@@ -6689,6 +6694,7 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
             <button type="button" id="variant-alicia" class="vpick-opt" data-v="alicia" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Ghosts of Avalon</strong><em>Cruza la bruma de Avalon</em></span></button>
             <button type="button" id="variant-covenants" class="vpick-opt" data-v="covenants" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Covenants</strong><em>El pacto de las tres sangres</em></span></button>
             <button type="button" id="variant-shatranj" class="vpick-opt" data-v="shatranj" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Shatranj</strong><em>El más antiguo</em></span></button>
+            <button type="button" id="variant-ve" class="vpick-opt vpick-pantalla"><span class="vpick-th" aria-hidden="true">&#x16C8;</span><span class="vpick-tx"><strong>El Vé</strong><em>Runas y dioses en 9×9</em></span></button>
           </div>
         </div>
         <div class="vcard" id="var-card">
@@ -16867,6 +16873,19 @@ document.getElementById("variant-seirawan").onclick = () => { if(variantOf(liveS
 document.getElementById("variant-crazyhouse").onclick = () => { if(variantOf(liveState().board) !== "crazyhouse") switchVariant("crazyhouse"); };   // 2.319
 document.getElementById("variant-atomic").onclick = () => { if(variantOf(liveState().board) !== "atomic") switchVariant("atomic"); };   // 2.367
 document.getElementById("variant-dark").onclick = () => { if(variantOf(liveState().board) !== "dark") switchVariant("dark"); };   // 2.103
+/* El Vé: se abre encima del Tablero, sin tocar la partida que haya debajo; la suya se guarda aparte */
+(function(){
+  let sala = null;
+  document.getElementById("variant-ve").onclick = () => {
+    if(!sala){
+      sala = document.createElement("div"); sala.id = "ve-sala";
+      sala.innerHTML = '<button type="button" id="ve-salir">&#x2190; Volver al Tablero</button><iframe title="El Vé" src="runas9.html"></iframe>';
+      document.body.appendChild(sala);
+      sala.querySelector("#ve-salir").onclick = () => { sala.hidden = true; document.documentElement.style.overflow = ""; };
+    }
+    sala.hidden = false; document.documentElement.style.overflow = "hidden";
+  };
+})();
 document.getElementById("dark-reveal").onclick = () => { darkReveal = !darkReveal; render(); };
 document.getElementById("variant-throneless").onclick = () => { if(variantOf(liveState().board) !== "throneless") switchVariant("throneless"); };   // 2.430
 document.getElementById("cv-sacrificio").onclick = () => { if(selected) tryMove(selected, selected.slice()); };   // 2.557
@@ -17006,7 +17025,7 @@ function renderVariantPicker(variant){
 function varListOpen(on){
   const head = document.getElementById("var-pick"), list = document.getElementById("var-list");
   if(on){   // las miniaturas se montan la primera vez que se abre
-    list.querySelectorAll(".vpick-opt").forEach(b => {
+    list.querySelectorAll(".vpick-opt:not(.vpick-pantalla)").forEach(b => {
       const th = b.querySelector(".vpick-th");
       if(!th.firstChild){ const n = varArt(VARIANT_INFO[b.dataset.v], true); if(n) th.appendChild(n); }
     });

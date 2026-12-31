@@ -44,6 +44,8 @@ self.addEventListener("fetch", (event) => {
 
   // Prototipo 10x8: es otra página. Sin esto se serviría (o se guardaría) en el lugar de index.html, y su redirección .html → sin extensión no abre.
   if (url.origin === self.location.origin && url.pathname.indexOf("/covenants10") !== -1) return;
+  // El Vé (y el 8×8 de runas) son otras páginas: igual que arriba.
+  if (url.origin === self.location.origin && url.pathname.indexOf("/runas") !== -1) return;
 
   if (url.origin === self.location.origin && url.pathname.indexOf("/sonidos/musica/") !== -1) {
     event.respondWith(cacheFirst(event, req));
