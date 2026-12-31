@@ -2742,21 +2742,26 @@
   body.relieve #board .cell > .piece.piece.w.rg-oro:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 2px rgba(255,190,50,.95)); }
   body.relieve #board .cell > .piece.piece.w.rg-rojo:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 2px rgba(255,50,25,.95)); }
   body.relieve #board .cell > .piece.piece.w.rg-oro.rg-rojo:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 1px rgba(255,190,50,.9)) drop-shadow(0 0 2.5px rgba(255,40,20,.95)); }
-  /* Regin: las runas van grabadas en el filo del marco, del lado de quien juega (los dos filos miden siempre lo mismo: nada salta) */
-  .rg-filo{ height:22px; display:flex; align-items:center; justify-content:center; }
+  /* Regin: las runas van grabadas dentro del borde del marco, del lado de quien juega; no ocupan sitio propio */
+  .rg-filo{ position:absolute; left:0; right:0; height:clamp(12px,2.4vw,20px); display:flex; align-items:center; justify-content:center; z-index:9; pointer-events:none; }
   .rg-filo[hidden]{ display:none; }
-  #rg-bar{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-width:0; }
+  #rg-filo-top{ top:0; } #rg-filo-bottom{ bottom:0; }
+  #rg-bar{ display:flex; align-items:center; justify-content:center; gap:7px; max-width:100%; pointer-events:auto; }
   #rg-bar[hidden]{ display:none; }
-  #rg-bar .rg-runas{ display:flex; flex:0 0 auto; gap:2px; }
-  #rg-bar .rg-runa{ width:17px; height:21px; padding:0; border:0; background:none; cursor:pointer; }
-  #rg-bar .rg-runa svg{ width:12px; height:15px; display:block; margin:0 auto; fill:none; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; overflow:visible; }
+  #rg-bar .rg-runas{ display:flex; flex:0 0 auto; gap:3px; }
+  #rg-bar .rg-runa{ width:13px; height:18px; padding:0; border:0; background:none; cursor:pointer; }
+  #rg-bar .rg-runa svg{ width:11px; height:14px; display:block; margin:0 auto; fill:none; stroke-linecap:round; stroke-linejoin:round; overflow:visible; }
   #rg-bar .rg-runa .surco{ stroke:rgba(0,0,0,.85); stroke-width:9; }
-  #rg-bar .rg-runa.oro .luz{ stroke:#e9bd62; filter:drop-shadow(0 0 1.5px #ffb52e); }
+  #rg-bar .rg-runa .luz{ stroke-width:3.6; animation:rgFulgor 2.6s ease-in-out infinite; }
+  #rg-bar .rg-runa:nth-child(2) .luz{ animation-delay:-.9s; }
+  #rg-bar .rg-runa.oro .luz{ stroke:#ffe29a; --g:#ffb52e; }
   #rg-bar .rg-runa.rojo{ margin-left:5px; }
-  #rg-bar .rg-runa.rojo .luz{ stroke:#e8533a; filter:drop-shadow(0 0 1.5px #ff2a10); }
-  #rg-bar p{ margin:0; font-size:.68rem; line-height:1; min-width:0; text-align:left; font-style:italic; }
+  #rg-bar .rg-runa.rojo .luz{ stroke:#ff8a66; --g:#ff2a10; animation-delay:-1.7s; }
+  @keyframes rgFulgor{ 0%,100%{ filter:drop-shadow(0 0 1px var(--g)); opacity:.82; } 50%{ filter:drop-shadow(0 0 2px var(--g)) drop-shadow(0 0 5px var(--g)); opacity:1; } }
+  @media (prefers-reduced-motion:reduce){ #rg-bar .rg-runa .luz{ animation:none; filter:drop-shadow(0 0 2px var(--g)); } }
+  #rg-bar p{ margin:0; min-width:0; font-size:.68rem; line-height:1.15; font-style:italic; text-align:left; background:rgba(8,6,12,.9); border-radius:8px; padding:1px 7px; }
   #rg-bar p:empty{ display:none; }
-  #rg-bar .btn{ flex:0 0 auto; margin:0; padding:1px 5px; font-size:.56rem; }
+  #rg-bar .btn{ flex:0 0 auto; margin:0; padding:2px 6px; font-size:.56rem; background:#181420; }
   .piece.rg-g{ font-family:Georgia,serif; font-weight:bold; }
   #board .cell .rg-grab{ position:absolute; inset:4%; width:92%; height:92%; fill:none; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; overflow:visible; }
   #board .cell .rg-grab.peon{ inset:14%; width:72%; height:72%; opacity:.7; }
