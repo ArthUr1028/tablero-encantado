@@ -16731,17 +16731,22 @@ function rgRitoFin(){
   rgMarcas();
   if(rgHumo) rgHumo.saltar();
 }
-function rgRitual(pos, t, espera){
+function rgOtraVez(){
+  if(!rgMarcaDe || rgPend || rgXocupado || rgCer || !matchStarted || matchPaused || !atLive() || LITE.isOn() || rbQuieto()) return false;
+  rgRitual(rgMarcaDe.pos, rgMarcaDe.t, 0, true); return true;
+}
+function rgRitual(pos, t, espera, otra){
   const clave = pos.board.rg.seed + ":" + pos.board.rg.n;
+  if(otra){ rgDichos.delete(clave); rgVistos.delete(clave); }
   if(rgCer && rgCer.clave === clave){ if(performance.now() < rgCer.listo) document.getElementById("rg-bar").style.visibility = "hidden"; return; }
   rgRitoFin();
   if(rgDichos.has(clave)) return;
   rgDichos.add(clave);
   if(LITE.isOn() || rbQuieto()) return;
   rgMesaCrear();
-  const C = rgCer = { clave, listo:performance.now() + espera + 7100, timers:[] };
+  const C = rgCer = { clave, listo:otra ? 0 : performance.now() + espera + 7100, timers:[] };
   const luego = (ms, fn) => C.timers.push(setTimeout(fn, ms));
-  document.getElementById("rg-bar").style.visibility = "hidden";
+  if(!otra) document.getElementById("rg-bar").style.visibility = "hidden";
   luego(espera, () => {
     const caja = boardEl.getBoundingClientRect(); if(!caja.width) return rgRitoFin();
     rgMesaEl.style.cssText = "left:" + (caja.left + scrollX) + "px;top:" + (caja.top + scrollY) + "px;width:" + caja.width + "px;height:" + caja.height + "px";
@@ -17220,6 +17225,8 @@ boardEl.addEventListener("pointerdown", e => {
       return;
     }
   }
+
+  if(liveState().board.rg && r === 4 && c === 4 && !canPick(r,c) && rgOtraVez()){ e.preventDefault(); return; }   // un toque en el Vé repite las piedras y su leyenda
 
   if(!canPick(r,c)){
     if(e.pointerType === "touch") return;   // V257: puede ser el inicio de un pellizco; no se deselecciona ni se redibuja
