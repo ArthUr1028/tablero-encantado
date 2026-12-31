@@ -48,13 +48,21 @@ prueba("Gyðja en el Vé: entra libre, quedarse cuesta, salir no desobedece",()=
   const entra=jug(s,"e3","e5"); assert.strictEqual(R.deuda(s,entra,[]),null);
   s=R.cerrar(s,entra,null); s=R.cerrar(s,jug(s,"i9","i8"),null);
   const d=R.deuda(s,jug(s,"a2","a3"),[]); assert.strictEqual(d.tipo,"renta"); assert.deepStrictEqual(d.opciones,[k("h1")]);
-  assert(R.obedece(s,{oro:["p","p"],rojo:"p"},jug(s,"e5","e4")));
+  assert(R.obedece(s,{oro:["p","p"],movian:[]},jug(s,"e5","e4")));
 });
 prueba("sin qué entregar debe salir; si no puede, los dioses se la llevan",()=>{
   const s=vacio({"a1":"wk","e5":"wg","a2":"wp","i9":"bk"});
   assert(R.legales(s).every(m=>K(...m.de)===k("e5")));
   s.piedra[k("e5")]=2;
   const d=R.cerrar(s,jug(s,"a2","a3"),null); assert.strictEqual(en(d,"e5"),"");
+});
+prueba("desobedecer: se elige cuál del tipo rojo, entre las que podían moverse",()=>{
+  const s=R.inicial(); s.n=2; const t=R.tirar(s,()=>0); t.oro=["n","n"]; t.rojo="p";
+  const m=jug(s,"a2","a3"), o=R.ofrendas(s,t,m);
+  assert.strictEqual(o.length,9); assert(o.includes(k("a3")) && !o.includes(k("b1")));
+  t.rojo="n"; t.oro=["p","p"]; assert.deepStrictEqual(R.ofrendas(s,t,m),[]);
+  t.oro=["b","b"]; assert.deepStrictEqual(R.ofrendas(s,t,m).sort(),[k("b1"),k("h1")].sort());
+  t.rojo="r"; assert.strictEqual(R.ofrendas(s,t,m).length,2);
 });
 prueba("400 partidas al azar sin romperse",()=>{
   let semilla=11; const azar=()=>(semilla=(semilla*48271)%2147483647)/2147483647;
@@ -66,7 +74,7 @@ prueba("400 partidas al azar sin romperse",()=>{
       const tras=R.aplicar(s,m); if(tras.golpe) c.golpe++; if(tras.caida) c.caidas++;
       const pagos=[]; let d;
       while((d=R.deuda(s,m,pagos)) && d.opciones.length){ if(d.tipo==="pecado") c.pecado++; pagos.push(d.opciones[Math.floor(azar()*d.opciones.length)]); }
-      const sac=R.castigo(s,t,m,pagos), yo=s.turno;
+      const o=R.ofrendas(s,t,m,pagos), sac=o[Math.floor(azar()*o.length)], yo=s.turno;
       s=R.cerrar(s,m,sac,pagos); i++;
       assert.strictEqual(s.b.flat().filter(x=>x==="wk"||x==="bk").length,2);
       assert(!R.enJaque(s,yo), "el que movió quedó en jaque");

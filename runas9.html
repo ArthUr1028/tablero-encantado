@@ -45,7 +45,7 @@ details{text-align:left;font-size:14px;color:#9aa3bd}li{margin:4px 0}
 <div class="botones" id="extra"></div>
 <div class="botones"><button class="accion" id="deshacer">Deshacer</button><button class="accion" id="nueva">Nueva partida</button></div>
 <details><summary>Reglas</summary><ul>
-<li>Las dos runas de oro dicen qué tipo de pieza puedes mover sin castigo. Si mueves otra, los dioses petrifican al azar una del tipo de la runa roja (dos turnos tuyos).</li>
+<li>Las dos runas de oro dicen qué tipo de pieza puedes mover sin castigo. Si mueves otra, la runa roja dice qué tipo de pieza queda de piedra (dos turnos tuyos) y tú eliges cuál, entre las que podían moverse. Nunca pide una que no tengas.</li>
 <li>El primer turno de cada bando no tiene runas.</li>
 <li><b>La Gyðja (Ð):</b> mueve hasta dos casillas en cualquier dirección, sin saltar. No mata ni da jaque. Puede estar junto al rey enemigo.</li>
 <li><b>Matarla es pecado imperdonable:</b> entregas una pieza que no sea peón ni rey (puede ser la que la mató). Si no tienes, pierdes.</li>
@@ -216,11 +216,12 @@ function tirar(s,azar){
   const pueden=[...new Set(mov.map(m=>s.b[m.de[0]][m.de[1]][1]))].sort();
   const tengo=TIPOS.filter(t=>s.b.some((f,r)=>f.some((p,c)=>p===s.turno+t && !s.piedra[key(r,c)])));
   const de=l=>l[Math.floor(azar()*l.length)];
-  return { oro:[de(pueden),de(pueden)], rojo:de(tengo), movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))], suerte:azar() };
+  return { oro:[de(pueden),de(pueden)], rojo:de(tengo), movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))] };
 }
 const obedece = (s,t,m) => !t.oro || t.oro.includes(s.b[m.de[0]][m.de[1]][1]) || (enVe(m.de) && s.b[VE][VE]===s.turno+"g");
-/* casillas que pueden ofrecerse en sacrificio tras la jugada desobediente m */
+/* piezas del tipo rojo entre las que elige quien desobedece (ninguna si obedece) */
 function ofrendas(s,t,m,pagos){
+  if(obedece(s,t,m) || aplicar(s,m).golpe) return [];
   const n=quitar(aplicar(s,m),pagos||[]), todas=[], movian=[];
   for(let r=0;r<9;r++) for(let c=0;c<9;c++){
     if(n.b[r][c]!==s.turno+t.rojo || n.piedra[key(r,c)]) continue;
@@ -232,12 +233,6 @@ function ofrendas(s,t,m,pagos){
     if(t.movian.includes(antes)) movian.push(key(r,c));
   }
   return movian.length ? movian : todas;
-}
-/* la pieza que los dioses petrifican; la suerte se echa con las runas, así deshacer no la cambia */
-function castigo(s,t,m,pagos){
-  if(obedece(s,t,m) || aplicar(s,m).golpe) return null;
-  const o=ofrendas(s,t,m,pagos);
-  return o.length ? o[Math.floor((t.suerte||0)*o.length)] : null;
 }
 /* cierra el turno: pagos, cobro del Vé, la piedra vieja se gasta y después cae la nueva */
 function cerrar(s,m,sacrificio,pagos){
@@ -263,7 +258,7 @@ function final(s){
   if(enJaque(s,s.turno)) return "Jaque mate. " + gana;
   return legales(s).length ? "Solo queda profanar. " + gana : "Tablas por rey ahogado.";
 }
-if(typeof module!=="undefined") module.exports={inicial,copia,atacada,enJaque,pseudo,aplicar,legales,salidas,deuda,pierde,quitar,tirar,obedece,ofrendas,castigo,cerrar,final,key};
+if(typeof module!=="undefined") module.exports={inicial,copia,atacada,enJaque,pseudo,aplicar,legales,salidas,deuda,pierde,quitar,tirar,obedece,ofrendas,cerrar,final,key};
 </script>
 <script>
 (function(){
@@ -279,7 +274,7 @@ const nom = k => { const [r,c]=k.split(",").map(Number); return "abcdefghi"[c]+(
 const bando=()=>e.s.turno==="w"?"blancas":"negras";
 function guardar(){ try{ localStorage.setItem("runas9-proto",JSON.stringify({e,historia:historia.slice(-60)})); }catch(x){} }
 function nueva(){ const s=inicial(); e={s,t:tirar(s,Math.random),fin:null}; historia=[]; sel=corona=pago=null; pintar(); guardar(); }
-function terminar(m,pagos){
+function terminar(m,pagos,sac,elegida){
   const s0=e.s, yo=s0.turno, quienes=bando(), tras=aplicar(s0,m), dicho=[];
   const tipo=p=>NOMBRE[p[1]].toLowerCase();
   let fin=null;
@@ -287,8 +282,7 @@ function terminar(m,pagos){
   const profana=!tras.golpe && s0.b[m.a[0]][m.a[1]]===(yo==="w"?"bg":"wg");
   if(pierde(s0,m)) fin="Las "+quienes+" mataron a la Gyðja sin nada que entregar. Ganan las "+(yo==="w"?"negras":"blancas")+".";
   else if(profana) dicho.push("Las "+quienes+" mataron a la Gyðja y pagan con sangre.");
-  const sac=fin?null:castigo(s0,e.t,m,pagos);
-  if(!fin && !tras.golpe && !obedece(s0,e.t,m)){
+  if(!fin && !elegida && !tras.golpe && !obedece(s0,e.t,m)){
     if(sac){ const t=quitar(tras,pagos||[]).b[+sac.split(",")[0]][+sac.split(",")[1]];
       dicho.push("Los dioses castigan a las "+quienes+": "+art(t[1])+tipo(t)+" de "+nom(sac)+" queda de piedra."); }
     else dicho.push("Las "+quienes+" desobedecieron, pero no queda nada que petrificar.");
@@ -300,11 +294,13 @@ function terminar(m,pagos){
   e={s,t:fin?null:tirar(s,Math.random),fin,castigo:dicho.join("\n\n")||null};
   sel=corona=pago=null; pintar(); guardar();
 }
-/* cobra las deudas de la jugada, una pieza a la vez, y después la cierra */
+/* cobra las deudas de la jugada, una pieza a la vez; después la piedra, si desobedeció */
 function cobrar(m,pagos){
   const d=deuda(e.s,m,pagos);
   if(d && d.opciones.length){ pago={m,pagos,d}; sel=corona=null; pintar(); return; }
-  terminar(m,pagos);
+  const o=ofrendas(e.s,e.t,m,pagos);
+  if(o.length>1){ pago={m,pagos,d:{tipo:"piedra",opciones:o}}; sel=corona=null; pintar(); return; }
+  terminar(m,pagos,o[0]);
 }
 function jugar(m){
   muerta=aplicar(e.s,m).caida||null;
@@ -314,7 +310,11 @@ function jugar(m){
 function tocar(r,c){
   if(e.fin || corona) return;
   const k=key(r,c);
-  if(pago){ if(pago.d.opciones.includes(k)) cobrar(pago.m,pago.pagos.concat(k)); return; }
+  if(pago){
+    if(!pago.d.opciones.includes(k)) return;
+    if(pago.d.tipo==="piedra") terminar(pago.m,pago.pagos,k,true); else cobrar(pago.m,pago.pagos.concat(k));
+    return;
+  }
   if(sel){
     const ms=legales(e.s).filter(m=>m.de[0]===sel[0]&&m.de[1]===sel[1]&&m.a[0]===r&&m.a[1]===c);
     if(ms.length>1){ corona=ms; pintar(); return; }
@@ -337,7 +337,7 @@ function pintar(){
   if(sel){ const t=e.s.b[sel[0]][sel[1]][1]; if(e.t.oro) aviso = e.t.oro.includes(t) || (t==="g" && sel[0]===VE && sel[1]===VE) ? "Los dioses lo consienten." : "Desobedeces: "+(["q","r","g"].includes(e.t.rojo)?"una ":"un ")+NOMBRE[e.t.rojo].toLowerCase()+" quedará de piedra."; }
   if(!sel && !e.fin && s.b[VE][VE]===s.turno+"g") aviso="Saca a tu Gyðja del Vé o entrega una pieza.";
   if(corona) aviso="¿En qué se corona?";
-  if(pago) aviso=(pago.d.tipo==="pecado"?"Pecado imperdonable: ":"El Vé exige su precio: ")+"toca la pieza que entregas.";
+  if(pago) aviso=pago.d.tipo==="piedra"?"Los dioses exigen un sacrificio. "+NOMBRE[e.t.rojo]+": toca cuál quedará de piedra.":(pago.d.tipo==="pecado"?"Pecado imperdonable: ":"El Vé exige su precio: ")+"toca la pieza que entregas.";
   $("aviso").textContent=aviso;
   const tab=$("tablero"); tab.innerHTML="";
   for(let r=0;r<9;r++) for(let c=0;c<9;c++){
