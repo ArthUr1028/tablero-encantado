@@ -64,6 +64,10 @@ prueba("desobedecer: se elige cuál del tipo rojo, entre las que podían moverse
   t.oro=["b","b"]; assert.deepStrictEqual(R.ofrendas(s,t,m).sort(),[k("b1"),k("h1")].sort());
   t.rojo="r"; assert.strictEqual(R.ofrendas(s,t,m).length,2);
 });
+prueba("la runa roja nunca pide un tipo que no pueda moverse",()=>{
+  const s=R.inicial(); s.n=2;
+  for(let i=0;i<50;i++){ const t=R.tirar(s,()=>i/50); assert(["p","n"].includes(t.rojo), t.rojo); }
+});
 prueba("400 partidas al azar sin romperse",()=>{
   let semilla=11; const azar=()=>(semilla=(semilla*48271)%2147483647)/2147483647;
   const c={mate:0,otro:0,larga:0,golpe:0,pecado:0,caidas:0};

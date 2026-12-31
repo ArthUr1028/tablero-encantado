@@ -45,7 +45,7 @@ details{text-align:left;font-size:14px;color:#9aa3bd}li{margin:4px 0}
 <div class="botones" id="extra"></div>
 <div class="botones"><button class="accion" id="deshacer">Deshacer</button><button class="accion" id="nueva">Nueva partida</button></div>
 <details><summary>Reglas</summary><ul>
-<li>Las dos runas de oro dicen qué tipo de pieza puedes mover sin castigo. Si mueves otra, la runa roja dice qué tipo de pieza queda de piedra (dos turnos tuyos) y tú eliges cuál, entre las que podían moverse. Nunca pide una que no tengas.</li>
+<li>Las dos runas de oro dicen qué tipo de pieza puedes mover sin castigo. Si mueves otra, la runa roja dice qué tipo de pieza queda de piedra (dos turnos tuyos) y tú eliges cuál, entre las que podían moverse. Solo pide tipos que puedan moverse en ese turno.</li>
 <li>El primer turno de cada bando no tiene runas.</li>
 <li><b>La Gyðja (Ð):</b> mueve hasta dos casillas en cualquier dirección, sin saltar. No mata ni da jaque. Puede estar junto al rey enemigo.</li>
 <li><b>Matarla es pecado imperdonable:</b> entregas una pieza que no sea peón ni rey (puede ser la que la mató). Si no tienes, pierdes.</li>
@@ -214,9 +214,8 @@ function tirar(s,azar){
   if(!mov.length) return null;
   if(s.n<2) return { oro:null, rojo:null, movian:[] };   // apertura: sin runas
   const pueden=[...new Set(mov.map(m=>s.b[m.de[0]][m.de[1]][1]))].sort();
-  const tengo=TIPOS.filter(t=>s.b.some((f,r)=>f.some((p,c)=>p===s.turno+t && !s.piedra[key(r,c)])));
   const de=l=>l[Math.floor(azar()*l.length)];
-  return { oro:[de(pueden),de(pueden)], rojo:de(tengo), movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))] };
+  return { oro:[de(pueden),de(pueden)], rojo:de(pueden), movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))] };
 }
 const obedece = (s,t,m) => !t.oro || t.oro.includes(s.b[m.de[0]][m.de[1]][1]) || (enVe(m.de) && s.b[VE][VE]===s.turno+"g");
 /* piezas del tipo rojo entre las que elige quien desobedece (ninguna si obedece) */
