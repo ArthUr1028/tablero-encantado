@@ -10816,7 +10816,7 @@ function sfxOnRender(lastMv, oc, hadAnim){
     if(lastMv && !lastMv.drop && lastMv.from){ const prev = line.states[cur - 1]; if(prev && prev.board.zh && prev.board.zh.sl && prev.board.zh.sl[lastMv.from[0] + "," + lastMv.from[1]]) lastMv = Object.assign({}, lastMv, { slave: true }); }
   }catch(e){}
   try{ if(oc === "normal" && alNuevaAmenaza()) oc = "check"; }catch(e){}   // 2.518 · Alicia: los tambores del jaque suenan cuando la jugada amenaza al rey rival
-  SFX.move(lastMv, oc);
+  if(rgYaSono && (oc === "normal")) rgYaSono = false; else { rgYaSono = false; SFX.move(lastMv, oc); }
   try{ hapOnMove(lastMv, oc); }catch(e){}   // 2.129
 }
 
@@ -16675,7 +16675,7 @@ function rgHilosCrear(){
   api.lienzo = c;
   return api;
 }
-let rgXcarga = null, rgXocupado = false, rgHuellas = [];
+let rgYaSono = false, rgXcarga = null, rgXocupado = false, rgHuellas = [];
 function rgEscenas(){
   if(!rgXcarga) rgXcarga = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "regin-escenas.js"; sc.onload = () => ok(window.RGX); sc.onerror = () => { rgXcarga = null; no(new Error("escenas")); }; document.head.appendChild(sc); });
   return rgXcarga;
@@ -16788,9 +16788,11 @@ function rgMarcas(sinHumo){
   if(clave !== rgHumoClave){ rgHumoClave = clave; rgHumo(sitios, 0, sangre, piedra); }
 }
 
+const RG_UNO = { p:"un peón", n:"un caballo", b:"un alfil", r:"una torre", q:"tu reina", k:"tu rey", g:"tu Gyðja" };
+const RG_TUYO = { p:"tu peón", n:"tu caballo", b:"tu alfil", r:"tu torre", q:"tu reina", k:"tu rey", g:"tu Gyðja" };
 function rgLeyenda(t){
-  const a = rgEl("x" + t.oro[0]), b = rgEl("x" + t.oro[1]);
-  return { exigen:"Los dioses exigen mover " + (t.oro[0] === t.oro[1] ? a : a + " o " + b), tributo:t.rojo ? "Si desobedeces, tu tributo será " + rgEl("x" + t.rojo) : "" };
+  const a = RG_UNO[t.oro[0]], b = RG_UNO[t.oro[1]];
+  return { exigen:"Moverás " + (a === b ? a : a + " o " + b) + (t.rojo ? "," : "."), tributo:t.rojo ? "o " + RG_TUYO[t.rojo] + " la pagará." : "" };
 }
 function rgBarra(pos, t, oc){
   const bar = document.getElementById("rg-bar");
@@ -16798,7 +16800,7 @@ function rgBarra(pos, t, oc){
   if(rgPend && rgPend.furia){ if(rgPend.duda) aviso = "¿Qué hará " + rgEl(rgPieza(pos.board, rgPend.duda)) + " de " + rgSq(pos.board, rgCas(rgPend.duda)) + "?"; }
   else if(rgPend){ if(rgPend.tipo !== "piedra") aviso = (rgPend.tipo === "pecado" ? "Pecado imperdonable: " : "El Vé exige su precio: ") + "toca la pieza que entregas."; }
   else if(t && t.oro){
-    if(LITE.isOn() || rbQuieto()){ const l = rgLeyenda(t); aviso = l.exigen + "." + (l.tributo ? " " + l.tributo + "." : ""); }   // sin ceremonia, la leyenda va aquí
+    if(LITE.isOn() || rbQuieto()){ const l = rgLeyenda(t); aviso = l.exigen + (l.tributo ? " " + l.tributo : ""); }   // sin ceremonia, la leyenda va aquí
     else if(pos.board[4][4] === pos.turn + "g") aviso = "Saca a tu Gyðja del Vé o entrega una pieza.";
   }
   bar.hidden = !aviso;
@@ -16822,11 +16824,23 @@ function rgCobrar(pos, mv){
   else rgSeguir();
   return true;
 }
+/* la pieza viaja en cuanto la juegas; al cobrar el castigo ya está en su casilla y no vuelve a volar */
+function rgVuela(){
+  const p = rgPend; if(!p || p.volo) return; p.volo = true;
+  if(LITE.isOn() || rbQuieto()) return;
+  const a = rgCelDe(p.mv.from.join()), b = rgCelDe(p.mv.to.join()), f = b && b.querySelector(":scope > .piece");
+  if(!a || !f || !f.animate) return;
+  const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(), dx = A.left - B.left, dy = A.top - B.top;
+  const alto = p.pos.board[p.mv.from[0]][p.mv.from[1]][1] === "n" ? B.width * .6 : B.width * .1;
+  f.style.zIndex = 6;
+  f.animate([{ translate:dx + "px " + dy + "px" }, { translate:(dx / 2) + "px " + (dy / 2 - alto) + "px" }, { translate:"0px 0px" }], { duration:460, easing:"ease-in-out" }).onfinish = () => { f.style.zIndex = ""; };
+  try{ SFX.move({ piece:p.pos.board[p.mv.from[0]][p.mv.from[1]][1], variant:"regin", capture:p.mv.capture }, null); }catch(e){}
+}
 function rgSeguir(){
   const { pos, mv, t, pagos } = rgPend, d = RG.deuda(rgSt(pos), rgMot(mv), pagos);
-  if(d && d.opciones.length){ Object.assign(rgPend, { tipo:d.tipo, opciones:d.opciones }); render(); return; }
+  if(d && d.opciones.length){ Object.assign(rgPend, { tipo:d.tipo, opciones:d.opciones }); render(); rgVuela(); return; }
   const o = rgOfrendas(pagos);
-  if(o.length > 1){ Object.assign(rgPend, { tipo:"piedra", opciones:o }); render(); return; }
+  if(o.length > 1){ Object.assign(rgPend, { tipo:"piedra", opciones:o }); render(); rgVuela(); return; }
   rgCerrar(pagos, o[0]);
 }
 function rgResolver(){
@@ -16835,7 +16849,7 @@ function rgResolver(){
     if(!o.includes(rgPend.piedra)) rgPend.piedra = o.length === 1 ? o[0] : null;
     if(!o.length || rgPend.piedra) return rgCerrar([rgPend.muerte], rgPend.piedra);
   }
-  render();
+  render(); rgVuela();
 }
 function rgMarcar(rol, k){
   const otro = rol === "muerte" ? "piedra" : "muerte";
@@ -16859,15 +16873,9 @@ function rgTocar(r, c){
   if(M) rgMarcar("muerte", k); else if(P) rgMarcar("piedra", k);
 }
 function rgCerrar(pagos, piedra){
-  const { pos, mv, t } = rgPend, b = pos.board, bando = pos.turn === "w" ? "blancas" : "negras";
+  const { mv, volo } = rgPend;
   const hecho = Object.assign({}, mv, { pagos, piedra: piedra || undefined, rgListo:true });
-  const tras = RG.quitar(RG.aplicar(rgSt(pos), rgMot(mv)), pagos).b, golpe = RG.aplicar(rgSt(pos), rgMot(mv)).golpe;
-  const dicho = [];
-  if(golpe) dicho.push("Último golpe en el Vé: asciende al Valhala.");
-  if(pagos.length) dicho.push("Las " + bando + " pagan con sangre.");
-  if(piedra){ const [r, c] = rgCas(piedra); dicho.push("Los dioses castigan: " + rgEl(tras[r][c]) + " de " + rgSq(b, [r, c]) + " queda de piedra."); }
-  else if(!golpe && !RG.obedece(rgSt(pos), t, rgMot(mv))) dicho.push("Las " + bando + " desobedecieron, pero no queda nada que petrificar.");
-  rgTragar(pagos, () => { rgPend = null; commitMove(hecho); if(dicho.length) showBigToast(dicho.join(" ")); });
+  rgTragar(pagos, () => { rgPend = null; slideSkipFly = rgYaSono = !!volo; commitMove(hecho); slideSkipFly = false; });
 }
 
 function commitMove(mv, cargada){
