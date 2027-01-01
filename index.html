@@ -17133,7 +17133,7 @@ function rgBarra(pos, t, oc){
   const bar = document.getElementById("rg-bar");
   let aviso = "";
   if(rgPend && rgPend.furia){ if(rgPend.duda) aviso = "¿Qué hará " + rgEl(rgPieza(pos.board, rgPend.duda)) + " de " + rgSq(pos.board, rgCas(rgPend.duda)) + "?"; }
-  else if(rgPend){ if(rgPend.tipo !== "piedra" && rgPend.tipo !== "ella") aviso = (rgPend.tipo === "pecado" ? "Pecado imperdonable: " : "El Vé exige su precio: ") + "toca la pieza que entregas."; }
+  else if(rgPend){ }   // sin letrero al pagar: las piezas elegibles arden en rojo (y para deshacer, se toca la casilla de donde saliste)
   else if(t && t.oro){
     if(LITE.isOn() || rbQuieto()){ const l = rgLeyenda(t, pos); aviso = l.exigen + (l.tributo ? " " + l.tributo : ""); }   // sin ceremonia, la leyenda va aquí
     else if(pos.board[4][4] === pos.turn + "g" && !rgEsElla(pos)) aviso = "Saca a tu Gyðja del Vé o entrega una pieza.";
@@ -17142,7 +17142,6 @@ function rgBarra(pos, t, oc){
   bar.innerHTML = aviso ? '<p aria-live="polite">' + aviso + '</p>' : "";
   const boton = (txt, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn mini"; b.textContent = txt; b.onclick = fn; bar.appendChild(b); };
   if(rgPend && rgPend.duda){ const k = rgPend.duda; boton("Que muera", () => rgMarcar("muerte", k)); boton("De piedra", () => rgMarcar("piedra", k)); }
-  if(rgPend && rgPend.tipo !== "ella" && aviso) boton("Deshacer la jugada", () => { rgPend = null; render(); });
 }
 /* Llamada desde commitMove: true si hay que esperar a que el jugador pague (la jugada se completa después) */
 function rgCobrar(pos, mv){
