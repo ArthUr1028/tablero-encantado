@@ -15323,7 +15323,7 @@ function render(){
   if(pos.board.rg){
     rgBarra(pos, rgT, oc);
     const rgTarda = pos.board.rg ? rgPiedraEscenas(pos, lastMv, sfxAnim) : 0;
-    if(rgT && rgT.oro && !rgPend && matchStarted && !matchPaused && atLive()) rgRitual(pos, rgT, Math.max(tarda, rgTarda, lastMv && lastMv.caida ? 7400 : 0) + (sfxAnim ? 250 : 0));
+    if(rgT && rgT.oro && !rgPend && matchStarted && !matchPaused && atLive()) rgRitual(pos, rgT, Math.max(tarda, rgTarda, lastMv && lastMv.caida ? rgEsperaVe : 0) + (sfxAnim ? 250 : 0));
     else rgRitoFin();
     rgMarcaDe = rgT && rgT.oro && !rgPend ? { pos, t:rgT } : null;
     if(pos.board.rg) rgEstatuaPon();
@@ -16421,7 +16421,10 @@ function rgCelda(cell, pos, vista, t, r, c, lastMv, anim){
   if(r === 4 && c === 4){ cell.classList.add("rg-ve"); cell.insertAdjacentHTML("beforeend", RG_LOSA); }
   else if(r <= 1 || r >= 7) cell.insertAdjacentHTML("beforeend", rgGrabada(r === 0 || r === 8 ? "rnbqkgbnr"[c] : "p", r * 9 + c));
   if(piedra){ cell.classList.add("rg-piedra"); cell.dataset.piedra = piedra; }
-  if(anim && lastMv && lastMv.caida && r === 4 && c === 4){ const q = lastMv.caida; setTimeout(() => rgProfana(q), 0); }   // la que profana el Vé arde allí mismo
+  if(anim && lastMv && lastMv.caida && r === 4 && c === 4){
+    if(rgYaArdio){ rgYaArdio = false; rgEsperaVe = Math.max(0, rgArdeHasta - performance.now()); }
+    else { const q = lastMv.caida, de = lastMv.from; rgEsperaVe = 7400; setTimeout(() => rgProfana(q, de), 0); }
+  }   // la que profana el Vé arde allí mismo
   if(rgPend && rgPend.furia){
     if(k === rgPend.muerte) cell.classList.add("rg-marcaM");
     else if(k === rgPend.piedra) cell.classList.add("rg-marcaP");
@@ -16723,14 +16726,37 @@ async function rgFigura3D(tipo, color, c, caja){
   }catch(e){ console.error(e); return plana; }
 }
 const rgCelDe = k => { const [r, c] = rgCas(k); return boardEl.querySelector(':scope > .cell[data-r="' + r + '"][data-c="' + c + '"]'); };
-function rgProfana(pieza){
+let rgArdeHasta = 0, rgEsperaVe = 7400, rgYaArdio = false, rgSigue = false;
+/* la que profana el Vé viaja hasta allí y arde: nunca desaparece antes de tiempo */
+function rgProfana(pieza, desde){
   if(LITE.isOn() || rbQuieto()) return;
+  rgArdeHasta = performance.now() + 8300;
   const epoca = rgEpoca;
-  rgEscenas().then(async X => { const fig = await rgFigura3D(pieza[1], pieza[0], 4), cel = rgCelDe("4,4"); if(cel && epoca === rgEpoca) X.profana(cel, fig, 650); }).catch(e => console.error(e));
+  rgEscenas().then(async X => {
+    const fig = await rgFigura3D(pieza[1], pieza[0], 4), ve = rgCelDe("4,4"), ini = desde && rgCelDe(desde.join());
+    if(!ve || epoca !== rgEpoca) return;
+    if(!ini) return X.profana(ve, fig, 250);
+    const A = ini.getBoundingClientRect(), B = ve.getBoundingClientRect(), v = document.createElement("canvas");
+    v.className = "rgx-hueco"; v.width = v.height = fig.width; v.getContext("2d").drawImage(fig, 0, 0);
+    v.style.cssText = "position:absolute;z-index:59;pointer-events:none;left:" + (B.left + scrollX) + "px;top:" + (B.top + scrollY) + "px;width:" + B.width + "px;height:" + B.height + "px";
+    document.body.appendChild(v);
+    const dx = A.left - B.left, dy = A.top - B.top, alto = B.width * (pieza[1] === "n" ? .6 : .1);
+    try{ SFX.move({ piece:pieza[1], variant:"regin" }, null); }catch(e){}
+    v.animate([{ translate:dx + "px " + dy + "px" }, { translate:(dx / 2) + "px " + (dy / 2 - alto) + "px" }, { translate:"0px 0px" }], { duration:460, easing:"ease-in-out" }).onfinish = () => {
+      if(epoca === rgEpoca) X.profana(ve, fig, 0);
+      setTimeout(() => v.remove(), 60);
+    };
+  }).catch(e => console.error(e));
 }
 /* cayó la Gyðja: se rompe como todas las piezas, hablan los dioses y después se elige el tributo */
 function rgIra(pos, mv){
   if(LITE.isOn() || rbQuieto()) return;
+  const caida = RG.aplicar(rgSt(pos), rgMot(mv)).caida;
+  if(caida && rgPend && !rgPend.ardio){
+    const p = rgPend, epoca = rgEpoca; p.ardio = p.volo = true; rgXocupado = true; rgProfana(caida, mv.from);
+    setTimeout(() => { if(rgPend === p && epoca === rgEpoca){ p.tarde = true; rgIra(pos, mv); } }, 6500);
+    return;
+  }
   const { rows, cols } = displayOrder(9);
   const trozos = rubbleFrags(mv, capturedMoves().length, 9);
   spawnShatter(trozos, rows, cols);
@@ -16789,9 +16815,9 @@ let rgUltima = null, rgEpoca = 0, rgPartida = null;
 const rgRotas = new Set();   // la Gyðja que ya se rompió al caer no se repite al cerrar esa misma jugada
 function rgCambio(pos){   // ¿se está viendo otra posición? (jugada nueva, atrás, adelante u otra partida)
   if(pos === rgUltima) return;
-  rgUltima = pos; rgEpoca++; rgOcultas.clear(); rgXocupado = false;
+  rgUltima = pos; rgOcultas.clear(); rgXocupado = false;
   if(game !== rgPartida){ rgPartida = game; rgHuellas = []; }
-  if(window.RGX) window.RGX.corta();
+  if(rgSigue) rgSigue = false; else { rgEpoca++; if(window.RGX) window.RGX.corta(); document.querySelectorAll("canvas.rgx-hueco").forEach(e => e.remove()); }
 }
 function rgMesaCrear(){
   if(rgMesaEl) return;
@@ -16917,6 +16943,8 @@ function rgCobrar(pos, mv){
 /* la pieza viaja en cuanto la juegas; al cobrar el castigo ya está en su casilla y no vuelve a volar */
 function rgVuela(){
   const p = rgPend; if(!p || p.volo) return; p.volo = true;
+  const caida = RG.aplicar(rgSt(p.pos), rgMot(p.mv)).caida;
+  if(caida){ if(!p.ardio){ p.ardio = true; rgProfana(caida, p.mv.from); } return; }
   if(LITE.isOn() || rbQuieto()) return;
   const a = rgCelDe(p.mv.from.join()), b = rgCelDe(p.mv.to.join()), f = b && b.querySelector(":scope > .piece");
   if(!a || !f || !f.animate) return;
@@ -16948,7 +16976,7 @@ function rgMarcar(rol, k){
 }
 function rgTocar(r, c){
   if(rgXocupado) return;
-  if(sameSq(rgPend.mv.from, [r, c])){ rgRotas.clear(); rgPend = null; return render(); }
+  if(sameSq(rgPend.mv.from, [r, c])){ rgRotas.clear(); if(rgPend.ardio && window.RGX){ rgEpoca++; window.RGX.corta(); } rgPend = null; return render(); }
   const k = r + "," + c, p = rgPend;
   if(!p.furia){
     if(!p.opciones.includes(k)) return;
@@ -16965,8 +16993,8 @@ function rgTocar(r, c){
 function rgCerrar(pagos, piedra){
   const { mv, volo } = rgPend;
   const hecho = Object.assign({}, mv, { pagos, piedra: piedra || undefined, rgListo:true });
-  const aEstatua = !!rgPend.pos.board.rg.p[mv.to.join()];
-  rgTragar(pagos, () => { rgPend = null; slideSkipFly = !!volo; rgYaSono = !!volo || aEstatua; commitMove(hecho); slideSkipFly = false; });
+  const aEstatua = !!rgPend.pos.board.rg.p[mv.to.join()], ardio = !!rgPend.ardio;
+  rgTragar(pagos, () => { rgPend = null; slideSkipFly = !!volo; rgYaSono = !!volo || aEstatua; rgYaArdio = rgSigue = ardio; commitMove(hecho); slideSkipFly = false; });
 }
 
 function commitMove(mv, cargada){

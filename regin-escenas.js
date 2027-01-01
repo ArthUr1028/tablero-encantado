@@ -534,7 +534,7 @@ function estatua(fig,lado){
 function profana(celda,figura,espera){
   limpiar();
   const M=boardEl.getBoundingClientRect(), C=celda.getBoundingClientRect(), L=C.width, dpr=Math.min(2,devicePixelRatio||1), quieto=rbQuieto();
-  const mesa=capa(M), fc=document.createElement("canvas"), cc=document.createElement("canvas"); mesa.append(fc,cc);
+  const mesa=capa(M), fc=document.createElement("canvas"), cc=document.createElement("canvas"); mesa.append(fc,cc); mesa.className="libre";   // el fuego no estorba: se puede elegir mientras arde
   const fin=()=>limpiar();
   const caja=(el,w,h,izq,arr)=>{ el.style.cssText="position:absolute;pointer-events:none;left:"+izq+"px;top:"+arr+"px;width:"+w+"px;height:"+h+"px"; el.width=w*dpr; el.height=h*dpr; };
   const ex=C.left-M.left+L/2, ey=C.top-M.top+L/2;
