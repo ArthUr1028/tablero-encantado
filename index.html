@@ -15309,7 +15309,9 @@ function render(){
   const vuelo = vigil && sfxAnim && ggVuelo ? Math.max(0, ggVuelo.fin - Date.now() - 900) : 0;   // en la Vigilia todo espera a que la piedra se pose
   const tarda = vuelo || (sfxAnim ? llegada : 0);   // 2.643
   const mateMarco = rubble && mateSq && !vis && (oc === "checkmate" || vigil) ? { ri:rows.indexOf(mateSq[0]), ci:cols.indexOf(mateSq[1]) } : null;
-  if(rubble && mateSq && !vis && (vigil || (oc === "checkmate" && reyAcorralado(pos)))){
+  const remate = mateSq && !vis ? rgRemate(pos) : null;
+  const ascendio = remate && rgAscension(pos, lastMv);   // el mate desde el Vé tiene su propia escena
+  if(rubble && mateSq && !vis && !remate && (vigil || (oc === "checkmate" && reyAcorralado(pos)))){
     const parte = () => { try{ const rc = boardEl.querySelector(".cell.mate-king"); reyAgrietado(rc && rc.querySelector(":scope > .piece"), sfxAnim); if(rc && rc.querySelector(".rey-roto")) rc.classList.remove("check"); }catch(e){ console.error(e); } };
     if(tarda){ const linea = L(), cur = linea.cursor; setTimeout(() => { if(L() === linea && linea.cursor === cur) parte(); }, tarda); }
     else parte();
@@ -15317,7 +15319,7 @@ function render(){
   try{ MARCO.update(rubble ? { rows, cols, mate:mateMarco, anim:sfxAnim } : null); }catch(e){ console.error(e); }
   if(sfxAnim && mateSq && !vis){
     const rgSube = rgAscension(pos, lastMv); if(rgSube) rgAsciende(rgSube, tarda);
-    try{ MATE.start(pos, liveGame ? liveGame.myColor : finView ? finView.color : vsMachine ? machineHumanColor : null, (mateMarco ? 1000 : 0) + tarda + (rgSube && !LITE.isOn() && !rbQuieto() ? 5600 : 0)); }catch(e){ console.error(e); }
+    try{ MATE.start(pos, liveGame ? liveGame.myColor : finView ? finView.color : vsMachine ? machineHumanColor : null, (mateMarco ? 1000 : 0) + tarda + (rgSube && !LITE.isOn() && !rbQuieto() ? 5600 : 0) + (remate && !rgSube ? 2900 + (lastMv.piedra ? 4800 : 0) : 0)); }catch(e){ console.error(e); }
   } else if(MATE.active() && !mateSq) MATE.end(true);
   // en la niebla el espadazo no espera: su retraso delataría cuánto avanzó la pieza
   try{ sfxOnRender(lastMv && (tarda || golpe) ? Object.assign({}, lastMv, { espera: tarda / 1000, golpe: vis ? 0 : golpe / 1000 }) : lastMv || darkStepMv(), oc, sfxAnim); }catch(e){}
@@ -15337,6 +15339,7 @@ function render(){
     if(pos.board.rg) rgEstatuaPon();
     if(pos.board.rg) rgEscenas().catch(() => {});
     rgMarcas();
+    if(remate && !ascendio) rgRematePinta(pos, remate, sfxAnim, Math.max(tarda, rgTarda) + 1200);
   }
   renderNameplates();
   renderGraveyards();
@@ -16856,6 +16859,61 @@ function rgAsciende(q, tarda){
     const fig = await rgFigura3D(q[1], q[0], 4);
     setTimeout(() => { const ve = rgCelDe("4,4"); if(epoca === rgEpoca && ve) X.asciende(ve, fig, () => rgOculta("4,4", true)); }, tarda);
   }).catch(e => console.error(e));
+}
+/* un rey de piedra sin defensa no se queda mirando: quien le da jaque se lanza sobre él y lo hace añicos */
+const rgRematados = new WeakMap();   // posición → { t0, roto }
+function rgRemate(pos){
+  if(!pos.board.rg || outcome(pos) !== "checkmate" || LITE.isOn() || rbQuieto()) return null;
+  const pierde = pos.turn, B = pos.board;
+  let rey = null;
+  for(let r = 0; r < 9; r++) for(let c = 0; c < 9; c++) if(B[r][c] === pierde + "k") rey = [r, c];
+  if(!rey || !B.rg.p[rey.join()]) return null;
+  const st = rgSt(pos), mias = [];
+  for(let r = 0; r < 9; r++) for(let c = 0; c < 9; c++) if(B[r][c] && B[r][c][0] !== pierde) mias.push([r, c]);
+  const ataca = x => {   // las demás se vuelven piedra: estorban pero no atacan; así se sabe quién da el jaque
+    const p = Object.assign({}, st.piedra); mias.forEach(m => { if(m !== x) p[m.join()] = 1; });
+    return RG.enJaque(Object.assign({}, st, { piedra:p }), pierde);
+  };
+  const ult = L().moves[L().cursor - 1];
+  const verdugos = mias.filter(m => !st.piedra[m.join()] && B[m[0]][m[1]][1] !== "k" && ataca(m));
+  const de = verdugos.find(m => ult && ult.to && sameSq(m, ult.to)) || verdugos[0];
+  return de ? { de, rey, ult } : null;
+}
+const rgSalir = cel => { cel.style.overflow = "visible"; cel.style.zIndex = 6; };   // la casilla recorta lo que sale de ella
+/* deja el tablero como quedó: sin rey, y su verdugo en su casilla */
+function rgRemateFinal(R){
+  const a = rgCelDe(R.de.join()), b = rgCelDe(R.rey.join()), f = a && a.querySelector(":scope > .piece"), k = b && b.querySelector(":scope > .piece");
+  if(!f || !b) return;
+  const A = a.getBoundingClientRect(), Z = b.getBoundingClientRect();
+  if(k) k.style.visibility = "hidden";
+  b.classList.remove("check", "rg-piedra");
+  rgSalir(a); f.style.zIndex = 6; f.style.translate = ((Z.left - A.left) / f.offsetWidth * 100) + "% " + ((Z.top - A.top) / f.offsetHeight * 100) + "%";
+}
+function rgRematePinta(pos, R, animar, tarda){
+  let e = rgRematados.get(pos);
+  if(!animar){ if(!e || e.roto) rgRemateFinal(R); return; }
+  e = { roto:false }; rgRematados.set(pos, e);
+  const linea = L(), cur = linea.cursor, sigue = () => L() === linea && linea.cursor === cur && rgRematados.get(pos) === e;
+  setTimeout(() => {
+    if(!sigue()) return;
+    const a = rgCelDe(R.de.join()), b = rgCelDe(R.rey.join()), f = a && a.querySelector(":scope > .piece");
+    const golpea = () => {
+      if(!sigue()) return;
+      e.roto = true; rgRemateFinal(R);
+      try{
+        const { rows, cols } = displayOrder(9);
+        spawnShatter(rubbleFrags({ from:R.de, to:R.rey, capture:pos.turn + "k" }, capturedMoves().length + 1, 9), rows, cols);
+        spawnCrumble(rows.indexOf(R.rey[0]), cols.indexOf(R.rey[1]), 9, pos.turn + "k", 2.4, null, { x:cols.indexOf(R.rey[1]) - cols.indexOf(R.de[1]), y:rows.indexOf(R.rey[0]) - rows.indexOf(R.de[0]) });
+        boardQuake(0);
+        SFX.move({ piece:pos.board[R.de[0]][R.de[1]][1], variant:"regin", capture:pos.turn + "k" }, null);
+        rgEscenas().then(X => X.estalla()).catch(() => {});
+      }catch(x){ console.error(x); }
+    };
+    if(!f || !b || !f.animate) return golpea();
+    const A = a.getBoundingClientRect(), Z = b.getBoundingClientRect(), dx = Z.left - A.left, dy = Z.top - A.top;
+    rgSalir(a); f.style.zIndex = 6;
+    f.animate([{ translate:"0px 0px", scale:1, offset:0, easing:"ease-out" }, { translate:(-dx * .08) + "px " + (-dy * .08 - Z.width * .5) + "px", scale:1.35, offset:.45, easing:"cubic-bezier(.6,0,1,.6)" }, { translate:dx + "px " + dy + "px", scale:1, offset:1 }], { duration:820 }).onfinish = golpea;
+  }, tarda);
 }
 /* el cuervo (alfil) grazna y Fenrir (torre) gruñe al avanzar; sustituyen al paso de siempre */
 function rgFiera(tipo){ if((tipo !== "b" && tipo !== "r") || !window.RGX || !LITE.sonido() || !SFX.isOn()) return false; window.RGX.fiera(tipo); return true; }
