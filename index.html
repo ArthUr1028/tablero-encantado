@@ -16749,7 +16749,7 @@ function rgRitual(pos, t, espera, otra){
     rgMesaEl.style.cssText = "left:" + (caja.left + scrollX) + "px;top:" + (caja.top + scrollY) + "px;width:" + caja.width + "px;height:" + caja.height + "px";
     rgMesaEl.hidden = false; rgVelo();
     rgEscena(rgMesaEl.children[2], pos, t, true, 0);
-    const l = rgLeyenda(t); rgMesaEl.children[3].innerHTML = '<p class="oro">' + l.exigen + '</p><p class="rojo">' + l.tributo + '</p>';
+    const l = rgLeyenda(t, pos); rgMesaEl.children[3].innerHTML = '<p class="oro">' + l.exigen + '</p><p class="rojo">' + l.tributo + '</p>';
   });
   luego(espera + 7100, () => { document.getElementById("rg-bar").style.visibility = ""; rgMarcas(); });
   luego(espera + 8900, rgRitoFin);
@@ -16790,9 +16790,19 @@ function rgMarcas(sinHumo){
 
 const RG_UNO = { p:"un peón", n:"un caballo", b:"un alfil", r:"una torre", q:"tu reina", k:"tu rey", g:"tu Gyðja" };
 const RG_TUYO = { p:"tu peón", n:"tu caballo", b:"tu alfil", r:"tu torre", q:"tu reina", k:"tu rey", g:"tu Gyðja" };
-function rgLeyenda(t){
-  const a = RG_UNO[t.oro[0]], b = RG_UNO[t.oro[1]];
-  return { exigen:"Moverás " + (a === b ? a : a + " o " + b) + (t.rojo ? "," : "."), tributo:t.rojo ? "o " + RG_TUYO[t.rojo] + " la pagará." : "" };
+/* La voz de las piedras: [lo que exigen, si hay tributo, lo que cuesta desobedecer]. Se turnan con la jugada: nunca sale la misma dos veces seguidas,
+   y al repetir las piedras (toque en el Vé) se lee la misma frase. «a» = lo que hay que mover; «y» = la pieza del tributo. */
+const RG_FRASES = [
+  [a => "Moverás " + a, ",", y => "o " + y + " la pagará."],
+  [a => "Los dioses piden " + a, ".", y => "Niégate, y " + y + " será piedra."],
+  [a => "Hoy marcha " + a, ".", y => "Si no, " + y + " quedará de piedra."],
+  [a => "Las runas nombran " + a, ".", y => "Desafíalas y " + y + " lo sufrirá."],
+  [a => "Elige " + a, ",", y => "o " + y + " se hará roca."],
+  [a => "Es la hora de " + a, ".", y => "Desobedece y " + y + " pagará."]
+];
+function rgLeyenda(t, pos){
+  const a = RG_UNO[t.oro[0]], b = RG_UNO[t.oro[1]], [pide, union, cobra] = RG_FRASES[(pos.board.rg.seed + pos.board.rg.n) % RG_FRASES.length];
+  return { exigen:pide(a === b ? a : a + " o " + b) + (t.rojo ? union : "."), tributo:t.rojo ? cobra(RG_TUYO[t.rojo]) : "" };
 }
 function rgBarra(pos, t, oc){
   const bar = document.getElementById("rg-bar");
@@ -16800,7 +16810,7 @@ function rgBarra(pos, t, oc){
   if(rgPend && rgPend.furia){ if(rgPend.duda) aviso = "¿Qué hará " + rgEl(rgPieza(pos.board, rgPend.duda)) + " de " + rgSq(pos.board, rgCas(rgPend.duda)) + "?"; }
   else if(rgPend){ if(rgPend.tipo !== "piedra") aviso = (rgPend.tipo === "pecado" ? "Pecado imperdonable: " : "El Vé exige su precio: ") + "toca la pieza que entregas."; }
   else if(t && t.oro){
-    if(LITE.isOn() || rbQuieto()){ const l = rgLeyenda(t); aviso = l.exigen + (l.tributo ? " " + l.tributo : ""); }   // sin ceremonia, la leyenda va aquí
+    if(LITE.isOn() || rbQuieto()){ const l = rgLeyenda(t, pos); aviso = l.exigen + (l.tributo ? " " + l.tributo : ""); }   // sin ceremonia, la leyenda va aquí
     else if(pos.board[4][4] === pos.turn + "g") aviso = "Saca a tu Gyðja del Vé o entrega una pieza.";
   }
   bar.hidden = !aviso;
