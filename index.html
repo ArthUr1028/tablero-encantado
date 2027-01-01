@@ -16697,10 +16697,34 @@ function rgFigura(tipo, color, c){   // la figura en un lienzo, mirando hacia el
   g.lineWidth = 2.4; g.strokeStyle = color === "w" ? "#6b5a34" : "#c9b189"; g.stroke(p); g.fillStyle = color === "w" ? "#f1ead9" : "#26211d"; g.fill(p, "evenodd");
   return cv;
 }
+/* La misma pieza que se ve en el tablero (relieve, color, tamaño y sombra), en un lienzo: así ninguna escena la «aplana» al empezar.
+   «caja» = qué representa el lienzo: la casilla entera (escenas) o solo el hueco de la pieza (estatua quieta). */
+async function rgFigura3D(tipo, color, c, caja){
+  const plana = rgFigura(tipo, color, c);
+  try{
+    const ref = boardEl.querySelector(".cell > .piece." + color + " > svg"); if(!ref) return plana;
+    const pz = ref.parentNode, B = (caja === "pieza" ? pz : pz.parentNode).getBoundingClientRect(), R = ref.getBoundingClientRect();
+    const w = R.width, h = R.height; if(!w || !B.width) return plana;
+    const tinta = getComputedStyle(pz).color, filo = getComputedStyle(ref).getPropertyValue("--piece-edge").trim() || tinta;
+    const filtro = document.body.classList.contains("relieve") && document.getElementById(color === "w" ? "relieve-pieza-clara" : "relieve-pieza");
+    const espejo = "nbrqg".includes(tipo) && displayOrder(9).cols.indexOf(c) < 4.5;
+    const d = document.querySelector("#" + RG_FIG[tipo] + " path").getAttribute("d");
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + (w * 4) + '" height="' + (h * 4) + '" viewBox="0 0 ' + w + " " + h + '">'
+      + (filtro ? "<defs>" + new XMLSerializer().serializeToString(filtro) + "</defs>" : "")
+      + "<g" + (filtro ? ' filter="url(#' + filtro.id + ')"' : "") + '><g transform="' + (espejo ? "translate(" + w + ",0) scale(-1,1) " : "") + "scale(" + (w / 100) + "," + (h / 100) + ')">'
+      + '<path fill="' + tinta + '" fill-rule="evenodd" stroke="' + filo + '" stroke-width="1.2" paint-order="stroke" d="' + d + '"/></g></g></svg>';
+    const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); await img.decode();
+    const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+    const g = cv.getContext("2d"), sx = 256 / B.width, sy = 256 / B.height;
+    g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 2.5 * sx; g.shadowOffsetY = 1.2 * sy;
+    g.drawImage(img, (R.left - B.left) * sx, (R.top - B.top) * sy, w * sx, h * sy);
+    return cv;
+  }catch(e){ console.error(e); return plana; }
+}
 const rgCelDe = k => { const [r, c] = rgCas(k); return boardEl.querySelector(':scope > .cell[data-r="' + r + '"][data-c="' + c + '"]'); };
 function rgProfana(pieza){
   if(LITE.isOn() || rbQuieto()) return;
-  rgEscenas().then(X => { const cel = rgCelDe("4,4"); if(cel) X.profana(cel, rgFigura(pieza[1], pieza[0], 4), 650); }).catch(e => console.error(e));
+  rgEscenas().then(async X => { const fig = await rgFigura3D(pieza[1], pieza[0], 4), cel = rgCelDe("4,4"); if(cel) X.profana(cel, fig, 650); }).catch(e => console.error(e));
 }
 /* cayó la Gyðja: se rompe como todas las piezas, hablan los dioses y después se elige el tributo */
 function rgIra(pos, mv){
@@ -16719,7 +16743,7 @@ function rgTragar(pagos, fin){
   const pos = rgPend.pos, k = pagos[0], cel = rgCelDe(k), q = rgPend && RG.aplicar(rgSt(pos), rgMot(rgPend.mv)).b[rgCas(k)[0]][rgCas(k)[1]];
   if(!cel || !q) return fin();
   rgXocupado = true; rgMarcaDe = null; rgMarcas(true);
-  rgEscenas().then(X => X.tragar(cel, rgFigura(q[1], q[0], rgCas(k)[1]), huella => { rgXocupado = false; if(huella) rgHuellas.push({ ply:capturedMoves().length, lienzo:huella }); fin(); }))
+  rgEscenas().then(async X => X.tragar(cel, await rgFigura3D(q[1], q[0], rgCas(k)[1]), huella => { rgXocupado = false; if(huella) rgHuellas.push({ ply:capturedMoves().length, lienzo:huella }); fin(); }))
     .catch(e => { console.error(e); rgXocupado = false; fin(); });
 }
 /* ---------- la piedra: transformación, estatua, estallido y despertar ---------- */
@@ -16731,7 +16755,7 @@ function rgEstatuaPon(){   // las petrificadas que están a la vista visten su e
     const [r, c] = rgCas(k), cel = rgCelDe(k), p = cel && cel.querySelector(":scope > .piece"), q = B[r][c]; if(!p || !q) return;
     const clave = rgClaveFig(q, c), url = rgEstatuas.get(clave);
     if(url){ p.classList.add("rg-estatua"); p.style.backgroundImage = "url(" + url + ")"; return; }
-    if(url === undefined){ rgEstatuas.set(clave, ""); rgEscenas().then(X => X.estatua(rgFigura(q[1], q[0], c), 64)).then(u => { if(u){ rgEstatuas.set(clave, u); rgEstatuaPon(); } else rgEstatuas.delete(clave); }).catch(() => rgEstatuas.delete(clave)); }
+    if(url === undefined){ rgEstatuas.set(clave, ""); rgEscenas().then(async X => X.estatua(await rgFigura3D(q[1], q[0], c, "pieza"), 64)).then(u => { if(u){ rgEstatuas.set(clave, u); rgEstatuaPon(); } else rgEstatuas.delete(clave); }).catch(() => rgEstatuas.delete(clave)); }
   });
 }
 function rgOculta(k, si){
@@ -16747,7 +16771,7 @@ function rgPiedraEscenas(pos, lastMv, animar){
   const antes = prev.board.rg.p, ahora = pos.board.rg.p;
   const escena = (k, q, tipo, tarda) => {
     rgOculta(k, true);
-    setTimeout(() => rgEscenas().then(X => { const cel = rgCelDe(k); if(!cel) return rgOculta(k, false); X[tipo](cel, rgFigura(q[1], q[0], rgCas(k)[1]), () => rgOculta(k, false)); }).catch(() => rgOculta(k, false)), tarda);
+    setTimeout(() => rgEscenas().then(async X => { const fig = await rgFigura3D(q[1], q[0], rgCas(k)[1]), cel = rgCelDe(k); if(!cel) return rgOculta(k, false); X[tipo](cel, fig, () => rgOculta(k, false)); }).catch(() => rgOculta(k, false)), tarda);
   };
   let espera = 0;
   if(antes[lastMv.to.join()]){ setTimeout(() => rgEscenas().then(X => X.estalla()).catch(() => {}), 250); }
