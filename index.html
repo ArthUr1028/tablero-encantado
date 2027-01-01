@@ -8861,7 +8861,7 @@ function rgApply(s, mv){
   const n = cloneState(s), st = rgSt(s), m = rgMot(mv), me = s.turn;
   const tras = RG.aplicar(st, m);
   if(tras.caida) mv.caida = tras.caida;
-  if(RG.pierde(st, m)){ n.board = cloneBoard(s.board); n.board[mv.to[0]][mv.to[1]] = n.board[mv.from[0]][mv.from[1]]; n.board[mv.from[0]][mv.from[1]] = ""; n.board.rg.x = me; return n; }
+  if(RG.pierde(st, m)){ n.board = cloneBoard(s.board); n.board[mv.to[0]][mv.to[1]] = n.board[mv.from[0]][mv.from[1]]; n.board[mv.from[0]][mv.from[1]] = ""; const k = RG.rey({ b:n.board }, me); if(k) n.board[k[0]][k[1]] = ""; n.board.rg.x = me; return n; }   // a su rey se lo tragó la tierra
   const maldicion = RG.capturaRey(st, m) && RG.maldito(st, rgTirada(s), m);
   const r = RG.cerrar(st, m, mv.piedra, mv.pagos || [], maldicion);
   r.b.rg = { seed:s.board.rg.seed, n:r.n, p:r.piedra };
@@ -14861,7 +14861,7 @@ function render(){
   if((oc === "check" || oc === "checkmate") && inCheck(pos, pos.turn)) checkSq = kingPos(pos.board, pos.turn);
   // 2.400: casilla donde acaba la partida: la del rey vencido o, si ya no está (explotó o lo capturaron), la de la última jugada
   const vigil = oc === "vigilia" && !!pos.board.gg;   // 2.505: la Vigilia también cierra con rey partido y escena
-  const mateSq = oc === "checkmate" ? (kingPos(pos.board, pos.turn) || (lastMv && lastMv.to) || null) : vigil ? kingPos(pos.board, pos.turn === "w" ? "b" : "w") : null;
+  const mateSq = oc === "checkmate" && !(pos.board.rg && pos.board.rg.x) ? (kingPos(pos.board, pos.turn) || (lastMv && lastMv.to) || null) : vigil ? kingPos(pos.board, pos.turn === "w" ? "b" : "w") : null;
   const fogV = fogViewer(pos, oc), vis = fogV ? fogVisible(pos, fogV) : null;   // 2.103: null = sin niebla
   const seen = (r, c) => !vis || vis.has(r + "," + c);
 
@@ -15411,7 +15411,8 @@ function renderStatus(pos, oc){
   if(oc === "nokings"){ txt = "Coloca ambos reyes para jugar"; statusEl.classList.add("draw"); }
   else if(oc === "checkmate"){
     const why = isShat(pos.board) ? shatReason(pos) : "mate";
-    if(pos.board.dark || pos.board.gg || ((pos.board.cv || pos.board.rg) && !kingPos(pos.board, pos.turn))) txt = "¡Rey capturado! Ganan " + winner;   // 2.103
+    if(pos.board.rg && pos.board.rg.x) txt = "Sentencia de los dioses — ganan " + winner;
+    else if(pos.board.dark || pos.board.gg || ((pos.board.cv || pos.board.rg) && !kingPos(pos.board, pos.turn))) txt = "¡Rey capturado! Ganan " + winner;   // 2.103
     else txt = why === "ahogado" ? "Rey ahogado — en el shatranj pierde quien no puede mover: ganan " + winner
         : why === "reysolo" ? "Rey solo — ganan " + winner
         : "Jaque mate — ganan " + winner;
@@ -16941,8 +16942,8 @@ function rgJuegaElla(pos, mv, r){
   const espera = () => { if(epoca !== rgEpoca || !rgPend) return; if(rgXocupado) return setTimeout(espera, 400); cierra(); };
   setTimeout(espera, cae ? 2500 : 1400);
 }
-/* regicidio maldito (de quien sea): el rey cae, los dioses dictan sentencia y la tierra se traga al rey del regicida */
-function rgRegicidio(pos, mv){
+/* sentencia de muerte (regicidio maldito, o profanación sin tributo): cae la víctima, los dioses hablan y la tierra se traga al rey del culpable */
+function rgRegicidio(pos, mv, texto){
   const hecho = Object.assign({}, mv, { pagos:[], rgListo:true });
   rgPend = { pos, mv, t:rgTirada(pos), pagos:[], opciones:[], tipo:"ella" }; selected = null;
   const p = rgPend;
@@ -16968,7 +16969,7 @@ function rgRegicidio(pos, mv){
           if(huella) rgHuellas.push({ ply:capturedMoves().length, lienzo:huella });
           cierra(true);
         });
-      }, "<p>Diste muerte a un rey contra la voluntad de las runas.</p><p>Los dioses dictan sentencia: tu rey muere con él.</p>");
+      }, texto || "<p>Diste muerte a un rey contra la voluntad de las runas.</p><p>Los dioses dictan sentencia: tu rey muere con él.</p>");
     }).catch(e => { console.error(e); if(vigente()) cierra(true); });
   }, 1250);
 }
@@ -17084,9 +17085,9 @@ function rgBarra(pos, t, oc){
 function rgCobrar(pos, mv){
   const t = rgTirada(pos), st = rgSt(pos), m = rgMot(mv);
   if(RG.maldito(st, t, m)){ rgRegicidio(pos, mv); return true; }
-  if(RG.pierde(st, m)){
-    if(confirm("Matarla sin nada que entregar es perder la partida. ¿Seguro?")) return false;
-    selected = null; render(); return true;
+  if(RG.pierde(st, m)){   // profanación sin tributo: no se pregunta, se sentencia
+    rgRegicidio(pos, mv, "<p>Diste muerte a la Gyðja sin tener sangre que ofrecer a cambio.</p><p>Los dioses dictan sentencia: tu rey muere y tu reino cae.</p>");
+    return true;
   }
   rgPend = { pos, mv, t, pagos:[] }; selected = null;
   const cae = !!(mv.capture && mv.capture[1] === "g");
@@ -22481,6 +22482,7 @@ function jaqueVoz(variant, turn, personal){
 function announceCheckOrMate(oc, perspective){
   try{ if(oc === "normal" && alNuevaAmenaza()) oc = "check"; }catch(e){}   // 2.542
   if(oc !== "check" && oc !== "checkmate") return;
+  if(liveState().board.rg && liveState().board.rg.x) return;   // Regin: la sentencia de los dioses ya lo dijo
   const turn = liveState().turn; // lado que queda en jaque/mate tras la jugada
   if(oc === "checkmate"){
     if(MATE.active()) return;   // 2.397: el letrero de la escena ya lo anuncia
