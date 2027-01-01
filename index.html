@@ -16799,7 +16799,7 @@ const RG_FRASES = [
   [a => "Hoy, " + a, ".", y => "Si dudas, " + y + " es roca."],
   [a => "Las runas: " + a, ".", y => "Rétalas y " + y + " calla."],
   [a => rgAlza(a), ",", y => "o " + y + ", de piedra."],
-  [a => "Mueve " + a, ".", y => "O llora a " + y + "."]
+  [a => "Mueve " + a, ".", y => rgAlza(y) + " está en juego."]
 ];
 function rgLeyenda(t, pos){
   const a = RG_UNO[t.oro[0]], b = RG_UNO[t.oro[1]], [pide, union, cobra] = RG_FRASES[(pos.board.rg.seed + pos.board.rg.n) % RG_FRASES.length];
