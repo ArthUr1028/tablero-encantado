@@ -6260,6 +6260,7 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
               <option value="batalla">La Batalla</option>
               <option value="clan">El Clan</option>
               <option value="atomic">Atomic: las reglas</option>
+              <option value="regin">Regin: las reglas</option>
             </optgroup>
             <optgroup label="Estudio y análisis">
               <option value="analizar">Analizar (El Oraculum y El Judicium)</option>
@@ -18113,7 +18114,9 @@ const VARIANT_INFO = {
   regin: { art:"dama1475", pos:"50% 12%", hof:"dama1475", rules:[
     "9×9. Las dos runas de oro dicen qué piezas puedes mover sin castigo.",
     "Si mueves otra, eliges una pieza del tipo de la runa roja: queda de piedra dos turnos.",
-    "La Gyðja (Ð) mueve hasta dos casillas; no mata ni da jaque. Matarla exige entregar una pieza (ni peón, ni rey, ni tu Gyðja).",
+    "El jaque se anuncia pero no obliga: el rey puede ser capturado. El jaque mate gana al instante.",
+    "Capturar al rey obedeciendo las runas gana. Desobedeciendo es regicidio maldito: caen ambos reyes y hay tablas.",
+    "La Gyðja (Ð) mueve hasta dos casillas; no mata ni da jaque. Matarla exige entregar un caballo, alfil, torre o dama; si no tienes, pierdes.",
     "El Vé (centro) mata a quien se detiene en él, salvo que dé mate. El rey nunca lo pisa.",
     "La Gyðja puede entrar al Vé, pero quedarse más de un turno cuesta una pieza.",
     "Toca el Vé para releer las piedras.",
@@ -31454,6 +31457,17 @@ syncBoardMetrics();
       x:"Aquí se prepara cada batalla: modo, campo, adversario y reloj. Para verla paso a paso, abre la guía de La Batalla.",
       panel:"panel-variant", sel:function(){ return [$("mode-play"), $("mode-free")]; } }
   ];
+  var KRG = "tablero-encantado.tutorial-regin.v1";
+  var REGIN_GUIA = [
+    { t:"Regin: la voluntad de los dioses", x:"Aquí las runas hablan antes de cada jugada. Puedes obedecerlas o desafiarlas, pero todo desafío se paga. Te lo cuento en siete pasos." },
+    { t:"1 · Elige Regin", x:"Abre la lista de variantes y escógelo. Se juega en un campo de 9×9, con una pieza nueva a cada lado: la Gyðja.", panel:"panel-variant", sel:porId("var-pick") },
+    { t:"2 · Las runas", x:"Las dos runas de oro señalan las piezas que puedes mover sin castigo. La roja señala quién pagará si las desobedeces. En la primera jugada de cada bando, las runas callan.", panel:"panel-partida", sel:porId("board") },
+    { t:"3 · La piedra", x:"Puedes mover otra pieza. A cambio, una pieza del tipo de la runa roja queda de piedra durante dos turnos tuyos: no mueve ni ataca, aunque sigue estorbando. Si hay varias, tú eliges cuál. Si no hay runa roja, no hay castigo." },
+    { t:"4 · El rey puede caer", x:"El jaque se anuncia, pero no te obliga a nada: un rey desprotegido se captura, y uno de piedra no puede huir. El jaque mate sigue ganando al instante." },
+    { t:"5 · Regicidio maldito", x:"Captura al rey obedeciendo a las runas y vences. Hazlo desobedeciendo y los dioses tomarán también el tuyo: tablas." },
+    { t:"6 · La Gyðja", x:"Mueve hasta dos casillas; no mata, no salta ni da jaque. Quien la mata debe entregar en sangre un caballo, alfil, torre o dama. Si no tiene a quién entregar, pierde. Y si la mató desobedeciendo, hay muerte y piedra a la vez." },
+    { t:"7 · El Vé", x:"La casilla del centro es sagrada: quien se detiene en ella muere, salvo que con ello dé jaque mate, y el rey nunca la pisa. Solo la Gyðja puede habitarla, pero cada turno que se quede te costará una pieza. Que los dioses te miren bien." }
+  ];
   var KAT = "tablero-encantado.tutorial-atomic.v1";
   var ATOMIC = [
     { t:"Atomic: la guerra relámpago", x:"Aquí cada captura es una explosión. Las partidas son cortas y brutales: te cuento las reglas en cinco toques." },
@@ -31577,7 +31591,7 @@ syncBoardMetrics();
         return enMarcha ? "Así se prepara una batalla. La tuya espera mientras hablo y seguirá cuando cierres. Tus ajustes viven en La Armería, junto con las demás guías."
                         : "Cuando quieras librar tu batalla, pulsa «Iniciar». Tus ajustes viven en La Armería, junto con las demás guías."; } }
   ];
-  var GUIAS = { bienvenida:{ k:KBV, vivo:true, pasos:function(){ return BIENVENIDA; } }, repaso:{ k:KBV, vivo:true, pasos:function(){ return REPASO; } }, atomic:{ k:KAT, pasos:function(){ return ATOMIC; } }, inicio:{ k:K, pasos:function(){ return INICIO; } }, clan:{ k:KC, pasos:pasosClan }, batalla:{ k:KB, pasos:pasosBatalla }, armeria:{ k:KA, pasos:function(){ return ARMERIA; } }, analizar:{ k:KAN, pasos:function(){ return ANALIZAR; } }, grimorio:{ k:KG, pasos:function(){ return GRIMORIO; } }, scriptorium:{ k:KS, pasos:function(){ return SCRIPTORIUM; } }, mandatum:{ k:KM, pasos:function(){ return MANDATUM; } }, sanctuarium:{ k:KH, pasos:function(){ return SANCTUARIUM; } } };
+  var GUIAS = { bienvenida:{ k:KBV, vivo:true, pasos:function(){ return BIENVENIDA; } }, repaso:{ k:KBV, vivo:true, pasos:function(){ return REPASO; } }, atomic:{ k:KAT, pasos:function(){ return ATOMIC; } }, regin:{ k:KRG, pasos:function(){ return REGIN_GUIA; } }, inicio:{ k:K, pasos:function(){ return INICIO; } }, clan:{ k:KC, pasos:pasosClan }, batalla:{ k:KB, pasos:pasosBatalla }, armeria:{ k:KA, pasos:function(){ return ARMERIA; } }, analizar:{ k:KAN, pasos:function(){ return ANALIZAR; } }, grimorio:{ k:KG, pasos:function(){ return GRIMORIO; } }, scriptorium:{ k:KS, pasos:function(){ return SCRIPTORIUM; } }, mandatum:{ k:KM, pasos:function(){ return MANDATUM; } }, sanctuarium:{ k:KH, pasos:function(){ return SANCTUARIUM; } } };
   var PASOS = INICIO, guia = "inicio";
   var i = 0, activo = false, tm = 0, tmPos = 0, prevFoco = null, objetivo = null, raf = 0;
   var ro = null, abiertos = [];
