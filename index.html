@@ -8863,8 +8863,6 @@ function rgApply(s, mv){
   if(tras.caida) mv.caida = tras.caida;
   if(RG.pierde(st, m)){ n.board = cloneBoard(s.board); n.board[mv.to[0]][mv.to[1]] = n.board[mv.from[0]][mv.from[1]]; n.board[mv.from[0]][mv.from[1]] = ""; n.board.rg.x = me; return n; }
   const maldicion = RG.capturaRey(st, m) && RG.maldito(st, rgTirada(s), m);
-  if(maldicion) mv.regicidio = RG.rey(st, me);   // dónde estaba el rey que se llevan los dioses
-  if(maldicion && sameSq(mv.regicidio, mv.from)) mv.regicidio = mv.to;
   const r = RG.cerrar(st, m, mv.piedra, mv.pagos || [], maldicion);
   r.b.rg = { seed:s.board.rg.seed, n:r.n, p:r.piedra };
   n.board = r.b; n.turn = r.turno; n.castle = r.enroque; n.ep = r.ep;
@@ -16460,10 +16458,6 @@ function rgCelda(cell, pos, vista, t, r, c, lastMv, anim){
     if(rgYaArdio){ rgYaArdio = false; rgEsperaVe = Math.max(0, rgArdeHasta - performance.now()); }
     else { const q = lastMv.caida, de = lastMv.from; rgEsperaVe = 7400; setTimeout(() => rgProfana(q, de), 0); }
   }   // la que profana el Vé arde allí mismo
-  if(anim && lastMv && lastMv.regicidio && lastMv.regicidio[0] === r && lastMv.regicidio[1] === c && !LITE.isOn() && !rbQuieto()){
-    const q = (pos.turn === "w" ? "b" : "w") + "k";
-    setTimeout(() => { spawnCrumble(r, c, 9, q, 2.4, null, { x:0, y:-1 }); boardQuake(0); }, 1100);
-  }
   if(rgPend && rgPend.furia){
     if(k === rgPend.muerte) cell.classList.add("rg-marcaM");
     else if(k === rgPend.piedra) cell.classList.add("rg-marcaP");
@@ -16810,13 +16804,29 @@ function rgIra(pos, mv){
     .catch(e => { console.error(e); rgXocupado = false; rgMarcas(); });
 }
 /* la tierra se traga a cada tributo de sangre antes de cerrar la jugada */
-function rgTragar(pagos, fin){
+let rgPiedraHecha = null;   // la piedra que ya se representó junto al abismo no se repite al cerrar la jugada
+function rgTragar(pagos, fin, piedra){
   if(!pagos.length || LITE.isOn() || rbQuieto()) return fin();
   const pos = rgPend.pos, k = pagos[0], cel = rgCelDe(k), q = rgPend && RG.aplicar(rgSt(pos), rgMot(rgPend.mv)).b[rgCas(k)[0]][rgCas(k)[1]];
   if(!cel || !q) return fin();
   rgXocupado = true; rgMarcaDe = null; rgMarcas(true);
-  rgEscenas().then(async X => X.tragar(cel, await rgFigura3D(q[1], q[0], rgCas(k)[1]), huella => { rgXocupado = false; if(huella) rgHuellas.push({ ply:capturedMoves().length, lienzo:huella }); fin(); }))
-    .catch(e => { console.error(e); rgXocupado = false; fin(); });
+  document.getElementById("rg-bar").hidden = true;   // ya no hay nada que elegir
+  const epoca = rgEpoca, cel2 = piedra && piedra !== k && rgCelDe(piedra);
+  const q2 = cel2 && RG.aplicar(rgSt(pos), rgMot(rgPend.mv)).b[rgCas(piedra)[0]][rgCas(piedra)[1]];
+  let traga, listo = Promise.resolve();
+  const abismo = new Promise(ok => { traga = ok; });
+  rgEscenas().then(async X => {
+    const fig = await rgFigura3D(q[1], q[0], rgCas(k)[1]);
+    if(q2){   // muerte y piedra a la vez
+      const c2 = rgCas(piedra)[1], fig2 = await rgFigura3D(q2[1], q2[0], c2), url = await X.estatua(await rgFigura3D(q2[1], q2[0], c2, "pieza"), 64);
+      if(url) rgEstatuas.set(rgClaveFig(q2, c2), url);
+      if(epoca === rgEpoca){ rgPiedraHecha = piedra; rgOculta(piedra, true); listo = new Promise(ok => X.piedra(cel2, fig2, ok, abismo)); }
+    }
+    X.tragar(cel, fig, huella => {
+      traga();
+      listo.then(() => { rgXocupado = false; if(huella) rgHuellas.push({ ply:capturedMoves().length, lienzo:huella }); if(q2) rgOculta(piedra, false); fin(); });
+    });
+  }).catch(e => { console.error(e); rgXocupado = false; if(q2) rgOculta(piedra, false); fin(); });
 }
 /* ---------- la piedra: transformación, estatua, estallido y despertar ---------- */
 const rgOcultas = new Set(), rgEstatuas = new Map(), rgPorPiedra = new Set();
@@ -16852,7 +16862,8 @@ function rgPiedraEscenas(pos, lastMv, animar, vuelo){
     const [r, c] = rgCas(k), q = pos.board[r][c];
     if(!ahora[k] && q && q === prev.board[r][c] && k !== lastMv.to.join()){ escena(k, q, "despierta", 200); espera = 4600; }
   });
-  if(lastMv.piedra && ahora[lastMv.piedra]){ const [r, c] = rgCas(lastMv.piedra), q = pos.board[r][c]; if(q){ const llega = (vuelo || 0) + 200; escena(lastMv.piedra, q, "piedra", llega); espera = llega + 4600; } }
+  const yaHecha = lastMv.piedra && lastMv.piedra === rgPiedraHecha; rgPiedraHecha = null;
+  if(!yaHecha && lastMv.piedra && ahora[lastMv.piedra]){ const [r, c] = rgCas(lastMv.piedra), q = pos.board[r][c]; if(q){ const llega = (vuelo || 0) + 200; escena(lastMv.piedra, q, "piedra", llega); espera = llega + 4600; } }
   return espera;
 }
 let rgUltima = null, rgEpoca = 0, rgPartida = null;
@@ -16919,6 +16930,7 @@ function rgMaquina(){
 /* sus sacrificios se ven igual que los tuyos: la pieza viaja, arde o caen los dioses, la tierra se traga el tributo y al final se cierra la jugada */
 function rgJuegaElla(pos, mv, r){
   const pagos = r.pagos || [], piedra = r.piedra || null;
+  if(RG.maldito(rgSt(pos), rgTirada(pos), rgMot(mv))) return rgRegicidio(pos, mv);
   if(!pagos.length){ commitMove(Object.assign({}, mv, { pagos, piedra:piedra || undefined, rgListo:true })); return; }
   rgPend = { pos, mv, t:rgTirada(pos), pagos:[], opciones:[], tipo:"ella" };
   const cae = !!(mv.capture && mv.capture[1] === "g"), calma = LITE.isOn() || rbQuieto();
@@ -16928,6 +16940,37 @@ function rgJuegaElla(pos, mv, r){
   if(calma) return cierra();
   const espera = () => { if(epoca !== rgEpoca || !rgPend) return; if(rgXocupado) return setTimeout(espera, 400); cierra(); };
   setTimeout(espera, cae ? 2500 : 1400);
+}
+/* regicidio maldito (de quien sea): el rey cae, los dioses dictan sentencia y la tierra se traga al rey del regicida */
+function rgRegicidio(pos, mv){
+  const hecho = Object.assign({}, mv, { pagos:[], rgListo:true });
+  rgPend = { pos, mv, t:rgTirada(pos), pagos:[], opciones:[], tipo:"ella" }; selected = null;
+  const p = rgPend;
+  if(LITE.isOn() || rbQuieto()){ rgPend = null; return commitMove(hecho); }
+  render(); rgVuela(); rgXocupado = true;
+  const epoca = rgEpoca, vigente = () => rgPend === p && epoca === rgEpoca;
+  const suelta = () => { rgXocupado = false; if(rgPend === p){ rgPend = null; render(); } };   // se miró otra jugada a media escena
+  const cierra = volo => { rgXocupado = false; rgPend = null; slideSkipFly = rgYaSono = volo; commitMove(hecho); slideSkipFly = false; };
+  setTimeout(() => {
+    if(!vigente()) return suelta();
+    const { rows, cols } = displayOrder(9), trozos = rubbleFrags(mv, capturedMoves().length, 9);
+    spawnShatter(trozos, rows, cols); if(trozos.length) rgRotas.add(trozos[0].seed);
+    boardQuake(0);
+    rgEscenas().then(X => {
+      if(!vigente()) return suelta();
+      X.ira(false, async () => {
+        if(!vigente()) return suelta();
+        const B = RG.aplicar(rgSt(pos), rgMot(mv)).b, k = RG.rey({ b:B }, pos.turn), cel = k && rgCelDe(k.join());
+        if(!cel) return cierra(true);
+        const fig = await rgFigura3D("k", pos.turn, k[1]);
+        X.tragar(cel, fig, huella => {
+          if(!vigente()) return suelta();
+          if(huella) rgHuellas.push({ ply:capturedMoves().length, lienzo:huella });
+          cierra(true);
+        });
+      }, "<p>Diste muerte a un rey contra la voluntad de las runas.</p><p>Los dioses dictan sentencia: tu rey muere con él.</p>");
+    }).catch(e => { console.error(e); if(vigente()) cierra(true); });
+  }, 1250);
 }
 function rgMesaCrear(){
   if(rgMesaEl) return;
@@ -17040,7 +17083,7 @@ function rgBarra(pos, t, oc){
 /* Llamada desde commitMove: true si hay que esperar a que el jugador pague (la jugada se completa después) */
 function rgCobrar(pos, mv){
   const t = rgTirada(pos), st = rgSt(pos), m = rgMot(mv);
-  if(RG.maldito(st, t, m) && !confirm("Las runas no te conceden esa pieza: si matas al rey, los dioses tomarán también el tuyo y la partida será tablas. ¿Seguro?")){ selected = null; render(); return true; }
+  if(RG.maldito(st, t, m)){ rgRegicidio(pos, mv); return true; }
   if(RG.pierde(st, m)){
     if(confirm("Matarla sin nada que entregar es perder la partida. ¿Seguro?")) return false;
     selected = null; render(); return true;
@@ -17106,10 +17149,14 @@ function rgTocar(r, c){
   if(M) rgMarcar("muerte", k); else if(P) rgMarcar("piedra", k);
 }
 function rgCerrar(pagos, piedra){
+  if(rgXocupado && rgPend){   // los dioses aún están hablando: el castigo cae cuando terminen
+    const p = rgPend; render(); rgVuela();
+    return setTimeout(() => { if(rgPend === p) rgCerrar(pagos, piedra); }, 300);
+  }
   const { mv, volo } = rgPend;
   const hecho = Object.assign({}, mv, { pagos, piedra: piedra || undefined, rgListo:true });
   const aEstatua = !!rgPend.pos.board.rg.p[mv.to.join()], ardio = !!rgPend.ardio;
-  rgTragar(pagos, () => { rgPend = null; slideSkipFly = !!volo; rgYaSono = !!volo || aEstatua; rgYaArdio = rgSigue = ardio; commitMove(hecho); slideSkipFly = false; });
+  rgTragar(pagos, () => { rgPend = null; slideSkipFly = !!volo; rgYaSono = !!volo || aEstatua; rgYaArdio = rgSigue = ardio; commitMove(hecho); slideSkipFly = false; }, piedra);
 }
 
 function commitMove(mv, cargada){
@@ -22463,7 +22510,7 @@ function drawToastText(oc){
   if(oc === "stalemate") return "Tablas por rey ahogado: nadie cae.";
   if(oc === "draw50") return "Tablas por la regla de las 50 jugadas.";
   if(oc === "draw3") return "Tablas por repetición triple.";
-  if(oc === "material") return rgSinTronos(liveState()) ? "Regicidio maldito: los dioses enfurecidos toman ambos tronos." : "Tablas por material insuficiente: ningún bando puede ya dar mate.";
+  if(oc === "material") return rgSinTronos(liveState()) ? null : "Tablas por material insuficiente: ningún bando puede ya dar mate.";
   return null;
 }
 

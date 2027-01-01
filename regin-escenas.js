@@ -508,9 +508,10 @@ function hueco(cel){
 }
 const huecos=new Set();
 function cierra(h,alFin){ if(!huecos.delete(h)) return; h.remove(); alFin&&alFin(); }
-function piedra(cel,fig,alFin){
+function piedra(cel,fig,alFin,hasta){
   const h=hueco(cel); huecos.add(h); ROCA.nivel=1; ROCA.despertar(); petrificar(h,fig,false);
-  setTimeout(()=>{ if(!huecos.has(h)) return; petrificar.soltar(); cierra(h,alFin); },4600);
+  const suelta=()=>{ if(!huecos.has(h)) return; petrificar.soltar(); cierra(h,alFin); };
+  setTimeout(()=>hasta?hasta.then(suelta):suelta(),4600);   // «hasta»: la estatua aguanta mientras la otra escena sigue
 }
 function despierta(cel,fig,alFin){
   const h=hueco(cel), viva=document.createElement("canvas"); viva.className="rgx-viva"; viva.width=viva.height=fig.width; viva.getContext("2d").drawImage(fig,0,0);
@@ -641,7 +642,7 @@ void main(){
     luego(espera,()=>{ raf=requestAnimationFrame(paso); });
 }
 /* cayó la Gyðja: oscuridad, humo con brasas y la voz de claudIA; al terminar, «listo» abre la elección del tributo */
-function ira(doble,listo){
+function ira(doble,listo,texto){
   limpiar();
   if(rbQuieto()){ listo(); return; }
   const m=capa(boardEl.getBoundingClientRect());
@@ -650,7 +651,7 @@ function ira(doble,listo){
   const palabra=document.createElement("div"); palabra.id="ira"; m.appendChild(palabra);
   BRAAM.despertar(); MISTERIO.despertar();
   luego(1300,()=>{ sombra.style.opacity="1"; BRAAM.sonar(); furia.alzar(8.6); });
-  luego(2600,()=>{ palabra.innerHTML=doble?"<p>Desafiaste a los dioses y alzaste la mano contra la&nbsp;Gyðja.</p><p>Uno de los tuyos morirá… y otro será piedra.</p>":"<p>Alzaste la mano contra la Gyðja y desataste la ira de los&nbsp;dioses.</p><p>Ahora, uno de los tuyos morirá…</p>"; void palabra.offsetWidth; palabra.classList.add("ver"); MISTERIO.sonar(); });
+  luego(2600,()=>{ palabra.innerHTML=texto||(doble?"<p>Desafiaste a los dioses y alzaste la mano contra la&nbsp;Gyðja.</p><p>Uno de los tuyos morirá… y otro será piedra.</p>":"<p>Alzaste la mano contra la Gyðja y desataste la ira de los&nbsp;dioses.</p><p>Ahora, uno de los tuyos morirá…</p>"); void palabra.offsetWidth; palabra.classList.add("ver"); MISTERIO.sonar(); });
   luego(8300,()=>palabra.classList.remove("ver"));
   luego(9400,()=>{ limpiar(); listo(); });
 }
