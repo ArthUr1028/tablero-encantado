@@ -15098,6 +15098,8 @@ function render(){
     spawnShatter(rubble.nuevos.filter(f => seen(f.r, f.c)), rows, cols); spawnDust(rubble.polvo.filter(f => seen(f.r, f.c)), rows, cols); }
   if(rgPend && rgPend.pos !== pos) rgPend = null;
   const rgVista = rgPend ? RG.quitar(RG.aplicar(rgSt(pos), rgMot(rgPend.mv)), rgPend.pagos) : null;
+  // coronación: mientras se cobra, quien llega es todavía el Einherji; el rayo lo transforma al confirmarse la jugada
+  if(rgVista && rgPend.mv.promo){ const [pr, pc] = rgPend.mv.to; if(rgVista.b[pr][pc]) (rgVista.b[pr] = rgVista.b[pr].slice())[pc] = pos.board[rgPend.mv.from[0]][rgPend.mv.from[1]]; }
   const rgT = pos.board.rg && currentMode === "play" && !END_OC.includes(oc) ? rgTirada(pos) : null;
   for(let ri=0; ri<rows.length; ri++){
     for(let ci=0; ci<nCols; ci++){
