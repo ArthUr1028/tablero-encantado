@@ -15336,7 +15336,7 @@ function render(){
   try{ MARCO.update(rubble ? { rows, cols, mate:mateMarco, anim:sfxAnim } : null); }catch(e){ console.error(e); }
   if(sfxAnim && mateSq && !vis){
     const rgSube = rgAscension(pos, lastMv); if(rgSube) rgAsciende(rgSube, tarda);
-    try{ MATE.start(pos, liveGame ? liveGame.myColor : finView ? finView.color : vsMachine ? machineHumanColor : null, (mateMarco ? 1000 : 0) + tarda + (rgSube && !LITE.isOn() && !rbQuieto() ? 5600 : 0)); }catch(e){ console.error(e); }
+    try{ MATE.start(pos, liveGame ? liveGame.myColor : finView ? finView.color : vsMachine ? machineHumanColor : null, (mateMarco ? 1000 : 0) + tarda + (rgSube && !LITE.isOn() && !rbQuieto() ? 5600 : 0) + (rgJuicio(pos) && !rgAbismoHecho && !LITE.isOn() && !rbQuieto() ? 9700 : 0)); }catch(e){ console.error(e); }
   } else if(MATE.active() && !mateSq) MATE.end(true);
   // en la niebla el espadazo no espera: su retraso delataría cuánto avanzó la pieza
   try{ sfxOnRender(lastMv && (tarda || golpe) ? Object.assign({}, lastMv, { espera: tarda / 1000, golpe: vis ? 0 : golpe / 1000 }) : lastMv || darkStepMv(), oc, sfxAnim); }catch(e){}
@@ -16810,6 +16810,27 @@ function rgIra(pos, mv){
     .catch(e => { console.error(e); rgXocupado = false; rgMarcas(); });
 }
 /* la tierra se traga a cada tributo de sangre antes de cerrar la jugada */
+let rgAbismoHecho = false;   // el abismo que se acaba de ver en vivo no se repite al cerrar la jugada
+/* al recorrer la partida, la tierra vuelve a tragarse a quien cayó en esa jugada: el tributo o, si hubo sentencia, Odín */
+function rgAbismoEscenas(prev, pos, lastMv, vuelo){
+  const B = RG.aplicar(rgSt(prev), rgMot(lastMv)).b, rey = RG.rey({ b:B }, prev.turn);
+  const k = (lastMv.pagos || [])[0] || (rey && !pos.board[rey[0]][rey[1]] ? rey.join() : null);
+  if(!k) return 0;
+  const [r, c] = rgCas(k), q = B[r][c]; if(!q) return 0;
+  const ply = capturedMoves().length - 1, epoca = rgEpoca, llega = (vuelo || 0) + 200;
+  rgHuellas.filter(h => h.ply === ply).forEach(h => h.lienzo.remove()); rgHuellas = rgHuellas.filter(h => h.ply !== ply);   // la cicatriz reaparece al cerrarse la tierra
+  rgEscenas().then(async X => {
+    const fig = await rgFigura3D(q[1], q[0], c), cel = rgCelDe(k); if(epoca !== rgEpoca || !cel) return;
+    const v = document.createElement("canvas"); v.className = "rgx-hueco"; v.width = v.height = fig.width; v.getContext("2d").drawImage(fig, 0, 0);   // sigue a la vista hasta que se abre el suelo
+    v.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5"; cel.appendChild(v);
+    setTimeout(() => {
+      if(epoca !== rgEpoca) return v.remove();
+      const aqui = rgCelDe(k); v.remove(); if(!aqui) return;
+      X.tragar(aqui, fig, huella => { if(epoca === rgEpoca && huella){ rgHuellas.push({ ply, lienzo:huella }); boardEl.appendChild(huella); } });
+    }, llega);
+  }).catch(e => console.error(e));
+  return llega + 9500;
+}
 let rgPiedraHecha = null;   // la piedra que ya se representó junto al abismo no se repite al cerrar la jugada
 function rgTragar(pagos, fin, piedra){
   if(!pagos.length || LITE.isOn() || rbQuieto()) return fin();
@@ -16852,8 +16873,10 @@ function rgOculta(k, si){
 }
 /* qué le pasó a la piedra con la última jugada; devuelve cuánto (ms) conviene que esperen las runas siguientes */
 function rgPiedraEscenas(pos, lastMv, animar, vuelo){
+  const visto = rgAbismoHecho; rgAbismoHecho = false;
   if(!animar || !lastMv || !lastMv.to || LITE.isOn() || rbQuieto()) return 0;
   const prev = L().states[L().cursor - 1]; if(!prev || !prev.board.rg) return 0;
+  const hondo = visto ? 0 : rgAbismoEscenas(prev, pos, lastMv, vuelo);
   const antes = prev.board.rg.p, ahora = pos.board.rg.p;
   const escena = (k, q, tipo, tarda) => {
     const epoca = rgEpoca, petrifica = tipo === "piedra";
@@ -16870,7 +16893,7 @@ function rgPiedraEscenas(pos, lastMv, animar, vuelo){
   });
   const yaHecha = lastMv.piedra && lastMv.piedra === rgPiedraHecha; rgPiedraHecha = null;
   if(!yaHecha && lastMv.piedra && ahora[lastMv.piedra]){ const [r, c] = rgCas(lastMv.piedra), q = pos.board[r][c]; if(q){ const llega = (vuelo || 0) + 200; escena(lastMv.piedra, q, "piedra", llega); espera = llega + 4600; } }
-  return espera;
+  return Math.max(espera, hondo);
 }
 let rgUltima = null, rgEpoca = 0, rgPartida = null;
 const rgRotas = new Set();   // la Gyðja que ya se rompió al caer no se repite al cerrar esa misma jugada
@@ -16956,7 +16979,7 @@ function rgRegicidio(pos, mv, texto){
   render(); rgVuela(); rgXocupado = true;
   const epoca = rgEpoca, vigente = () => rgPend === p && epoca === rgEpoca;
   const suelta = () => { rgXocupado = false; if(rgPend === p){ rgPend = null; render(); } };   // se miró otra jugada a media escena
-  const cierra = volo => { rgXocupado = false; rgPend = null; slideSkipFly = rgYaSono = volo; commitMove(hecho); slideSkipFly = false; };
+  const cierra = volo => { rgXocupado = false; rgPend = null; rgAbismoHecho = true; slideSkipFly = rgYaSono = volo; commitMove(hecho); slideSkipFly = false; };
   setTimeout(() => {
     if(!vigente()) return suelta();
     const { rows, cols } = displayOrder(9), trozos = rubbleFrags(mv, capturedMoves().length, 9);
@@ -17166,7 +17189,7 @@ function rgCerrar(pagos, piedra){
   const { mv, volo } = rgPend;
   const hecho = Object.assign({}, mv, { pagos, piedra: piedra || undefined, rgListo:true });
   const aEstatua = !!rgPend.pos.board.rg.p[mv.to.join()], ardio = !!rgPend.ardio;
-  rgTragar(pagos, () => { rgPend = null; slideSkipFly = !!volo; rgYaSono = !!volo || aEstatua; rgYaArdio = rgSigue = ardio; commitMove(hecho); slideSkipFly = false; }, piedra);
+  rgTragar(pagos, () => { rgPend = null; rgAbismoHecho = pagos.length > 0; slideSkipFly = !!volo; rgYaSono = !!volo || aEstatua; rgYaArdio = rgSigue = ardio; commitMove(hecho); slideSkipFly = false; }, piedra);
 }
 
 function commitMove(mv, cargada){
