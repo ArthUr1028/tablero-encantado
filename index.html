@@ -12735,7 +12735,7 @@ function rubbleFrags(m, ply, nCols, ov){   // 2.409: ov = otra pieza destruida p
       if(dist < .34){ const a = dist > .03 ? Math.atan2(dv, du) : R(0, Math.PI * 2); u = clamp(.5 + Math.cos(a) * .37, .17, .83); v = clamp(.5 + Math.sin(a) * .37, .2, .82); }
     }
     return { id: seed + ":" + i, seed, ply, k, color, type, sh, r, c, u, v, r0, c0,
-      espera: (ov ? ov.espera : cvEspera.get(seed) || 0) + (golpeEspera.get(seed) || 0), cv: !!(m.golpe || m.suicide), rot: R(-160, 160), talla: R(K.talla[0], K.talla[1]), dur: R(K.dur[0], K.dur[1]),
+      espera: (ov ? ov.espera : cvEspera.get(seed) || 0) + (golpeEspera.get(seed) || 0), cv: !!(m.golpe || m.suicide), rot: R(-160, 160), talla: R(K.talla[0], K.talla[1]) * (nCols === 9 ? (k === "s" ? 1.8 : 1.55) : 1), dur: R(K.dur[0], K.dur[1]),
       giro: R(K.giro[0], K.giro[1]) * (Math.cos(ang) < 0 ? -1 : 1),
       vida: K.vida ? Math.floor(R(K.vida[0], K.vida[1] + 1)) : Infinity };
   });
@@ -15336,7 +15336,7 @@ function render(){
   try{ MARCO.update(rubble ? { rows, cols, mate:mateMarco, anim:sfxAnim } : null); }catch(e){ console.error(e); }
   if(sfxAnim && mateSq && !vis){
     const rgSube = rgAscension(pos, lastMv); if(rgSube) rgAsciende(rgSube, tarda);
-    try{ MATE.start(pos, liveGame ? liveGame.myColor : finView ? finView.color : vsMachine ? machineHumanColor : null, (mateMarco ? 1000 : 0) + tarda + (rgSube && !LITE.isOn() && !rbQuieto() ? 5600 : 0) + (rgJuicio(pos) && !rgAbismoHecho && !LITE.isOn() && !rbQuieto() ? 9700 : 0)); }catch(e){ console.error(e); }
+    try{ MATE.start(pos, liveGame ? liveGame.myColor : finView ? finView.color : vsMachine ? machineHumanColor : null, (mateMarco ? 1000 : 0) + tarda + (rgSube && !LITE.isOn() && !rbQuieto() ? 5600 : 0) + (rgJuicio(pos) && !rgAbismoHecho && !LITE.isOn() && !rbQuieto() ? 9700 * Math.max(1, (lastMv && lastMv.pagos || []).length) : 0)); }catch(e){ console.error(e); }
   } else if(MATE.active() && !mateSq) MATE.end(true);
   // en la niebla el espadazo no espera: su retraso delataría cuánto avanzó la pieza
   try{ sfxOnRender(lastMv && (tarda || golpe) ? Object.assign({}, lastMv, { espera: tarda / 1000, golpe: vis ? 0 : golpe / 1000 }) : lastMv || darkStepMv(), oc, sfxAnim); }catch(e){}
@@ -16814,22 +16814,26 @@ let rgAbismoHecho = false;   // el abismo que se acaba de ver en vivo no se repi
 /* al recorrer la partida, la tierra vuelve a tragarse a quien cayó en esa jugada: el tributo o, si hubo sentencia, Odín */
 function rgAbismoEscenas(prev, pos, lastMv, vuelo){
   const B = RG.aplicar(rgSt(prev), rgMot(lastMv)).b, rey = RG.rey({ b:B }, prev.turn);
-  const k = (lastMv.pagos || [])[0] || (rey && !pos.board[rey[0]][rey[1]] ? rey.join() : null);
-  if(!k) return 0;
-  const [r, c] = rgCas(k), q = B[r][c]; if(!q) return 0;
+  const pagos = (lastMv.pagos || []).length ? lastMv.pagos : rey && !pos.board[rey[0]][rey[1]] ? [rey.join()] : [];
+  const lista = pagos.map(k => ({ k, r:rgCas(k)[0], c:rgCas(k)[1] })).filter(o => B[o.r][o.c]);
+  if(!lista.length) return 0;
   const ply = capturedMoves().length - 1, epoca = rgEpoca, llega = (vuelo || 0) + 200;
   rgHuellas.filter(h => h.ply === ply).forEach(h => h.lienzo.remove()); rgHuellas = rgHuellas.filter(h => h.ply !== ply);   // la cicatriz reaparece al cerrarse la tierra
   rgEscenas().then(async X => {
-    const fig = await rgFigura3D(q[1], q[0], c), cel = rgCelDe(k); if(epoca !== rgEpoca || !cel) return;
-    const v = document.createElement("canvas"); v.className = "rgx-hueco"; v.width = v.height = fig.width; v.getContext("2d").drawImage(fig, 0, 0);   // sigue a la vista hasta que se abre el suelo
-    v.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5"; cel.appendChild(v);
-    setTimeout(() => {
-      if(epoca !== rgEpoca) return v.remove();
-      const aqui = rgCelDe(k); v.remove(); if(!aqui) return;
-      X.tragar(aqui, fig, huella => { if(epoca === rgEpoca && huella){ rgHuellas.push({ ply, lienzo:huella }); boardEl.appendChild(huella); } });
-    }, llega);
+    for(const o of lista){
+      const q = B[o.r][o.c], fig = await rgFigura3D(q[1], q[0], o.c), cel = rgCelDe(o.k); if(epoca !== rgEpoca || !cel) return;
+      const v = document.createElement("canvas"); v.className = "rgx-hueco"; v.width = v.height = fig.width; v.getContext("2d").drawImage(fig, 0, 0);   // sigue a la vista hasta que se abre el suelo
+      v.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5"; cel.appendChild(v);
+      o.fig = fig; o.hueco = v;
+    }
+    const abre = i => {
+      const o = lista[i]; if(!o) return;
+      const aqui = rgCelDe(o.k); o.hueco.remove(); if(epoca !== rgEpoca || !aqui) return;
+      X.tragar(aqui, o.fig, huella => { if(epoca !== rgEpoca) return; if(huella){ rgHuellas.push({ ply, lienzo:huella }); boardEl.appendChild(huella); } abre(i + 1); });
+    };
+    setTimeout(() => epoca === rgEpoca ? abre(0) : lista.forEach(o => o.hueco.remove()), llega);
   }).catch(e => console.error(e));
-  return llega + 9500;
+  return llega + 9500 * lista.length;
 }
 let rgPiedraHecha = null;   // la piedra que ya se representó junto al abismo no se repite al cerrar la jugada
 function rgTragar(pagos, fin, piedra){
@@ -16849,10 +16853,17 @@ function rgTragar(pagos, fin, piedra){
       if(url) rgEstatuas.set(rgClaveFig(q2, c2), url);
       if(epoca === rgEpoca){ rgPiedraHecha = piedra; rgOculta(piedra, true); listo = new Promise(ok => X.piedra(cel2, fig2, ok, abismo)); }
     }
-    X.tragar(cel, fig, huella => {
-      traga();
-      listo.then(() => { rgXocupado = false; if(huella) rgHuellas.push({ ply:capturedMoves().length, lienzo:huella }); if(q2) rgOculta(piedra, false); fin(); });
-    });
+    const cierra = () => listo.then(() => { rgXocupado = false; if(q2) rgOculta(piedra, false); fin(); });
+    const sigue = async (i, celda, f) => {   // dos ofrendas: la tierra se abre una vez por cada una
+      X.tragar(celda, f, huella => {
+        if(huella){ rgHuellas.push({ ply:capturedMoves().length, lienzo:huella }); boardEl.appendChild(huella); }
+        if(i === 0) traga();
+        const k2 = pagos[i + 1], c2 = k2 && rgCelDe(k2), st = k2 && rgPend && RG.aplicar(rgSt(pos), rgMot(rgPend.mv)).b[rgCas(k2)[0]][rgCas(k2)[1]];
+        if(!c2 || !st || epoca !== rgEpoca) return cierra();
+        rgFigura3D(st[1], st[0], rgCas(k2)[1]).then(f2 => sigue(i + 1, c2, f2)).catch(e => { console.error(e); cierra(); });
+      });
+    };
+    sigue(0, cel, fig);
   }).catch(e => { console.error(e); rgXocupado = false; if(q2) rgOculta(piedra, false); fin(); });
 }
 /* ---------- la piedra: transformación, estatua, estallido y despertar ---------- */
