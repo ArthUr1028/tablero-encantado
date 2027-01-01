@@ -510,7 +510,7 @@ const huecos=new Set();
 function cierra(h,alFin){ if(!huecos.delete(h)) return; h.remove(); alFin&&alFin(); }
 function piedra(cel,fig,alFin){
   const h=hueco(cel); huecos.add(h); ROCA.nivel=1; ROCA.despertar(); petrificar(h,fig,false);
-  setTimeout(()=>{ petrificar.soltar(); ROCA.callar&&0; cierra(h,alFin); },4600);
+  setTimeout(()=>{ if(!huecos.has(h)) return; petrificar.soltar(); cierra(h,alFin); },4600);
 }
 function despierta(cel,fig,alFin){
   const h=hueco(cel), viva=document.createElement("canvas"); viva.className="rgx-viva"; viva.width=viva.height=fig.width; viva.getContext("2d").drawImage(fig,0,0);
@@ -519,6 +519,8 @@ function despierta(cel,fig,alFin){
   setTimeout(()=>cierra(h,alFin),4700);
 }
 function estalla(){ ESTALLIDO.sonar(); }
+/* se cambió de jugada: fuera toda escena en marcha */
+function corta(){ limpiar(); ABISMO.limpiar(true); petrificar.limpiar(); DESPERTAR.limpiar(); ROCA.callar(); huecos.forEach(h=>h.remove()); huecos.clear(); document.querySelectorAll("#board canvas.abismo").forEach(e=>e.remove()); }
 /* la estatua quieta, como imagen; de una en una */
 let cola=Promise.resolve();
 const cuadros=n=>new Promise(ok=>{ const p=()=>n--?requestAnimationFrame(p):ok(); p(); });
@@ -662,5 +664,5 @@ function tragar(celda,figura,fin){
   luego(9500,acaba);
 }
 function despertar(){ BRAAM.despertar(); LLAMA.despertar(); MISTERIO.despertar(); }
-window.RGX={profana,ira,tragar,limpiar,despertar,piedra,despierta,estalla,estatua};
+window.RGX={profana,corta,ira,tragar,limpiar,despertar,piedra,despierta,estalla,estatua};
 })();
