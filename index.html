@@ -12998,7 +12998,8 @@ function rubbleState(fogV){
   const variante = variantOf(liveState().board);
   if(!HUELLAS.isOn() || LITE.isOn() || currentMode === "free") return null;
   const atomic = variante === "atomic";
-  const mvs = capturedMoves(), nCols = liveState().board[0].length, celdas = new Map(), marcas = new Map(), nuevos = [], polvo = [];
+  const pend = typeof rgPend !== "undefined" && rgPend && rgPend.mv.capture && rgPend.pos === L().states[L().cursor] ? rgPend.mv : null;   // Regin: ya capturó, falta el castigo
+  const mvs = pend ? capturedMoves().concat(pend) : capturedMoves(), nCols = liveState().board[0].length, celdas = new Map(), marcas = new Map(), nuevos = [], polvo = [];
   const golpes = []; mvs.forEach((mm, ii) => cvCapturas(mm).forEach(x => golpes.push([x, ii])));   // 2.557
   golpes.forEach(([m, i]) => {
     if(m && (m.reveal || m.unveil) && m.to){   // 2.438 · El Desvelo: el disfraz roto deja sus trozos como cualquier pieza caída (sin cicatriz: nadie golpeó)
@@ -15079,6 +15080,16 @@ function render(){
     propios.forEach(f => { if(!dif.has(f.seed)) dif.set(f.seed, golpe / 1000 - (golpeEspera.get(f.seed) || 0)); });
     propios.forEach(f => { f.espera += dif.get(f.seed); golpeEspera.set(f.seed, golpe / 1000); });
   }
+  if(rubble && !animFrom && rgPend && rgPend.pos === pos && rgPend.mv.capture && rgPend.mv.capture[1] !== "g" && !rgPend.roto){
+    rgPend.roto = true;
+    const q = (pos.board[rgPend.mv.from[0]][rgPend.mv.from[1]] || "  ")[1], g = LITE.isOn() || rbQuieto() ? 0 : Math.round((q === "b" ? 1100 : q === "r" ? 900 : 460) * CV_CONTACTO);
+    const frags = rubble.nuevos.filter(f => !f.desvelo);
+    if(frags.length){
+      const seed = frags[0].seed, dif = g / 1000 - (golpeEspera.get(seed) || 0);
+      frags.forEach(f => { f.espera += dif; }); golpeEspera.set(seed, g / 1000);
+      spawnShatter(frags, rows, cols); rgRotas.add(seed); boardQuake(40 + g); rgPend.temblo = true;
+    }
+  }
   if(rubble && animFrom && !(pos.board.cv && !cvQuieto())){   // 2.409 · en Dark solo vuelan y se deshacen los trozos que caen en casillas a tu alcance
     spawnShatter(rubble.nuevos.filter(f => seen(f.r, f.c)), rows, cols); spawnDust(rubble.polvo.filter(f => seen(f.r, f.c)), rows, cols); }
   if(rgPend && rgPend.pos !== pos) rgPend = null;
@@ -15132,7 +15143,7 @@ function render(){
       if(animFrom && lastMv && lastMv.capture){
         const vr = lastMv.ep ? lastMv.from[0] : lastMv.to[0], vc = lastMv.to[1];
         if(lastMv.caps ? !!caidaCv : (r === vr && c === vc)){
-          if(!(pos.board.cv && !cvQuieto())) boardQuake(40 + golpe);   // 2.112: sacudida en TODA captura (aunque la casilla quede en niebla, como el sonido); un instante tras el golpe de piedra
+          if(!(pos.board.cv && !cvQuieto()) && !(pos.board.rg && slideSkipFly && rgYaTemblo)) boardQuake(40 + golpe);   // 2.112: sacudida en TODA captura (aunque la casilla quede en niebla, como el sonido); un instante tras el golpe de piedra
           // 2.376: (la marca lastMv.hidden nunca se ponía: ahora se decide por el color de la víctima) // 2.196: la pieza TUYA capturada en Dark se rompe aunque su casilla no esté protegida (queda en la niebla: la pieza enemiga que capturó no se muestra).
           // 2.375: la dirección del golpe = de la casilla de origen a la de destino de la pieza que captura (en pantalla, con el tablero girado). En Dark también (pista indirecta).
           let shotDir = null;
@@ -16729,7 +16740,7 @@ function rgHilosCrear(){
   api.lienzo = c;
   return api;
 }
-let rgOcupadoHasta = 0, rgYaSono = false, rgXcarga = null, rgXocupado = false, rgHuellas = [];
+let rgYaTemblo = false, rgOcupadoHasta = 0, rgYaSono = false, rgXcarga = null, rgXocupado = false, rgHuellas = [];
 function rgEscenas(){
   if(!rgXcarga) rgXcarga = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "regin-escenas.js"; sc.onload = () => ok(window.RGX); sc.onerror = () => { rgXcarga = null; no(new Error("escenas")); }; document.head.appendChild(sc); });
   return rgXcarga;
@@ -17206,10 +17217,14 @@ function rgCerrar(pagos, piedra){
     const p = rgPend; render(); rgVuela();
     return setTimeout(() => { if(rgPend === p) rgCerrar(pagos, piedra); }, 300);
   }
-  const { mv, volo } = rgPend;
+  if(!rgPend.volo && !LITE.isOn() && !rbQuieto()){
+    const p = rgPend; p.tipo = "ella"; p.opciones = []; render(); rgVuela();   // nada que elegir: solo se mira
+    return setTimeout(() => { if(rgPend === p) rgCerrar(pagos, piedra); }, 1300);
+  }
+  const { mv, volo, temblo } = rgPend;
   const hecho = Object.assign({}, mv, { pagos, piedra: piedra || undefined, rgListo:true });
   const aEstatua = !!rgPend.pos.board.rg.p[mv.to.join()], ardio = !!rgPend.ardio;
-  rgTragar(pagos, () => { rgPend = null; rgAbismoHecho = pagos.length > 0; slideSkipFly = !!volo; rgYaSono = !!volo || aEstatua; rgYaArdio = rgSigue = ardio; commitMove(hecho); slideSkipFly = false; }, piedra);
+  rgTragar(pagos, () => { rgPend = null; rgAbismoHecho = pagos.length > 0; slideSkipFly = !!volo; rgYaSono = !!volo || aEstatua; rgYaTemblo = !!temblo; rgYaArdio = rgSigue = ardio; commitMove(hecho); slideSkipFly = false; rgYaTemblo = false; }, piedra);
 }
 
 function commitMove(mv, cargada){
