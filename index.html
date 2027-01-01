@@ -2768,9 +2768,32 @@
   #board .cell > .piece:has(> svg > use[href^="#rg-"]){ position:relative; z-index:2; }
   #board .cell.rg-ve{ background:radial-gradient(circle at 50% 50%,#5a2a5e 0%,#371842 55%,#1d0c28 100%); box-shadow:inset 0 0 0 1px rgba(226,190,120,.45), inset 0 0 6px rgba(0,0,0,.6); }
   #board .cell.rg-ve > .valknut{ position:absolute; inset:5%; width:90%; height:90%; fill:none; stroke-linejoin:miter; pointer-events:none; }
-  #board .cell.rg-ve > u{ position:absolute; width:2px; height:2px; margin:-1px; border-radius:50%; background:#fff3cf; box-shadow:0 0 3px 1px rgba(255,205,110,.85); opacity:0; animation:rgChispa 3.2s ease-in-out infinite; pointer-events:none; text-decoration:none; }
-  @keyframes rgChispa{ 0%,100%{ opacity:0; transform:translateY(1px) scale(.4); } 50%{ opacity:1; transform:translateY(-2px) scale(1); } }
-  @media (prefers-reduced-motion:reduce){ #board .cell.rg-ve > u{ animation:none; opacity:.6; } }
+  html body #board .cell.rg-ve:is(.lgt,.drk):not(.tgt.occ)::before{ background-image:none !important; }   /* el fondo del Vé es hondo: sin veta ni textura encima */
+  body.tablero3d:not(.var-shatranj) #board .cell.rg-ve.tgt.occ:is(.lgt,.drk)::before{ background-image:var(--gema-amenaza); background-size:100% 100%; }
+  #board .cell.rg-ve > .valknut{ overflow:visible; filter:drop-shadow(0 0 1px rgba(255,196,60,.7)) drop-shadow(0 0 2px rgba(255,160,30,.35)); }
+  #board .cell.rg-ve .rg-ve-bruma{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #board .cell.rg-ve > u{ position:absolute; width:3.4px; height:3.4px; margin:-1.7px; border-radius:50%; background:radial-gradient(circle closest-side,#fff 0,#fff3c4 18%,rgba(255,200,90,.45) 45%,transparent 100%); opacity:0; animation:rgChispa 4.6s ease-in-out infinite; pointer-events:none; text-decoration:none; line-height:0; }
+  html:not(.lite) #board .cell.rg-ve > .valknut{ animation:rgNudo 4.4s ease-in-out var(--rg-t, 0s) infinite; }
+  html.lite #board .cell.rg-ve > u{ display:none; }
+  @keyframes rgNudo{ 0%,100%{ opacity:.86; filter:drop-shadow(0 0 1px rgba(255,196,60,.7)) drop-shadow(0 0 2px rgba(255,160,30,.35)); } 50%{ opacity:1; filter:drop-shadow(0 0 1.5px #ffd25a) drop-shadow(0 0 4px rgba(255,165,35,.8)); } }
+  @keyframes rgChispa{ 0%,100%{ opacity:0; transform:translateY(3px); } 50%{ opacity:.9; transform:translateY(-2px); } }
+  @media (prefers-reduced-motion:reduce){ #board .cell.rg-ve > u{ animation:none !important; opacity:.6; } html:not(.lite) #board .cell.rg-ve > .valknut{ animation:none; } }
+  /* Regin · fresno y pizarra (parte de «Textura del tablero»): seis tablas y seis lajas propias, y un marco trenzado en el margen que el tablero ya tenía */
+  html:not(.lite) body.tablero3d #board .cell.lgt.rg-tx0{ --rg-tx:url("regin-tablero/l0.jpg"); }
+  html:not(.lite) body.tablero3d #board .cell.lgt.rg-tx1{ --rg-tx:url("regin-tablero/l1.jpg"); }
+  html:not(.lite) body.tablero3d #board .cell.lgt.rg-tx2{ --rg-tx:url("regin-tablero/l2.jpg"); }
+  html:not(.lite) body.tablero3d #board .cell.lgt.rg-tx3{ --rg-tx:url("regin-tablero/l3.jpg"); }
+  html:not(.lite) body.tablero3d #board .cell.lgt.rg-tx4{ --rg-tx:url("regin-tablero/l4.jpg"); }
+  html:not(.lite) body.tablero3d #board .cell.lgt.rg-tx5{ --rg-tx:url("regin-tablero/l5.jpg"); }
+  html:not(.lite) body.tablero3d #board .cell.drk.rg-tx0{ --rg-tx:url("regin-tablero/d0.jpg"); }
+  html:not(.lite) body.tablero3d #board .cell.drk.rg-tx1{ --rg-tx:url("regin-tablero/d1.jpg"); }
+  html:not(.lite) body.tablero3d #board .cell.drk.rg-tx2{ --rg-tx:url("regin-tablero/d2.jpg"); }
+  html:not(.lite) body.tablero3d #board .cell.drk.rg-tx3{ --rg-tx:url("regin-tablero/d3.jpg"); }
+  html:not(.lite) body.tablero3d #board .cell.drk.rg-tx4{ --rg-tx:url("regin-tablero/d4.jpg"); }
+  html:not(.lite) body.tablero3d #board .cell.drk.rg-tx5{ --rg-tx:url("regin-tablero/d5.jpg"); }
+  html:not(.lite) body.tablero3d:not(.var-shatranj) #board .cell.rg-tx.rg-tx:is(.lgt,.drk)::before{ opacity:1; background-image:var(--rg-tx); background-size:100% 100%; background-position:0 0; }
+  html:not(.lite) body.tablero3d:not(.var-shatranj) #board .cell.rg-tx.rg-tx.tgt.occ:is(.lgt,.drk)::before{ background-image:var(--gema-amenaza), var(--rg-tx); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
+  html:not(.lite) body.tablero3d .board-frame:has(> .board-wrap > #board > .cell.rg-ve)::after{ content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; border-style:solid; border-width:clamp(10px,2.4vw,20px); border-color:transparent; border-radius:5px; border-image:url("data:image/png;base64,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") 24 round; }
   #board .cell.rg-piedra > .piece{ filter:grayscale(1) brightness(.75); }
   body #board .cell.rg-piedra > .piece.piece.rg-estatua:has(> svg){ filter:brightness(.8) contrast(1.2) drop-shadow(0 1.5px 2px rgba(0,0,0,.85)); background-size:100% 100%; background-repeat:no-repeat; }
   body #board .cell.rg-piedra > .piece.rg-estatua > svg{ visibility:hidden; }
@@ -16483,20 +16506,60 @@ const RG_LOSA = (function(){
   pasos.sort((a,b)=>a.en-b.en).forEach((p,n)=>{ if(p.k.arriba) return;
     p.k.arriba = n%2===0 ? [0,p.j] : (p.k.h===1 ? [1,p.k.j] : [0, p.j===p.k.i?p.k.j:p.k.i]); });
   const d=(P,cerrar)=>"M"+P.map(p=>p[0].toFixed(2)+" "+p[1].toFixed(2)).join("L")+(cerrar?"Z":"");
-  const cinta=(t,cerrar)=>'<path d="'+t+'" transform="translate(.5 .8)" stroke="rgba(8,3,12,.8)" stroke-width="11.4"/>'
-    +'<path d="'+t+'" stroke="#dfc588" stroke-width="10.4"/><path d="'+t+'" stroke="#2c1236" stroke-width="3.4"/>';
-  const encima=cruces.map(k=>{ const [h,j]=k.arriba, P=hilos[h], n=P.length;
-    const t=d(Array.from({length:21},(_,m)=>P[(j+m-10+n)%n]));
-    return cinta(t).replace(/^<path[^>]*>/,"").replace(/stroke="/g,'stroke-linecap="butt" stroke="'); }).join("");
-  return '<svg class="valknut" viewBox="0 0 100 100" aria-hidden="true">'+cinta(d(nudo,true),true)+encima+'</svg>'
-    +[[14,22],[82,16],[68,38],[22,70],[88,66],[46,12],[52,88],[10,48],[76,84]]
-      .map(([x,y],n)=>'<u style="left:'+x+'%;top:'+y+'%;animation-delay:'+(-(n*0.73)%3.2).toFixed(2)+'s;animation-duration:'+(2.6+(n%4)*.45)+'s"></u>').join("");
+  /* El nudo es de luz, no de materia: tres máscaras con los mismos dos filos (halo ámbar, cuerpo de oro y núcleo casi blanco); en cada cruce
+     primero se abre el hueco en todos los hilos y luego se cierra el que pasa por encima, sin costuras. */
+  const trazo=(t,c,w,cap)=>'<path d="'+t+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="'+(cap||"round")+'" stroke-linejoin="round"/>';
+  const pasan=cruces.map(k=>{ const [h,j]=k.arriba, P=hilos[h], n=P.length; return Array.from({length:21},(_,m)=>P[(j+m-10+n)%n]); });
+  const tramo=(q,n)=>d(q.slice(n,q.length-n));
+  const mascara=(id,a,b)=>'<mask id="'+id+'" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120">'+trazo(d(nudo,true),"#fff",a)+trazo(d(nudo,true),"#000",b)
+    +pasan.map(q=>trazo(tramo(q,4),"#000",12.6,"butt")).join("")+pasan.map(q=>trazo(tramo(q,2),"#fff",a,"butt")).join("")+pasan.map(q=>trazo(d(q),"#000",b,"butt")).join("")+'</mask>';
+  const capa=(id,c)=>'<rect x="-10" y="-10" width="120" height="120" fill="'+c+'" mask="url(#'+id+')"/>';
+  return '<svg class="valknut" viewBox="0 0 100 100" aria-hidden="true"><defs>'+mascara("rg-ve-halo",10.6,5.4)+mascara("rg-ve-oro",9.4,6.6)+mascara("rg-ve-luz",8.5,7.5)
+    +'<radialGradient id="rg-ve-aura"><stop offset="0" stop-color="#ffcf5a" stop-opacity=".30"/><stop offset="1" stop-color="#ffcf5a" stop-opacity="0"/></radialGradient></defs>'
+    +'<circle class="rg-ve-aura" cx="50" cy="62" r="34" fill="url(#rg-ve-aura)"/><g class="rg-ve-nudo"><g style="filter:blur(.9px)" opacity=".9">'+capa("rg-ve-halo","#c9740a")+'</g>'
+    +capa("rg-ve-oro","#ffc32e")+'<g style="filter:blur(.15px)">'+capa("rg-ve-luz","#fffbe6")+'</g></g></svg>'
+    +[[20,24,0,4.6],[78,30,1.7,5.2],[16,70,3.1,4.9],[83,74,.9,5.6],[62,12,2.4,4.3]]
+      .map(([x,y,ret,dura])=>'<u style="left:'+x+'%;top:'+y+'%;animation-delay:calc(var(--rg-t,0s) - '+ret+'s);animation-duration:'+dura+'s"></u>').join("");
 })();
+/* La bruma del Vé: el mismo humo de las runas, teñido de violeta y muy tenue, detrás del nudo. Un solo lienzo que pasa de render en render (así
+   no vuelve a empezar), a unos 20 cuadros por segundo; quieto con «menos movimiento» y ausente en modo lite. */
+let rgVeC = null, rgVeG = null;
+function rgVeBruma(){
+  if(rgVeC) return rgVeC;
+  const c = document.createElement("canvas"); c.className = "rg-ve-bruma"; c.setAttribute("aria-hidden", "true"); c.width = c.height = 192;
+  const gl = c.getContext("webgl", { premultipliedAlpha:true, antialias:false }); if(!gl) return null;
+  const montar = () => {
+    const sh = (tipo, src) => { const s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, "attribute vec2 v; void main(){ gl_Position = vec4(v, 0., 1.); }"));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, RG_HUMO_FS.replace("vec3(.035, .03, .06), vec3(.36, .34, .45)", "vec3(.16, .07, .27), vec3(.70, .55, .92)"))); gl.linkProgram(pr);
+    gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+    const v = gl.getAttribLocation(pr, "v"); gl.enableVertexAttribArray(v); gl.vertexAttribPointer(v, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(gl.getUniformLocation(pr, "res"), c.width, c.height); gl.uniform1f(gl.getUniformLocation(pr, "claro"), 0); gl.uniform1f(gl.getUniformLocation(pr, "densa"), .6);
+    return gl.getUniformLocation(pr, "t");
+  };
+  let T = montar(), raf = 0, previo = 0;
+  const pintar = ahora => { gl.uniform1f(T, 40 + (ahora / 1000) % 600); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  const cuadro = ahora => {
+    raf = 0; if(!c.isConnected) return;
+    if(ahora - previo >= 48){ previo = ahora; pintar(ahora); }
+    if(!rbQuieto()) raf = requestAnimationFrame(cuadro);
+  };
+  rgVeG = () => { if(!raf){ previo = 0; raf = requestAnimationFrame(cuadro); } };
+  c.addEventListener("webglcontextlost", e => e.preventDefault());
+  c.addEventListener("webglcontextrestored", () => { T = montar(); rgVeG(); });
+  return rgVeC = c;
+}
 function rgCelda(cell, pos, vista, t, r, c, lastMv, anim){
   rgMarfil();
   const k = r + "," + c, piedra = (vista ? vista.piedra : pos.board.rg.p)[k];
   if(rgOcultas.has(k)) cell.classList.add("rg-oculta");
-  if(r === 4 && c === 4){ cell.classList.add("rg-ve"); cell.insertAdjacentHTML("beforeend", RG_LOSA); }
+  if(!(r === 4 && c === 4)) cell.classList.add("rg-tx", "rg-tx" + (r * 5 + c * 3) % 6);
+  if(r === 4 && c === 4){
+    cell.classList.add("rg-ve"); cell.style.setProperty("--rg-t", -(performance.now() / 1000 % 1000).toFixed(2) + "s");
+    const bruma = LITE.isOn() ? null : rgVeBruma(); if(bruma){ cell.appendChild(bruma); rgVeG(); }
+    cell.insertAdjacentHTML("beforeend", RG_LOSA);
+  }
   else if(r <= 1 || r >= 7) cell.insertAdjacentHTML("beforeend", rgGrabada(r === 0 ? "rbngkqbnr"[c] : r === 8 ? "rnbqkgnbr"[c] : "p", r * 9 + c));
   if(piedra && !rgPorPiedra.has(k)){ cell.classList.add("rg-piedra"); cell.dataset.piedra = piedra; }
   if(anim && lastMv && lastMv.caida && r === 4 && c === 4){
