@@ -8620,8 +8620,8 @@ const ORTO = [[1,0],[-1,0],[0,1],[0,-1]], DIAG = [[1,1],[1,-1],[-1,1],[-1,-1]];
 const SALTO = [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]];
 
 function inicial(){
-  const fila = c => ["r","n","b","q","k","g","n","b","r"].map(t => c+t);
-  const b = [fila("b"), Array(9).fill("bp")];
+  const fila = c => ["r","n","b","q","k","g","n","b","r"].map(t => c+t);   // las negras: la misma fila girada media vuelta
+  const b = [fila("b").reverse(), Array(9).fill("bp")];
   for(let i=0;i<5;i++) b.push(Array(9).fill(""));
   b.push(Array(9).fill("wp"), fila("w"));
   return { b, turno:"w", piedra:{}, enroque:{K:true,Q:true,k:true,q:true}, ep:null, n:0 };
@@ -8829,7 +8829,7 @@ function final(s){
 
 return {inicial,enJaque,aplicar,legales,salidas,deuda,pierde,quitar,tirar,obedece,ofrendas,furia,cerrar,final,key};
 })();
-const REGIN_START = "rnbqkgnbr/ppppppppp/9/9/9/9/9/PPPPPPPPP/RNBQKGNBR w KQkq - 0 1 rg:0.0";
+const REGIN_START = "rbngkqbnr/ppppppppp/9/9/9/9/9/PPPPPPPPP/RNBQKGNBR w KQkq - 0 1 rg:0.0";
 function rgSt(s){ return { b:s.board, turno:s.turn, piedra:Object.assign({}, s.board.rg.p), enroque:s.castle, ep:s.ep, n:s.board.rg.n }; }
 function rgMot(mv){ return { de:mv.from, a:mv.to, promo:mv.promo, ep:mv.ep, enr:mv.castle, doble:mv.dbl }; }
 function rgTirada(s){
@@ -16438,7 +16438,7 @@ function rgCelda(cell, pos, vista, t, r, c, lastMv, anim){
   const k = r + "," + c, piedra = (vista ? vista.piedra : pos.board.rg.p)[k];
   if(rgOcultas.has(k)) cell.classList.add("rg-oculta");
   if(r === 4 && c === 4){ cell.classList.add("rg-ve"); cell.insertAdjacentHTML("beforeend", RG_LOSA); }
-  else if(r <= 1 || r >= 7) cell.insertAdjacentHTML("beforeend", rgGrabada(r === 0 || r === 8 ? "rnbqkgnbr"[c] : "p", r * 9 + c));
+  else if(r <= 1 || r >= 7) cell.insertAdjacentHTML("beforeend", rgGrabada(r === 0 ? "rbngkqbnr"[c] : r === 8 ? "rnbqkgnbr"[c] : "p", r * 9 + c));
   if(piedra && !rgPorPiedra.has(k)){ cell.classList.add("rg-piedra"); cell.dataset.piedra = piedra; }
   if(anim && lastMv && lastMv.caida && r === 4 && c === 4){
     if(rgYaArdio){ rgYaArdio = false; rgEsperaVe = Math.max(0, rgArdeHasta - performance.now()); }
