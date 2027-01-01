@@ -2762,9 +2762,9 @@
   #rg-k path, #rg-q path, #rg-g path, #rg-r path, #rg-n path, #rg-b path, #rg-p path{ filter:var(--rg-escarcha, none); }
   #board .cell .rg-grab{ position:absolute; inset:4%; width:92%; height:92%; fill:none; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; overflow:visible; }
   #board .cell .rg-grab.peon{ inset:14%; width:72%; height:72%; opacity:.7; }
-  /* el marfil ya trae su propia luz: solo sombra y halo (el filtro de relieve lo quemaba hasta dejarlo plano) */
-  html:not(.lite) body.relieve #board :is(.cell:not(.rg-piedra), .fly-layer) .piece.piece.piece.w:has(> svg > use[href^="#rg-"]){ filter:drop-shadow(1px 2px 2px rgba(0,0,0,.65)) var(--halo); }
-  html:not(.lite) body.relieve #board .cell:not(.rg-piedra) > .piece.piece.piece.w.rg-rojo:has(> svg > use[href^="#rg-"]){ filter:drop-shadow(1px 2px 2px rgba(0,0,0,.65)) var(--halo) drop-shadow(0 0 2px rgba(146,24,56,1)) drop-shadow(0 0 4px rgba(146,24,56,.75)); }
+  /* la talla ya trae su propia luz: solo sombra y halo (el filtro de relieve lo quemaba hasta dejarlo plano) */
+  html:not(.lite) body.relieve #board :is(.cell:not(.rg-piedra), .fly-layer) .piece.piece.piece:is(.w, .b):has(> svg > use[href^="#rg-"]){ filter:drop-shadow(1px 2px 2px rgba(0,0,0,.65)) var(--halo); }
+  html:not(.lite) body.relieve #board .cell:not(.rg-piedra) > .piece.piece.piece:is(.w, .b).rg-rojo:has(> svg > use[href^="#rg-"]){ filter:drop-shadow(1px 2px 2px rgba(0,0,0,.65)) var(--halo) drop-shadow(0 0 2px rgba(146,24,56,1)) drop-shadow(0 0 4px rgba(146,24,56,.75)); }
   #board .cell > .piece:has(> svg > use[href^="#rg-"]){ position:relative; z-index:2; }
   #board .cell.rg-ve{ background:radial-gradient(circle at 50% 50%,#5a2a5e 0%,#371842 55%,#1d0c28 100%); box-shadow:inset 0 0 0 1px rgba(226,190,120,.45), inset 0 0 6px rgba(0,0,0,.6); }
   #board .cell.rg-ve > .valknut{ position:absolute; inset:5%; width:90%; height:90%; fill:none; stroke-linejoin:miter; pointer-events:none; }
@@ -16771,7 +16771,7 @@ function rgEscenas(){
   if(!rgXcarga) rgXcarga = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "regin-escenas.js"; sc.onload = () => ok(window.RGX); sc.onerror = () => { rgXcarga = null; no(new Error("escenas")); }; document.head.appendChild(sc); });
   return rgXcarga;
 }
-/* Las claras de Regin son marfil tallado: cada figura se modela una vez (y otra mirando al otro lado, para que la luz venga siempre
+/* Las claras de Regin son marfil tallado y las oscuras, piedra tallada bajo escarcha: cada figura se modela una vez (y otra mirando al otro lado, para que la luz venga siempre
    de arriba a la izquierda) y sustituye al trazo plano en el tablero, en el vuelo y en las escenas. En modo lite no se talla. */
 const RG_MARFIL = {ramp:[[0,[58,40,24]],[.28,[128,100,68]],[.55,[200,178,136]],[.72,[238,224,187]],[1,[255,252,238]]],brillo:[90,85,70],surco:[92,68,42],canto:"#4a341e",borde:"#150d06"};
 function rgTallar(id, mat, espejo){
@@ -16809,22 +16809,37 @@ function rgTallar(id, mat, espejo){
   f.drawImage(surco,0,0); f.drawImage(out,0,0);
   return fin;
 }
-const rgTalla = {};   // "rg-k" / "rg-k*" (en espejo) → lienzo ya tallado
+const RG_HIELO = {ramp:[[0,[10,9,11]],[.28,[32,30,35]],[.55,[66,62,68]],[.72,[104,100,108]],[1,[204,208,220]]],brillo:[70,78,92],surco:[20,18,22],canto:"#17161d",borde:"#040305"};
+const RG_CAJA = { w:[-4.5, 109], b:[-10, 120] };   // margen y lado de cada lienzo en unidades de la figura (los carámbanos necesitan aire)
+async function rgEscarchar(talla){   // la misma escarcha de siempre, horneada sobre la figura tallada
+  const f = document.getElementById("rg-escarcha-f").cloneNode(true); f.id = "rg-escarcha-t";
+  f.querySelector("feColorMatrix").setAttribute("values", "1.08 0 0 0 .012  0 1.04 0 0 .008  0 0 1 0 .004  0 0 0 1 0");
+  const [m, l] = RG_CAJA.b, svg = '<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="' + [m, m, l, l].join(" ") + '"><defs>' + new XMLSerializer().serializeToString(f)
+    + '</defs><image x="-4.5" y="-4.5" width="109" height="109" filter="url(#rg-escarcha-t)" href="' + talla.toDataURL() + '"/></svg>';
+  const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); await img.decode();
+  const cv = document.createElement("canvas"); cv.width = cv.height = 384; cv.getContext("2d").drawImage(img, 0, 0, 384, 384);
+  return cv;
+}
+const rgTalla = {};   // "wrg-k" / "brg-k*" (en espejo) → lienzo ya tallado
 let rgTallando = false;
 function rgMarfil(){
   if(rgTallando || LITE.isOn()) return;
   rgTallando = true;
   const hoja = document.createElement("style"); hoja.id = "rg-marfil"; document.head.appendChild(hoja);
-  const cola = []; Object.values(RG_FIG).forEach(id => cola.push([id, false], [id, true]));
-  const sigue = () => {
+  const cola = []; ["w", "b"].forEach(color => Object.values(RG_FIG).forEach(id => cola.push([color, id, false], [color, id, true])));
+  const sigue = async () => {
     const paso = cola.shift(); if(!paso) return;
-    const [id, espejo] = paso, cv = rgTalla[id + (espejo ? "*" : "")] = rgTallar(id, RG_MARFIL, espejo);
-    cv.toBlob(b => {
-      const sel = 'html:not(.lite) body.relieve .piece.w' + (espejo ? '.n-face-r' : ':not(.n-face-r)') + ' svg:has(> use[href="#' + id + '"])';
-      hoja.sheet.insertRule(sel + '{ background:url("' + URL.createObjectURL(b) + '") center / 109% 109% no-repeat; transform:none; }', hoja.sheet.cssRules.length);
+    const [color, id, espejo] = paso;
+    try{
+      let cv = rgTallar(id, color === "w" ? RG_MARFIL : RG_HIELO, espejo);
+      if(color === "b") cv = await rgEscarchar(cv);
+      rgTalla[color + id + (espejo ? "*" : "")] = cv;
+      const url = URL.createObjectURL(await new Promise(ok => cv.toBlob(ok)));
+      const sel = 'html:not(.lite) body.relieve .piece.' + color + (espejo ? '.n-face-r' : ':not(.n-face-r)') + ' svg:has(> use[href="#' + id + '"])';
+      hoja.sheet.insertRule(sel + '{ background:url("' + url + '") center / ' + RG_CAJA[color][1] + '% ' + RG_CAJA[color][1] + '% no-repeat; transform:none; }', hoja.sheet.cssRules.length);
       hoja.sheet.insertRule(sel + ' > use{ opacity:0; }', hoja.sheet.cssRules.length);
-      setTimeout(sigue, 0);
-    });
+    }catch(e){ console.error(e); }   // si una figura falla, se queda como estaba
+    setTimeout(sigue, 0);
   };
   setTimeout(sigue, 0);
 }
@@ -16851,12 +16866,13 @@ async function rgFigura3D(tipo, color, c, caja){
     const filtro = document.body.classList.contains("relieve") && document.getElementById(color === "w" ? "relieve-pieza-clara" : "relieve-pieza");
     const espejo = "nbrqg".includes(tipo) && displayOrder(9).cols.indexOf(c) < 4.5;
     const d = document.querySelector("#" + RG_FIG[tipo] + " path").getAttribute("d");
-    const talla = color === "w" && !LITE.isOn() && document.body.classList.contains("relieve") && rgTalla[RG_FIG[tipo] + (espejo ? "*" : "")];
+    const talla = !LITE.isOn() && document.body.classList.contains("relieve") && rgTalla[color + RG_FIG[tipo] + (espejo ? "*" : "")];
     if(talla){
       const cv = document.createElement("canvas"); cv.width = cv.height = 256;
       const g = cv.getContext("2d"), sx = 256 / B.width, sy = 256 / B.height;
       g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 2.5 * sx; g.shadowOffsetY = 1.2 * sy;
-      g.drawImage(talla, (ox - w * .045) * sx, (oy - h * .045) * sy, w * 1.09 * sx, h * 1.09 * sy);
+      const [m, l] = RG_CAJA[color];
+      g.drawImage(talla, (ox + w * m / 100) * sx, (oy + h * m / 100) * sy, w * l / 100 * sx, h * l / 100 * sy);
       return cv;
     }
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + (w * 4) + '" height="' + (h * 4) + '" viewBox="0 0 ' + w + " " + h + '">'
