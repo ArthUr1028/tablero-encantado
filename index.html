@@ -16788,17 +16788,18 @@ function rgMarcas(sinHumo){
   if(clave !== rgHumoClave){ rgHumoClave = clave; rgHumo(sitios, 0, sangre, piedra); }
 }
 
-const RG_UNO = { p:"un peón", n:"un caballo", b:"un alfil", r:"una torre", q:"tu reina", k:"tu rey", g:"tu Gyðja" };
+const RG_UNO = { p:"peón", n:"caballo", b:"alfil", r:"torre", q:"reina", k:"rey", g:"Gyðja" };
 const RG_TUYO = { p:"tu peón", n:"tu caballo", b:"tu alfil", r:"tu torre", q:"tu reina", k:"tu rey", g:"tu Gyðja" };
 /* La voz de las piedras: [lo que exigen, si hay tributo, lo que cuesta desobedecer]. Se turnan con la jugada: nunca sale la misma dos veces seguidas,
    y al repetir las piedras (toque en el Vé) se lee la misma frase. «a» = lo que hay que mover; «y» = la pieza del tributo. */
+const rgAlza = x => x.charAt(0).toUpperCase() + x.slice(1);
 const RG_FRASES = [
   [a => "Moverás " + a, ",", y => "o " + y + " la pagará."],
-  [a => "Los dioses piden " + a, ".", y => "Niégate, y " + y + " será piedra."],
-  [a => "Hoy marcha " + a, ".", y => "Si no, " + y + " quedará de piedra."],
-  [a => "Las runas nombran " + a, ".", y => "Desafíalas y " + y + " lo sufrirá."],
-  [a => "Elige " + a, ",", y => "o " + y + " se hará roca."],
-  [a => "Es la hora de " + a, ".", y => "Desobedece y " + y + " pagará."]
+  [a => rgAlza(a), ".", y => "Niégate… y " + y + " es piedra."],
+  [a => "Hoy, " + a, ".", y => "Si dudas, " + y + " es roca."],
+  [a => "Las runas: " + a, ".", y => "Rétalas y " + y + " calla."],
+  [a => rgAlza(a), ",", y => "o " + y + ", de piedra."],
+  [a => "Mueve " + a, ".", y => "O llora a " + y + "."]
 ];
 function rgLeyenda(t, pos){
   const a = RG_UNO[t.oro[0]], b = RG_UNO[t.oro[1]], [pide, union, cobra] = RG_FRASES[(pos.board.rg.seed + pos.board.rg.n) % RG_FRASES.length];
