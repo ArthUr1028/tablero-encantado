@@ -1643,6 +1643,7 @@
   .piece-float.n-anim svg{ transition:transform .14s ease; }
 
   /* 2.280 · Sin cuadro en la casilla de la pieza seleccionada (se pidió quitarlo): la selección se lee por las gemas de sus jugadas. */
+  #board:has(> canvas.abismo) .cell.last::after, #board:has(.rgx-hueco) .cell.last::after{ display:none; }
   .cell.last::after{
     content:""; position:absolute; inset:0; z-index:3; pointer-events:none;
     /* 2.346 · Última jugada: solo el borde de las casillas, con un resplandor ámbar hacia dentro (antes se teñía toda la casilla) */
@@ -15066,6 +15067,7 @@ function render(){
   (() => {
     if(!animFrom || !lastMv || !lastMv.to || slideSkipFly || pos.board.cv || LITE.isOn() || rbQuieto()) return;
     if(!seen(animFrom[0], animFrom[1])) return;
+    if(pos.board.rg && !pos.board[lastMv.to[0]][lastMv.to[1]] && (lastMv.pagos || []).includes(lastMv.to.join())){ if(lastMv.capture) golpe = Math.round(800 * CV_CONTACTO); return; }
     const m = moveMotion((pos.board[lastMv.to[0]][lastMv.to[1]] || "  ")[1], cols.indexOf(animFrom[1]) - cols.indexOf(lastMv.to[1]), rows.indexOf(animFrom[0]) - rows.indexOf(lastMv.to[0]));
     if(!pos.board[lastMv.to[0]][lastMv.to[1]]) return;   // Atomic: la atacante estalla, no hay vuelo que esperar
     llegada = Math.round((m.cls === "mv-leap" ? Math.min(VUELO_MAX, 480 * VUELO_RITMO) : Math.min(VUELO_MAX, m.dur * 1000 * VUELO_RITMO)) * CV_LENTO);
@@ -16825,13 +16827,20 @@ function rgAbismoEscenas(prev, pos, lastMv, vuelo){
       const v = document.createElement("canvas"); v.className = "rgx-hueco"; v.width = v.height = fig.width; v.getContext("2d").drawImage(fig, 0, 0);   // sigue a la vista hasta que se abre el suelo
       v.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5"; cel.appendChild(v);
       o.fig = fig; o.hueco = v;
+      if(sameSq([o.r, o.c], lastMv.to)){ const de = rgCelDe(lastMv.from.join()); if(de){
+        const A = de.getBoundingClientRect(), C = cel.getBoundingClientRect(), dx = A.left - C.left, dy = A.top - C.top;
+        const andar = q[1] === "b" ? { t:"b", dura:1100 } : q[1] === "r" ? { t:"r", dura:900 } : null, alto = q[1] === "n" ? C.width * .6 : C.width * .1;
+        const marcos = andar ? rgMarcos(andar, dx, dy, C.width) : [{ translate:dx + "px " + dy + "px" }, { translate:(dx / 2) + "px " + (dy / 2 - alto) + "px" }, { translate:"0px 0px" }];
+        o.dura = andar ? andar.dura : 520; v.animate(marcos, { duration:o.dura, easing:andar ? "linear" : "ease-in-out", fill:"backwards" });
+        try{ rgPaso(q[1], lastMv.capture); }catch(e){}
+      } }
     }
     const abre = i => {
       const o = lista[i]; if(!o) return;
       const aqui = rgCelDe(o.k); o.hueco.remove(); if(epoca !== rgEpoca || !aqui) return;
       X.tragar(aqui, o.fig, huella => { if(epoca !== rgEpoca) return; if(huella){ rgHuellas.push({ ply, lienzo:huella }); boardEl.appendChild(huella); } abre(i + 1); });
     };
-    setTimeout(() => epoca === rgEpoca ? abre(0) : lista.forEach(o => o.hueco.remove()), llega);
+    setTimeout(() => epoca === rgEpoca ? abre(0) : lista.forEach(o => o.hueco.remove()), Math.max(llega, ...lista.map(o => (o.dura || 0) + 250)));
   }).catch(e => console.error(e));
   return llega + 9500 * lista.length;
 }

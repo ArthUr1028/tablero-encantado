@@ -123,7 +123,10 @@ const ABISMO=(()=>{
           c=mix(c,vec3(.035,.018,.022),linea*sella); c+=vec3(.09,.072,.052)*labio*sella;
           float late=.65+.35*n(w.xy*6.+t*1.4);
           c+=mix(vec3(.55,.03,.01),vec3(1.,.5,.1),brasa)*linea*sella*brasa*late;
-          gl_FragColor=vec4(c,1.); }`});
+          /* solo se pinta lo que está roto o hundido; lo intacto deja ver el tablero real, con sus colores */
+          float roto=max(max(linea,labio)*sella, (1.-smoothstep(.1,.6,b))*max(gr,cerca*cerca)*min(1.,calor*2.));
+          roto=max(roto, max(smoothstep(.0,.12,hund), smoothstep(.25,.75,cerca)*min(1.,calor*1.6)));
+          gl_FragColor=vec4(c,clamp(roto,0.,1.)); }`});
     const rocaM=new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,
       vertexShader:`varying vec3 w; varying float z; void main(){ z=position.z; vec4 m=modelMatrix*vec4(position,1.); w=m.xyz; gl_Position=projectionMatrix*viewMatrix*m; }`,
       fragmentShader:ruido+`uniform float t,calor; uniform vec2 centro; varying vec3 w; varying float z;
@@ -196,8 +199,8 @@ const ABISMO=(()=>{
         l.m.uniforms.hund.value=h; if(l.cae) l.grupo.scale.setScalar(1-.6*suave(.2,3,h));
       });
       /* la pieza se tambalea, se vuelca y cae */
-      const q=Math.max(0,s-1.5), tam=s<1.5?Math.sin(s*17)*.16*suave(.2,1.4,s):0;
-      fig.scale.setScalar(1+.25*suave(1.3,1.8,s)); fig.rotation.set(q*.75, tam+q*.45, tam*.8+q*q*.5); fig.position.set(P[0]+q*.05,P[1]-q*.06,.05-q*q*.75-Math.max(0,s-.75)*.08*(q?0:1));
+      const q=Math.max(0,s-1.25), cae=q*q/(q+.6), tiemblo=Math.sin(s*7)*.05*suave(.3,1,s)*(1-suave(1.25,1.9,s));
+      fig.scale.setScalar(1); fig.rotation.set(Math.min(.5,cae*.28), Math.min(.3,cae*.14), tiemblo+cae*.55); fig.position.set(P[0]+cae*.04,P[1]-cae*.05,.05-cae*1.5);
       const luz=Math.max(0,1+fig.position.z/4.5);
       fig.children.forEach((l,i)=>{ const b=(i<15?.22+i*.02:1)*(.12+.88*luz); l.material.color.setRGB(b+(1-luz)*.5,b+(1-luz)*.1,b); l.material.opacity=suave(-3.6,-2.2,fig.position.z); });
       fig.visible=fig.position.z>-3.6;
@@ -217,7 +220,7 @@ const ABISMO=(()=>{
     const c=document.createElement("canvas"), w=c.width=lienzo.width, h=c.height=lienzo.height; c.className="huella";
     const x=c.getContext("2d",{willReadFrequently:true}); x.drawImage(base,0,0,w,h); const A=x.getImageData(0,0,w,h).data;
     x.clearRect(0,0,w,h); x.drawImage(lienzo,0,0); const I=x.getImageData(0,0,w,h), B=I.data;
-    for(let i=0;i<B.length;i+=4){ const d=Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])+Math.abs(A[i+2]-B[i+2]); B[i+3]=Math.min(255,Math.max(0,(d-8)*16)); }
+    for(let i=0;i<B.length;i+=4){ const d=Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])+Math.abs(A[i+2]-B[i+2]); B[i+3]=Math.min(B[i+3],Math.max(0,(d-8)*16)); }
     x.putImageData(I,0,0); tab.appendChild(c); api.cicatriz=c;
   }
   function limpiar(conservar){
