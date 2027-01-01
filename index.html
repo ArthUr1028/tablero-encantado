@@ -13821,8 +13821,8 @@ function gyStateGet(){
 }
 // Piezas (sin el rey) que ese color tiene en la posición inicial de la partida actual.
 function gyCapacity(color){
-  if(currentMode === "free") return { majors: 0, pawns: 0 };
   const st = game.states[0];
+  if(currentMode === "free" && !st.board.rg) return { majors: 0, pawns: 0 };   // Regin muestra sus dos cementerios siempre, también en el Modo Libre
   let majors = 0, pawns = 0;
   for(const row of st.board) for(const cell of row){
     if(!cell || cell[0] !== color || cell[1] === "k" || cell[1] === "s") continue;
