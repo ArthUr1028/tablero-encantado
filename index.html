@@ -7590,7 +7590,7 @@ var MATE = (function(){
   function titulo(pos){
     if(rgJuicio(pos)) return pos.board.rg.x ? "Sentencia de los dioses" : "Regicidio maldito";
     if(esVigilia(pos)) return "La Vigilia";
-    if(!kingPos(pos.board, pos.turn)) return pos.board.dark || pos.board.gg || pos.board.al || pos.board.cv || pos.board.rg ? "Rey capturado" : "El rey ha estallado";
+    if(!kingPos(pos.board, pos.turn)) return pos.board.dark || pos.board.gg || pos.board.al || pos.board.cv ? "Rey capturado" : pos.board.rg ? "Odín ha caído" : "El rey ha estallado";
     let why = "mate"; try{ if(isShat(pos.board)) why = shatReason(pos); }catch(e){}
     return why === "ahogado" ? "Rey ahogado" : why === "reysolo" ? "Rey solo" : "Jaque mate";
   }
@@ -7619,7 +7619,8 @@ var MATE = (function(){
       const en = !!(window.langNow && langNow() === "en"), par = lista[n % lista.length];
       const gana = pierde === "w" ? "b" : "w";
       const g = en ? (gana === "w" ? "White" : "Black") : (gana === "w" ? "las blancas" : "las negras");
-      const t = par[en ? 1 : 0].replace("{g}", g).replace("{G}", g);
+      let t = par[en ? 1 : 0].replace("{g}", g).replace("{G}", g);
+      if(pos.board.rg) t = t.replace(/(mi|tu) rey/gi, "$1 Odín");
       return t.charAt(0).toUpperCase() + t.slice(1);
     }catch(e){ console.error(e); return ""; }
   }
@@ -15416,7 +15417,7 @@ function renderStatus(pos, oc){
   else if(oc === "checkmate"){
     const why = isShat(pos.board) ? shatReason(pos) : "mate";
     if(pos.board.rg && pos.board.rg.x) txt = "Sentencia de los dioses — ganan " + winner;
-    else if(pos.board.dark || pos.board.gg || ((pos.board.cv || pos.board.rg) && !kingPos(pos.board, pos.turn))) txt = "¡Rey capturado! Ganan " + winner;   // 2.103
+    else if(pos.board.dark || pos.board.gg || ((pos.board.cv || pos.board.rg) && !kingPos(pos.board, pos.turn))) txt = (pos.board.rg ? "¡Odín ha caído!" : "¡Rey capturado!") + " Ganan " + winner;   // 2.103
     else txt = why === "ahogado" ? "Rey ahogado — en el shatranj pierde quien no puede mover: ganan " + winner
         : why === "reysolo" ? "Rey solo — ganan " + winner
         : "Jaque mate — ganan " + winner;
@@ -16402,10 +16403,10 @@ function tryMove(from, to){
 }
 /* ---------- Regin · runas en pantalla y cobro de los dioses ---------- */
 let rgPend = null;
-const RG_NOMBRE = { p:"Peón", n:"Caballo", b:"Alfil", r:"Torre", q:"Dama", k:"Rey", g:"Gyðja" };
+const RG_NOMBRE = { p:"Einherji", n:"Sleipnir", b:"Cuervo", r:"Fenrir", q:"Valquiria", k:"Odín", g:"Gyðja" };
 const RG_RUNA = { p:["Mannaz","M10 46V4l20 18M30 46V4L10 22"], n:["Raidho","M12 46V4l16 11-14 12 16 19"], b:["Ansuz","M12 46V4l18 14M12 18l18 14"],
   r:["Uruz","M10 46V4l20 16v26"], q:["Berkana","M12 46V4l18 11-18 11 18 11-18 9"], k:["Tiwaz","M20 46V4M8 18L20 4l12 14"], g:["Perthro","M12 46V4l12 12 10-10M12 46l12-12 10 10"] };
-const rgEl = p => (p[1] === "q" || p[1] === "r" || p[1] === "g" ? "la " : "el ") + RG_NOMBRE[p[1]].toLowerCase();
+const rgEl = p => (p[1] === "k" ? "" : p[1] === "q" || p[1] === "g" ? "la " : "el ") + RG_NOMBRE[p[1]];
 const rgPieza = (b, k) => { const [r, c] = rgCas(k); return b[r][c]; };
 function rgOfrendas(pagos){ return RG.ofrendas(rgSt(rgPend.pos), rgPend.t, rgMot(rgPend.mv), pagos); }
 /* ---------- Regin · runas grabadas en las casillas de salida y la losa del Vé ---------- */
@@ -16973,7 +16974,7 @@ function rgRegicidio(pos, mv, texto){
           if(huella) rgHuellas.push({ ply:capturedMoves().length, lienzo:huella });
           cierra(true);
         });
-      }, texto || "<p>Diste muerte a un rey contra la voluntad de las runas.</p><p>Los dioses dictan sentencia: tu rey muere con él.</p>");
+      }, texto || "<p>Diste muerte a Odín contra la voluntad de las runas.</p><p>Los dioses dictan sentencia: tu Odín muere con él.</p>");
     }).catch(e => { console.error(e); if(vigente()) cierra(true); });
   }, 1250);
 }
@@ -17055,8 +17056,8 @@ function rgMarcas(sinHumo){
   if(clave !== rgHumoClave){ rgHumoClave = clave; rgHumo(sitios, 0, sangre, piedra); }
 }
 
-const RG_UNO = { p:"peón", n:"caballo", b:"alfil", r:"torre", q:"reina", k:"rey", g:"Gyðja" };
-const RG_TUYO = { p:"tu peón", n:"tu caballo", b:"tu alfil", r:"tu torre", q:"tu reina", k:"tu rey", g:"tu Gyðja" };
+const RG_UNO = RG_NOMBRE;
+const RG_TUYO = { p:"tu Einherji", n:"tu Sleipnir", b:"tu Cuervo", r:"tu Fenrir", q:"tu Valquiria", k:"tu Odín", g:"tu Gyðja" };
 /* La voz de las piedras: [lo que exigen, si hay tributo, lo que cuesta desobedecer]. Se turnan con la jugada: nunca sale la misma dos veces seguidas,
    y al repetir las piedras (toque en el Vé) se lee la misma frase. «a» = lo que hay que mover; «y» = la pieza del tributo. */
 const rgAlza = x => x.charAt(0).toUpperCase() + x.slice(1);
@@ -17094,7 +17095,7 @@ function rgCobrar(pos, mv){
   const t = rgTirada(pos), st = rgSt(pos), m = rgMot(mv);
   if(RG.maldito(st, t, m)){ rgRegicidio(pos, mv); return true; }
   if(RG.pierde(st, m)){   // profanación sin tributo: no se pregunta, se sentencia
-    rgRegicidio(pos, mv, "<p>Diste muerte a la Gyðja sin tener sangre que ofrecer a cambio.</p><p>Los dioses dictan sentencia: tu rey muere y tu reino cae.</p>");
+    rgRegicidio(pos, mv, "<p>Diste muerte a la Gyðja sin tener sangre que ofrecer a cambio.</p><p>Los dioses dictan sentencia: tu Odín muere y tu reino cae.</p>");
     return true;
   }
   rgPend = { pos, mv, t, pagos:[] }; selected = null;
@@ -18118,10 +18119,11 @@ const VARIANT_INFO = {
   regin: { art:"dama1475", pos:"50% 12%", hof:"dama1475", rules:[
     "9×9. Las dos runas de oro dicen qué piezas puedes mover sin castigo.",
     "Si mueves otra, eliges una pieza del tipo de la runa roja: queda de piedra dos turnos.",
-    "El jaque se anuncia pero no obliga: el rey puede ser capturado. El jaque mate gana al instante.",
-    "Capturar al rey obedeciendo las runas gana. Desobedeciendo es regicidio maldito: caen ambos reyes y hay tablas.",
-    "La Gyðja (Ð) mueve hasta dos casillas; no mata ni da jaque. Matarla exige entregar un caballo, alfil, torre o dama; si no tienes, pierdes.",
-    "El Vé (centro) mata a quien se detiene en él, salvo que dé mate. El rey nunca lo pisa.",
+    "Tus piezas: Odín (rey), Valquiria (dama), Fenrir (torre), Sleipnir (caballo), Cuervo (alfil), Einherji (peón) y la Gyðja.",
+    "El jaque se anuncia pero no obliga: Odín puede ser capturado. El jaque mate gana al instante.",
+    "Capturar a Odín obedeciendo las runas gana. Desobedeciendo es regicidio maldito: caen ambos tronos y hay tablas.",
+    "La Gyðja (Ð) mueve hasta dos casillas; no mata ni da jaque. Matarla exige entregar un Sleipnir, un Cuervo, un Fenrir o la Valquiria; si no tienes, pierdes.",
+    "El Vé (centro) mata a quien se detiene en él, salvo que dé mate. Odín nunca lo pisa.",
     "La Gyðja puede entrar al Vé, pero quedarse más de un turno cuesta una pieza.",
     "Toca el Vé para releer las piedras.",
     "Coro del Valhalla: «celestial voice angel», de kevp888 (Kevin Luce), freesound.org/s/710105, licencia CC BY 4.0." ], note:"Juega contra CLAUDIA o contra otra persona en el mismo aparato. Todavía sin Oraculum ni Clan." },
@@ -31463,14 +31465,15 @@ syncBoardMetrics();
   ];
   var KRG = "tablero-encantado.tutorial-regin.v1";
   var REGIN_GUIA = [
-    { t:"Regin: la voluntad de los dioses", x:"Aquí las runas hablan antes de cada jugada. Puedes obedecerlas o desafiarlas, pero todo desafío se paga. Te lo cuento en siete pasos." },
+    { t:"Regin: la voluntad de los dioses", x:"Aquí las runas hablan antes de cada jugada. Puedes obedecerlas o desafiarlas, pero todo desafío se paga. Te lo cuento en ocho pasos." },
     { t:"1 · Elige Regin", x:"Abre la lista de variantes y escógelo. Se juega en un campo de 9×9, con una pieza nueva a cada lado: la Gyðja.", panel:"panel-variant", sel:porId("var-pick") },
-    { t:"2 · Las runas", x:"Las dos runas de oro señalan las piezas que puedes mover sin castigo. La roja señala quién pagará si las desobedeces. En la primera jugada de cada bando, las runas callan.", panel:"panel-partida", sel:porId("board") },
-    { t:"3 · La piedra", x:"Puedes mover otra pieza. A cambio, una pieza del tipo de la runa roja queda de piedra durante dos turnos tuyos: no mueve ni ataca, aunque sigue estorbando. Si hay varias, tú eliges cuál. Si no hay runa roja, no hay castigo." },
-    { t:"4 · El rey puede caer", x:"El jaque se anuncia, pero no te obliga a nada: un rey desprotegido se captura, y uno de piedra no puede huir. El jaque mate sigue ganando al instante." },
-    { t:"5 · Regicidio maldito", x:"Captura al rey obedeciendo a las runas y vences. Hazlo desobedeciendo y los dioses tomarán también el tuyo: tablas." },
-    { t:"6 · La Gyðja", x:"Mueve hasta dos casillas; no mata, no salta ni da jaque. Quien la mata debe entregar en sangre un caballo, alfil, torre o dama. Si no tiene a quién entregar, pierde. Y si la mató desobedeciendo, hay muerte y piedra a la vez." },
-    { t:"7 · El Vé", x:"La casilla del centro es sagrada: quien se detiene en ella muere, salvo que con ello dé jaque mate, y el rey nunca la pisa. Solo la Gyðja puede habitarla, pero cada turno que se quede te costará una pieza. Que los dioses te miren bien." }
+    { t:"2 · Tus piezas", x:"Odín es tu rey y la Valquiria, tu dama. Los Fenrir mueven como torres, los Sleipnir como caballos, los Cuervos como alfiles y los Einherjar como peones.", panel:"panel-partida", sel:porId("board") },
+    { t:"3 · Las runas", x:"Las dos runas de oro señalan las piezas que puedes mover sin castigo. La roja señala quién pagará si las desobedeces. En la primera jugada de cada bando, las runas callan.", panel:"panel-partida", sel:porId("board") },
+    { t:"4 · La piedra", x:"Puedes mover otra pieza. A cambio, una pieza del tipo de la runa roja queda de piedra durante dos turnos tuyos: no mueve ni ataca, aunque sigue estorbando. Si hay varias, tú eliges cuál. Si no hay runa roja, no hay castigo." },
+    { t:"5 · Odín puede caer", x:"El jaque se anuncia, pero no te obliga a nada: un Odín desprotegido se captura, y de piedra no puede huir. El jaque mate sigue ganando al instante." },
+    { t:"6 · Regicidio maldito", x:"Captura a Odín obedeciendo a las runas y vences. Hazlo desobedeciendo y los dioses tomarán también el tuyo: tablas." },
+    { t:"7 · La Gyðja", x:"Mueve hasta dos casillas; no mata, no salta ni da jaque. Quien la mata debe entregar en sangre un Sleipnir, un Cuervo, un Fenrir o la Valquiria. Si no tiene a quién entregar, pierde. Y si la mató desobedeciendo, hay muerte y piedra a la vez." },
+    { t:"8 · El Vé", x:"La casilla del centro es sagrada: quien se detiene en ella muere, salvo que con ello dé jaque mate, y Odín nunca la pisa. Solo la Gyðja puede habitarla, pero cada turno que se quede te costará una pieza. Que los dioses te miren bien." }
   ];
   var KAT = "tablero-encantado.tutorial-atomic.v1";
   var ATOMIC = [
