@@ -16917,7 +16917,7 @@ function rgMaquina(){
   const pos = liveState();
   if(!pos.board.rg || pos.turn === machineHumanColor || END_OC.includes(outcome(pos))) return;
   clearTimeout(rgEsperaT);
-  const falta = Math.max(rgCer ? rgCer.listo - performance.now() + 1700 : 0, rgArdeHasta - performance.now(), rgOcupadoHasta - performance.now());
+  const falta = Math.max(rgCer ? rgCer.listo - performance.now() + 1700 : 0, rgListaElla - performance.now(), rgArdeHasta - performance.now(), rgOcupadoHasta - performance.now());
   if(falta > 50){ rgEsperaT = setTimeout(rgMaquina, falta + 60); return; }
   const id = ++rgPregunta, fen = toFEN(pos), t = rgTirada(pos);
   machineThinking = true; machineT0 = Date.now(); machineForFEN = fen; updateMachineUI("regin");
@@ -16996,6 +16996,8 @@ function rgOtraVez(){
   if(!rgMarcaDe || rgPend || rgXocupado || rgCer || !matchStarted || matchPaused || !atLive() || LITE.isOn() || rbQuieto()) return false;
   rgRitual(rgMarcaDe.pos, rgMarcaDe.t, 0, true); return true;
 }
+const rgEsElla = pos => vsMachine && !liveGame && pos.turn !== machineHumanColor;
+let rgListaElla = 0;
 function rgRitual(pos, t, espera, otra){
   const clave = pos.board.rg.seed + ":" + pos.board.rg.n;
   if(otra){ rgDichos.delete(clave); rgVistos.delete(clave); }
@@ -17003,6 +17005,8 @@ function rgRitual(pos, t, espera, otra){
   rgRitoFin();
   if(rgDichos.has(clave)) return;
   rgDichos.add(clave);
+  // turno de claudIA: sin lanzamiento; sus piezas señaladas humean un momento antes de que mueva
+  if(!otra && rgEsElla(pos)){ rgListaElla = performance.now() + espera + 1800; return; }
   if(LITE.isOn() || rbQuieto()) return;
   rgMesaCrear();
   const C = rgCer = { clave, listo:otra ? 0 : performance.now() + espera + 7100, timers:[] };
@@ -17077,7 +17081,7 @@ function rgBarra(pos, t, oc){
   else if(rgPend){ if(rgPend.tipo !== "piedra" && rgPend.tipo !== "ella") aviso = (rgPend.tipo === "pecado" ? "Pecado imperdonable: " : "El Vé exige su precio: ") + "toca la pieza que entregas."; }
   else if(t && t.oro){
     if(LITE.isOn() || rbQuieto()){ const l = rgLeyenda(t, pos); aviso = l.exigen + (l.tributo ? " " + l.tributo : ""); }   // sin ceremonia, la leyenda va aquí
-    else if(pos.board[4][4] === pos.turn + "g") aviso = "Saca a tu Gyðja del Vé o entrega una pieza.";
+    else if(pos.board[4][4] === pos.turn + "g" && !rgEsElla(pos)) aviso = "Saca a tu Gyðja del Vé o entrega una pieza.";
   }
   bar.hidden = !aviso;
   bar.innerHTML = aviso ? '<p aria-live="polite">' + aviso + '</p>' : "";
