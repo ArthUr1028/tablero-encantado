@@ -2739,10 +2739,14 @@
   body.relieve #board .cell > .piece.piece.b.rg-rojo:has(> svg){ filter:url(#relieve-pieza) var(--halo) drop-shadow(0 0 2px rgba(146,24,56,1)) drop-shadow(0 0 4px rgba(146,24,56,.75)); }
   body.relieve #board .cell > .piece.piece.w.rg-rojo:has(> svg){ filter:url(#relieve-pieza-clara) var(--halo) drop-shadow(0 0 2px rgba(146,24,56,1)) drop-shadow(0 0 4px rgba(146,24,56,.75)); }
   /* Regin: el aviso solo aparece cuando hay algo que decidir; flota sobre el filo del marco y no ocupa sitio */
-  #rg-bar{ position:absolute; left:50%; bottom:2px; translate:-50% 0; z-index:12; width:max-content; max-width:96%; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:5px; padding:5px 10px; background:rgba(8,6,12,.93); border:1px solid #6b5a34; border-radius:10px; }
+  /* La voz de los dioses: sin caja, letras de Papyrus flotando sobre la batalla; no estorban los toques */
+  #rg-bar{ position:absolute; left:3%; right:3%; top:58%; z-index:12; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 28px; pointer-events:none; text-align:center; font-family:Papyrus,"Reserva Papiro",fantasy; font-weight:700; }
   #rg-bar[hidden]{ display:none; }
-  #rg-bar p{ margin:0; font-size:.78rem; line-height:1.2; font-style:italic; text-align:center; }
-  #rg-bar .btn{ margin:0; padding:3px 8px; font-size:.62rem; }
+  #rg-bar p{ margin:0; width:100%; font-size:clamp(1rem,3.6vw,1.45rem); line-height:1.35; color:#f1d9a0; text-shadow:0 0 3px #000, 0 2px 4px #000, 0 0 14px #000, 0 0 22px rgba(217,138,61,.55); }
+  #rg-bar button{ pointer-events:auto; background:none; border:0; padding:4px 6px; cursor:pointer; font:inherit; font-size:clamp(1rem,3.6vw,1.4rem); color:#ff9d6b; text-shadow:0 0 3px #000, 0 2px 4px #000, 0 0 16px rgba(220,60,30,.9); }
+  #rg-bar button:hover, #rg-bar button:focus-visible{ color:#ffe3b0; outline:none; transform:scale(1.08); }
+  #rg-bar.pasa{ animation:rgVozPasa 5.2s ease both; }
+  @keyframes rgVozPasa{ 0%{ opacity:0; filter:blur(8px) brightness(2); } 16%{ opacity:1; filter:none; } 80%{ opacity:1; } 100%{ opacity:0; filter:blur(5px); } }
   #rg-mesa .rg-leyenda{ position:absolute; left:3%; right:3%; top:66%; text-align:center; font-family:Papyrus,"Reserva Papiro",fantasy; font-weight:700; pointer-events:none; container-type:inline-size; }
   #rg-mesa .rg-leyenda p{ margin:0 0 .25em; font-size:clamp(14px,5.2cqw,28px); line-height:1.3; opacity:0; animation:rgDice 6.3s ease 2.4s forwards; }
   #rg-mesa .rg-leyenda .oro{ color:#ffe29a; text-shadow:0 1px 2px #000, 0 0 8px #000, 0 0 12px rgba(255,181,46,.7); }
@@ -16819,7 +16823,7 @@ function rgIra(pos, mv){
   boardEl.querySelectorAll(":scope > .huella").forEach(e => e.remove());
   crumbLayerEl && crumbLayerEl.querySelectorAll(".huella").forEach(e => e.dataset.rg = "1");
   const p = rgPend; rgXocupado = true;
-  rgEscenas().then(X => { if(rgPend !== p){ rgXocupado = false; return; } X.ira(!!p.furia, () => { rgXocupado = false; if(rgPend === p) rgMarcas(); }); rgMarcas(); })
+  rgEscenas().then(X => { if(rgPend !== p){ rgXocupado = false; return; } X.ira(!!p.furia, () => { rgXocupado = false; if(rgPend === p){ rgMarcas(); rgBarra(p.pos, p.t, "normal"); } }); rgMarcas(); })
     .catch(e => { console.error(e); rgXocupado = false; rgMarcas(); });
 }
 /* la tierra se traga a cada tributo de sangre antes de cerrar la jugada */
@@ -17074,7 +17078,7 @@ function rgRitual(pos, t, espera, otra){
     rgEscena(rgMesaEl.children[2], pos, t, true, 0);
     const l = rgLeyenda(t, pos); rgMesaEl.children[3].innerHTML = '<p class="oro">' + l.exigen + '</p><p class="rojo">' + l.tributo + '</p>';
   });
-  luego(espera + 7100, () => { document.getElementById("rg-bar").style.visibility = ""; rgMarcas(); });
+  luego(espera + 7100, () => { const bar = document.getElementById("rg-bar"); bar.style.visibility = ""; if(bar.classList.contains("pasa")){ rgVozNacio = performance.now(); bar.classList.remove("pasa"); bar.style.animationDelay = ""; void bar.offsetWidth; bar.classList.add("pasa"); } rgMarcas(); });
   luego(espera + 8900, rgRitoFin);
 }
 /* Las piezas que piden los dioses: un brillo tenue del color de su runa y un poco de humo por detrás. */
@@ -17129,18 +17133,24 @@ function rgLeyenda(t, pos){
   if(vsMachine && !liveGame && pos.turn !== machineHumanColor) return { exigen:"CLAUDIA moverá " + dos + (t.rojo ? "," : "."), tributo:t.rojo ? "o su " + RG_UNO[t.rojo] + " la pagará." : "" };
   return { exigen:pide(dos) + (t.rojo ? union : "."), tributo:t.rojo ? cobra(RG_TUYO[t.rojo]) : "" };
 }
+let rgVozClave = "", rgVozNacio = 0;
 function rgBarra(pos, t, oc){
   const bar = document.getElementById("rg-bar");
-  let aviso = "";
+  let aviso = "", pasa = false;
   if(rgPend && rgPend.furia){ if(rgPend.duda) aviso = "¿Qué hará " + rgEl(rgPieza(pos.board, rgPend.duda)) + " de " + rgSq(pos.board, rgCas(rgPend.duda)) + "?"; }
-  else if(rgPend){ }   // sin letrero al pagar: las piezas elegibles arden en rojo (y para deshacer, se toca la casilla de donde saliste)
+  else if(rgPend){ if(rgPend.tipo !== "piedra" && rgPend.tipo !== "ella" && !rgXocupado){ aviso = rgPend.tipo === "pecado" ? "Entrega tu tributo." : "El Vé exige sangre. Entrégala."; pasa = true; } }   // para deshacer, se toca la casilla de donde saliste
   else if(t && t.oro){
     if(LITE.isOn() || rbQuieto()){ const l = rgLeyenda(t, pos); aviso = l.exigen + (l.tributo ? " " + l.tributo : ""); }   // sin ceremonia, la leyenda va aquí
-    else if(pos.board[4][4] === pos.turn + "g" && !rgEsElla(pos)) aviso = "Saca a tu Gyðja del Vé o entrega una pieza.";
+    else if(pos.board[4][4] === pos.turn + "g" && !rgEsElla(pos)){ aviso = "Saca a tu Gyðja del Vé… o págalo con sangre."; pasa = true; }
   }
   bar.hidden = !aviso;
   bar.innerHTML = aviso ? '<p aria-live="polite">' + aviso + '</p>' : "";
-  const boton = (txt, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn mini"; b.textContent = txt; b.onclick = fn; bar.appendChild(b); };
+  // la voz aparece, se sostiene y se desvanece; volver a pintar el tablero no la repite
+  const clave = pasa ? aviso + "|" + L().cursor : "";
+  if(clave !== rgVozClave){ rgVozClave = clave; rgVozNacio = performance.now(); bar.classList.remove("pasa"); void bar.offsetWidth; }
+  bar.classList.toggle("pasa", pasa);
+  bar.style.animationDelay = pasa ? -(performance.now() - rgVozNacio) / 1000 + "s" : "";
+  const boton = (txt, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = txt; b.onclick = fn; bar.appendChild(b); };
   if(rgPend && rgPend.duda){ const k = rgPend.duda; boton("Que muera", () => rgMarcar("muerte", k)); boton("De piedra", () => rgMarcar("piedra", k)); }
 }
 /* Llamada desde commitMove: true si hay que esperar a que el jugador pague (la jugada se completa después) */
