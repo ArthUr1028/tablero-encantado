@@ -8656,7 +8656,7 @@ function pseudo(s,r,c){
   if(!p || s.piedra[key(r,c)]) return out;
   const yo=p[0], el=rival(yo), t=p[1];
   const meter=(tr,tc,x)=>out.push(Object.assign({de:[r,c],a:[tr,tc]},x));
-  const libre=(tr,tc)=>dentro(tr,tc) && (!b[tr][tc] || (b[tr][tc][0]===el && b[tr][tc][1]!=="k"));
+  const libre=(tr,tc)=>dentro(tr,tc) && (!b[tr][tc] || b[tr][tc][0]===el);   // el rey también se captura
   if(t==="p"){
     const d = yo==="w" ? -1 : 1, salida = yo==="w" ? 7 : 1, fin = yo==="w" ? 0 : 8;
     const corona=(tr,tc,x)=>{ if(tr===fin) for(const pr of ["q","r","b","n"]) meter(tr,tc,Object.assign({promo:pr},x)); else meter(tr,tc,x); };
@@ -8712,15 +8712,17 @@ function aplicar(s,m){
 /* ¿la pieza que acaba de entrar al Vé da jaque mate? */
 function ultimoGolpe(n,yo){
   const el=rival(yo);
-  if(!enJaque(n,el) || enJaque(n,yo)) return false;
   const t=copia(n); t.turno=el;
-  return !salidas(t).length;
+  return mate(t);
 }
-function seguras(s){
+/* ¿la jugada se lleva al rey rival? El jaque no obliga: quien lo ignore puede perderlo. */
+const capturaRey = (s,m) => s.b[m.a[0]][m.a[1]]===rival(s.turno)+"k";
+function todas(s){
   const out=[];
+  if(!rey(s,s.turno)) return out;
   for(let r=0;r<9;r++) for(let c=0;c<9;c++){
     if(!s.b[r][c] || s.b[r][c][0]!==s.turno) continue;
-    for(const m of pseudo(s,r,c)) if(!enJaque(aplicar(s,m), s.turno)) out.push(m);
+    out.push(...pseudo(s,r,c));
   }
   return out;
 }
@@ -8730,7 +8732,7 @@ function vasallos(b9,color,menos){
   for(let r=0;r<9;r++) for(let c=0;c<9;c++){
     const p=b9.b[r][c];
     if(!p || p[0]!==color || !VASALLOS.includes(p[1]) || key(r,c)===menos) continue;
-    if(!enJaque(quitar(b9,[key(r,c)]),color)) out.push(key(r,c));
+    out.push(key(r,c));
   }
   return out;
 }
@@ -8742,7 +8744,7 @@ function quitar(s,casillas){
 /* lo que hay que pagar tras m, habiendo entregado ya «pagos»: "pecado", "renta" o null */
 function deuda(s,m,pagos){
   const n=aplicar(s,m), yo=s.turno;
-  if(n.golpe) return null;   // el último golpe gana antes de cualquier cobro
+  if(n.golpe || capturaRey(s,m)) return null;   // el último golpe gana antes de cualquier cobro
   const pecado = s.b[m.a[0]][m.a[1]]===rival(yo)+"g";
   const renta = s.b[VE][VE]===yo+"g" && !enVe(m.de);
   const t=quitar(n,pagos||[]), hechos=(pagos||[]).length;
@@ -8752,16 +8754,23 @@ function deuda(s,m,pagos){
 }
 const pierde = (s,m) => { const d=deuda(s,m); return !!d && d.tipo==="pecado" && !d.opciones.length; };
 function legales(s){
-  let out=seguras(s);
+  let out=todas(s);
   if(s.b[VE][VE]===s.turno+"g" && !vasallos(s,s.turno,key(VE,VE)).length){   // sin qué entregar: debe salir
-    const salen=out.filter(m=>enVe(m.de));
-    if(salen.length) out=salen;
-    else out=out.filter(m=>!enJaque(quitar(aplicar(s,m),[key(VE,VE)]),s.turno));
+    const salen=out.filter(m=>enVe(m.de) || capturaRey(s,m));
+    if(out.some(m=>enVe(m.de))) out=salen;
   }
   return out;
 }
 /* jugadas que no son perder por profanación */
 function salidas(s){ return legales(s).filter(m=>!pierde(s,m)); }
+/* capturar al rey solo vale obedeciendo a las runas: desobedeciendo no hay riesgo que castigar */
+const vale = (s,t,m) => !capturaRey(s,m) || obedece(s,t,m);
+/* jaque mate: ninguna jugada pone al rey a salvo y tampoco hay cómo llevarse antes al rey rival */
+function mate(s){
+  if(!enJaque(s,s.turno)) return false;
+  const ms=salidas(s);
+  return !ms.some(m=>capturaRey(s,m) || !enJaque(aplicar(s,m),s.turno));
+}
 /* Tirada del turno. «azar» devuelve [0,1). */
 function tirar(s,azar){
   const mov=legales(s);
@@ -8820,14 +8829,16 @@ function cerrar(s,m,sacrificio,pagos){
   return n;
 }
 function final(s){
-  if(s.b.every(f=>f.every(p=>!p || p[1]==="k" || p[1]==="g"))) return "Tablas: nadie puede dar mate.";
-  if(salidas(s).length) return null;
   const gana="Ganan las " + (s.turno==="w"?"negras":"blancas") + ".";
+  if(!rey(s,s.turno)) return "Rey capturado. " + gana;
+  if(s.b.every(f=>f.every(p=>!p || p[1]==="k" || p[1]==="g"))) return "Tablas: nadie puede dar mate.";
+  const ms=salidas(s);
+  if(ms.some(m=>capturaRey(s,m) || !enJaque(aplicar(s,m),s.turno))) return null;
   if(enJaque(s,s.turno)) return "Jaque mate. " + gana;
-  return legales(s).length ? "Solo queda profanar. " + gana : "Tablas por rey ahogado.";
+  return !ms.length && legales(s).length ? "Solo queda profanar. " + gana : "Tablas por rey ahogado.";
 }
 
-return {inicial,enJaque,aplicar,legales,salidas,deuda,pierde,quitar,tirar,obedece,ofrendas,furia,cerrar,final,key};
+return {capturaRey,vale,mate,inicial,enJaque,aplicar,legales,salidas,deuda,pierde,quitar,tirar,obedece,ofrendas,furia,cerrar,final,key};
 })();
 const REGIN_START = "rbngkqbnr/ppppppppp/9/9/9/9/9/PPPPPPPPP/RNBQKGNBR w KQkq - 0 1 rg:0.0";
 function rgSt(s){ return { b:s.board, turno:s.turn, piedra:Object.assign({}, s.board.rg.p), enroque:s.castle, ep:s.ep, n:s.board.rg.n }; }
@@ -8838,7 +8849,8 @@ function rgTirada(s){
 }
 function rgMoves(s){
   if(s.board.rg.x) return [];
-  return RG.legales(rgSt(s)).map(m => {
+  const st = rgSt(s), ms = RG.legales(st), t = ms.some(m => RG.capturaRey(st, m)) ? rgTirada(s) : null;
+  return ms.filter(m => !t || RG.vale(st, t, m)).map(m => {
     const mv = { from:m.de, to:m.a, capture: s.board[m.a[0]][m.a[1]] || (m.ep ? (s.turn === "w" ? "bp" : "wp") : null) };
     if(m.promo) mv.promo = m.promo; if(m.ep) mv.ep = true; if(m.enr) mv.castle = m.enr; if(m.doble) mv.dbl = true;
     return mv;
@@ -15397,7 +15409,7 @@ function renderStatus(pos, oc){
   if(oc === "nokings"){ txt = "Coloca ambos reyes para jugar"; statusEl.classList.add("draw"); }
   else if(oc === "checkmate"){
     const why = isShat(pos.board) ? shatReason(pos) : "mate";
-    if(pos.board.dark || pos.board.gg || (pos.board.cv && !kingPos(pos.board, pos.turn))) txt = "¡Rey capturado! Ganan " + winner;   // 2.103
+    if(pos.board.dark || pos.board.gg || ((pos.board.cv || pos.board.rg) && !kingPos(pos.board, pos.turn))) txt = "¡Rey capturado! Ganan " + winner;   // 2.103
     else txt = why === "ahogado" ? "Rey ahogado — en el shatranj pierde quien no puede mover: ganan " + winner
         : why === "reysolo" ? "Rey solo — ganan " + winner
         : "Jaque mate — ganan " + winner;

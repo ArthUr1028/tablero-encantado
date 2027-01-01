@@ -68,14 +68,14 @@ function crearClaudiaRegin(RG){
     for(const m of RG.salidas(s)){
       const captura = !!s.b[m.a[0]][m.a[1]] || m.ep || !!m.promo;
       if(soloCapturas && !captura) continue;
-      const n0 = RG.aplicar(s, m);
+      const n0 = RG.aplicar(s, m), rey = RG.capturaRey(s, m);
       let pagos = [], d, guarda = 0;
       while(!n0.golpe && (d = RG.deuda(s, m, pagos)) && d.opciones.length && guarda++ < 3){
         let mejor = null, costo = 1e9;
         for(const k of d.opciones){ const [r, c] = k.split(",").map(Number), q = n0.b[r][c], x = q ? VALOR[q[1]] : 0; if(x < costo){ costo = x; mejor = k; } }
         pagos.push(mejor);
       }
-      out.push({ m, pagos, n:RG.cerrar(s, m, null, pagos), tipo:tipoDe(s, m), captura, golpe:!!n0.golpe, caida:!!n0.caida, yo });
+      out.push({ m, pagos, n:RG.cerrar(s, m, null, pagos), tipo:tipoDe(s, m), captura, rey, golpe:!!n0.golpe || rey, caida:!!n0.caida, yo });
     }
     return out;
   }
@@ -95,7 +95,8 @@ function crearClaudiaRegin(RG){
     const mejor = {};
     jugadas.forEach((h, i) => { if(mejor[h.tipo] === undefined || valores[i] > mejor[h.tipo]) mejor[h.tipo] = valores[i]; });
     const tipos = Object.keys(mejor), precio = {};
-    let total = -1e18; for(const t of tipos) if(mejor[t] > total) total = mejor[t];
+    /* al rey no se le captura desobedeciendo */
+    let total = -1e18; jugadas.forEach((h, i) => { if(!h.rey && valores[i] > total) total = valores[i]; });
     for(const t of tipos) precio[t] = precioPiedra(s, s.turno, t);
     let suma = 0;
     for(const [a, b, r, w] of tiradas(tipos)){
@@ -117,6 +118,7 @@ function crearClaudiaRegin(RG){
     }
     const js = hijos(s);
     if(!js.length) return RG.enJaque(s, yo) || RG.legales(s).length ? -GANA : 0;
+    if(js.some(h => h.rey) && (!cfg.runas || s.n < 2)) return GANA;
     const valores = [];
     let mejor = -1e18;
     for(const h of js){
@@ -129,25 +131,28 @@ function crearClaudiaRegin(RG){
   function piensa(s, t, nivel, azar){
     azar = azar || Math.random;
     const cfg = NIVELES[nivel] || NIVELES[5];
-    const legales = RG.salidas(s);
-    const jugadas = (legales.length ? legales : RG.legales(s)).map(m => {
+    const vale = m => !t || RG.vale(s, t, m);
+    const legales = RG.salidas(s).filter(vale);
+    const jugadas = (legales.length ? legales : RG.legales(s).filter(vale)).map(m => {
       const { pagos, piedra } = completa(s, t, m), n0 = RG.aplicar(s, m);
-      return { m, pagos, piedra, n:RG.cerrar(s, m, piedra, pagos), golpe:!!n0.golpe, obedece:!t || RG.obedece(s, t, m) };
+      const n = RG.cerrar(s, m, piedra, pagos);
+      return { m, pagos, piedra, n, golpe:!!n0.golpe || RG.capturaRey(s, m), obedece:!t || RG.obedece(s, t, m), expuesto:RG.enJaque(n, s.turno) };
     });
     if(!jugadas.length) return null;
     const sale = j => ({ de:j.m.de, a:j.m.a, promo:j.m.promo, pagos:j.pagos, piedra:j.piedra });
     /* mate en el acto: hasta un principiante lo ve casi siempre */
     for(const j of jugadas){
-      j.mate = j.golpe || (RG.enJaque(j.n, j.n.turno) && !RG.salidas(j.n).length);
-      if(j.mate && (nivel > 0 || azar() < .7)) return sale(j);
+      j.mate = j.golpe || RG.mate(j.n);
+      if(j.mate && (nivel > 0 || RG.capturaRey(s, j.m) || azar() < .7)) return sale(j);
     }
     if(cfg.azar && azar() < cfg.azar){
-      const o = jugadas.filter(j => j.obedece), l = o.length ? o : jugadas;
+      const a = jugadas.filter(j => !j.expuesto), c = a.length ? a : jugadas, o = c.filter(j => j.obedece), l = o.length ? o : c;
       return sale(l[Math.floor(azar() * l.length)]);
     }
     for(const j of jugadas){
       j.v = j.mate ? GANA : -valora(j.n, j.n.turno);
       if(cfg.fondo >= 2) j.v = j.mate ? GANA : -busca(j.n, 1, cfg);
+      else if(j.expuesto && !j.mate) j.v -= 900;   // dejar al rey a tiro
     }
     jugadas.sort((a, b) => b.v - a.v);
     if(cfg.fondo >= 3){
