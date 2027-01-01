@@ -1114,7 +1114,7 @@
   .grab .g-filo{ background:var(--sc-filo); opacity:.8; }
   .grab .g-surco{ background:var(--sc-hondo); opacity:.92; }
   html.lite .grab-polvo{ display:none !important; }
-  body:not(.tablero3d) .grab, body:not(.tablero3d) .grab-polvo{ display:none; }   /* 2.485: los estandartes grabados son parte de «Textura del tablero»: quien la apaga, no los ve */
+  body:not(.tablero3d) .grab, body:not(.tablero3d) .grab-polvo, body:not(.tablero3d) #board .cell .rg-grab{ display:none; }   /* 2.485: los estandartes grabados son parte de «Textura del tablero»: quien la apaga, no los ve */
   .trono .tr-hondo{ stroke:var(--sc-hondo); stroke-width:2.1; opacity:.72; }
   .trono .tr-filo{ stroke:var(--sc-filo); stroke-width:1.6; opacity:.44; }
   #board .cell.drk .trono .tr-filo{ opacity:.7; }
