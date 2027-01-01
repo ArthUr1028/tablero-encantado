@@ -8620,7 +8620,7 @@ const ORTO = [[1,0],[-1,0],[0,1],[0,-1]], DIAG = [[1,1],[1,-1],[-1,1],[-1,-1]];
 const SALTO = [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]];
 
 function inicial(){
-  const fila = c => ["r","n","b","q","k","g","b","n","r"].map(t => c+t);
+  const fila = c => ["r","n","b","q","k","b","g","n","r"].map(t => c+t);
   const b = [fila("b"), Array(9).fill("bp")];
   for(let i=0;i<5;i++) b.push(Array(9).fill(""));
   b.push(Array(9).fill("wp"), fila("w"));
@@ -8829,7 +8829,7 @@ function final(s){
 
 return {inicial,enJaque,aplicar,legales,salidas,deuda,pierde,quitar,tirar,obedece,ofrendas,furia,cerrar,final,key};
 })();
-const REGIN_START = "rnbqkgbnr/ppppppppp/9/9/9/9/9/PPPPPPPPP/RNBQKGBNR w KQkq - 0 1 rg:0.0";
+const REGIN_START = "rnbqkbgnr/ppppppppp/9/9/9/9/9/PPPPPPPPP/RNBQKBGNR w KQkq - 0 1 rg:0.0";
 function rgSt(s){ return { b:s.board, turno:s.turn, piedra:Object.assign({}, s.board.rg.p), enroque:s.castle, ep:s.ep, n:s.board.rg.n }; }
 function rgMot(mv){ return { de:mv.from, a:mv.to, promo:mv.promo, ep:mv.ep, enr:mv.castle, doble:mv.dbl }; }
 function rgTirada(s){
@@ -16438,7 +16438,7 @@ function rgCelda(cell, pos, vista, t, r, c, lastMv, anim){
   const k = r + "," + c, piedra = (vista ? vista.piedra : pos.board.rg.p)[k];
   if(rgOcultas.has(k)) cell.classList.add("rg-oculta");
   if(r === 4 && c === 4){ cell.classList.add("rg-ve"); cell.insertAdjacentHTML("beforeend", RG_LOSA); }
-  else if(r <= 1 || r >= 7) cell.insertAdjacentHTML("beforeend", rgGrabada(r === 0 || r === 8 ? "rnbqkgbnr"[c] : "p", r * 9 + c));
+  else if(r <= 1 || r >= 7) cell.insertAdjacentHTML("beforeend", rgGrabada(r === 0 || r === 8 ? "rnbqkbgnr"[c] : "p", r * 9 + c));
   if(piedra && !rgPorPiedra.has(k)){ cell.classList.add("rg-piedra"); cell.dataset.piedra = piedra; }
   if(anim && lastMv && lastMv.caida && r === 4 && c === 4){
     if(rgYaArdio){ rgYaArdio = false; rgEsperaVe = Math.max(0, rgArdeHasta - performance.now()); }
@@ -16707,7 +16707,7 @@ function rgHilosCrear(){
   api.lienzo = c;
   return api;
 }
-let rgYaSono = false, rgXcarga = null, rgXocupado = false, rgHuellas = [];
+let rgOcupadoHasta = 0, rgYaSono = false, rgXcarga = null, rgXocupado = false, rgHuellas = [];
 function rgEscenas(){
   if(!rgXcarga) rgXcarga = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "regin-escenas.js"; sc.onload = () => ok(window.RGX); sc.onerror = () => { rgXcarga = null; no(new Error("escenas")); }; document.head.appendChild(sc); });
   return rgXcarga;
@@ -16865,6 +16865,50 @@ function rgMarcos(andar, dx, dy, bw){
   if(andar.t === "b") return [{ transform:"translate(" + dx + "px," + dy + "px) scale(1)", offset:0 }, { transform:"translate(" + (dx * .55) + "px," + (dy * .55 - bw * .7) + "px) scale(1.35)", offset:.45 }, { transform:"translate(0,0) scale(1)", offset:1 }];
   return [{ transform:"translate(" + dx + "px," + dy + "px) scale(1)", offset:0, easing:"ease-out" }, { transform:"translate(" + (dx * 1.06) + "px," + (dy * 1.06) + "px) scale(1.28,1.18)", offset:.28, easing:"cubic-bezier(.7,0,.9,.4)" }, { transform:"translate(" + (-dx * .05) + "px," + (-dy * .05) + "px) scale(1.2)", offset:.68 }, { transform:"translate(0,0) scale(1)", offset:1 }];
 }
+/* ---------- claudIA juega Regin: su juicio vive en regin-claudia.js (un worker); aquí se le pregunta y se representa su jugada ---------- */
+let rgMente = null, rgPregunta = 0, rgEsperaT = null;
+function rgMenteLista(){
+  if(rgMente) return rgMente;
+  const codigo = [...document.scripts].map(x => x.textContent).find(t => t.includes("const RG = (function(){") && t.includes("const REGIN_START"));
+  const i = codigo.indexOf("const RG = (function(){"), j = codigo.indexOf("const REGIN_START", i);
+  rgMente = new Worker("regin-claudia.js");
+  rgMente.postMessage({ reglas:codigo.slice(i, j) });
+  rgMente.onerror = e => { console.error(e); rgMente = null; machineThinking = false; };
+  return rgMente;
+}
+function rgMaquina(){
+  if(!vsMachine || liveGame || currentMode !== "play" || !atLive() || machineThinking || game.result || rgPend || !matchStarted || matchPaused) return;
+  const pos = liveState();
+  if(!pos.board.rg || pos.turn === machineHumanColor || END_OC.includes(outcome(pos))) return;
+  clearTimeout(rgEsperaT);
+  const falta = Math.max(rgCer ? rgCer.listo - performance.now() + 1700 : 0, rgArdeHasta - performance.now(), rgOcupadoHasta - performance.now());
+  if(falta > 50){ rgEsperaT = setTimeout(rgMaquina, falta + 60); return; }
+  const id = ++rgPregunta, fen = toFEN(pos), t = rgTirada(pos);
+  machineThinking = true; machineT0 = Date.now(); machineForFEN = fen; updateMachineUI("regin");
+  const w = rgMenteLista();
+  w.onmessage = e => {
+    if(e.data.id !== id) return;
+    const r = e.data.jugada, sigue = () => { machineThinking = false; if(!vsMachine || toFEN(liveState()) !== fen || !atLive()){ updateMachineUI(variantOf(liveState().board)); return; }
+      const mv = r && rgMoves(liveState()).find(x => sameSq(x.from, r.de) && sameSq(x.to, r.a) && (x.promo || "") === (r.promo || ""));
+      if(mv) rgJuegaElla(liveState(), mv, r); };
+    if(e.data.error){ console.error(e.data.error); machineThinking = false; return; }
+    setTimeout(sigue, machineHumanPause(rgMoves(pos).length));
+  };
+  w.postMessage({ id, s:rgSt(pos), t, nivel:machineLevel });
+}
+/* sus sacrificios se ven igual que los tuyos: la pieza viaja, arde o caen los dioses, la tierra se traga el tributo y al final se cierra la jugada */
+function rgJuegaElla(pos, mv, r){
+  const pagos = r.pagos || [], piedra = r.piedra || null;
+  if(!pagos.length){ commitMove(Object.assign({}, mv, { pagos, piedra:piedra || undefined, rgListo:true })); return; }
+  rgPend = { pos, mv, t:rgTirada(pos), pagos:[], opciones:[], tipo:"ella" };
+  const cae = !!(mv.capture && mv.capture[1] === "g"), calma = LITE.isOn() || rbQuieto();
+  const epoca = rgEpoca, cierra = () => { if(rgPend && rgPend.tipo === "ella" && epoca === rgEpoca) rgCerrar(pagos, piedra); };
+  if(cae) rgIra(pos, mv);
+  render(); rgVuela();
+  if(calma) return cierra();
+  const espera = () => { if(epoca !== rgEpoca || !rgPend) return; if(rgXocupado) return setTimeout(espera, 400); cierra(); };
+  setTimeout(espera, cae ? 2500 : 1400);
+}
 function rgMesaCrear(){
   if(rgMesaEl) return;
   rgMesaEl = document.createElement("div"); rgMesaEl.id = "rg-mesa"; rgMesaEl.setAttribute("aria-hidden", "true"); rgMesaEl.hidden = true;
@@ -16912,7 +16956,7 @@ function rgMarcas(sinHumo){
   if(liveState().board.rg) rgHuellas.forEach(h => { if(h.ply < capturedMoves().length || rgPend && h.ply === capturedMoves().length) boardEl.appendChild(h.lienzo); else h.lienzo.remove(); });
   const M = rgMarcaDe, sitios = [], piedra = [], celdas = [...boardEl.querySelectorAll(":scope > .cell")];
   let sangre = false;
-  if(!sinHumo && rgPend && !rgXocupado){   // los candidatos al sacrificio: humo rojizo (muerte) o gris (piedra)
+  if(!sinHumo && rgPend && rgPend.tipo !== "ella" && !rgXocupado){   // los candidatos al sacrificio: humo rojizo (muerte) o gris (piedra)
     const en = k => celdas.indexOf(rgCelDe(k));
     let rojos = [], grises = [];
     if(rgPend.furia){
@@ -16954,13 +16998,15 @@ const RG_FRASES = [
 ];
 function rgLeyenda(t, pos){
   const a = RG_UNO[t.oro[0]], b = RG_UNO[t.oro[1]], [pide, union, cobra] = RG_FRASES[(pos.board.rg.seed + pos.board.rg.n) % RG_FRASES.length];
-  return { exigen:pide(a === b ? a : a + " o " + b) + (t.rojo ? union : "."), tributo:t.rojo ? cobra(RG_TUYO[t.rojo]) : "" };
+  const dos = a === b ? a : a + " o " + b;
+  if(vsMachine && !liveGame && pos.turn !== machineHumanColor) return { exigen:"CLAUDIA moverá " + dos + (t.rojo ? "," : "."), tributo:t.rojo ? "o su " + RG_UNO[t.rojo] + " la pagará." : "" };
+  return { exigen:pide(dos) + (t.rojo ? union : "."), tributo:t.rojo ? cobra(RG_TUYO[t.rojo]) : "" };
 }
 function rgBarra(pos, t, oc){
   const bar = document.getElementById("rg-bar");
   let aviso = "";
   if(rgPend && rgPend.furia){ if(rgPend.duda) aviso = "¿Qué hará " + rgEl(rgPieza(pos.board, rgPend.duda)) + " de " + rgSq(pos.board, rgCas(rgPend.duda)) + "?"; }
-  else if(rgPend){ if(rgPend.tipo !== "piedra") aviso = (rgPend.tipo === "pecado" ? "Pecado imperdonable: " : "El Vé exige su precio: ") + "toca la pieza que entregas."; }
+  else if(rgPend){ if(rgPend.tipo !== "piedra" && rgPend.tipo !== "ella") aviso = (rgPend.tipo === "pecado" ? "Pecado imperdonable: " : "El Vé exige su precio: ") + "toca la pieza que entregas."; }
   else if(t && t.oro){
     if(LITE.isOn() || rbQuieto()){ const l = rgLeyenda(t, pos); aviso = l.exigen + (l.tributo ? " " + l.tributo : ""); }   // sin ceremonia, la leyenda va aquí
     else if(pos.board[4][4] === pos.turn + "g") aviso = "Saca a tu Gyðja del Vé o entrega una pieza.";
@@ -16969,7 +17015,7 @@ function rgBarra(pos, t, oc){
   bar.innerHTML = aviso ? '<p aria-live="polite">' + aviso + '</p>' : "";
   const boton = (txt, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn mini"; b.textContent = txt; b.onclick = fn; bar.appendChild(b); };
   if(rgPend && rgPend.duda){ const k = rgPend.duda; boton("Que muera", () => rgMarcar("muerte", k)); boton("De piedra", () => rgMarcar("piedra", k)); }
-  if(rgPend && aviso) boton("Deshacer la jugada", () => { rgPend = null; render(); });
+  if(rgPend && rgPend.tipo !== "ella" && aviso) boton("Deshacer la jugada", () => { rgPend = null; render(); });
 }
 /* Llamada desde commitMove: true si hay que esperar a que el jugador pague (la jugada se completa después) */
 function rgCobrar(pos, mv){
@@ -17023,7 +17069,7 @@ function rgMarcar(rol, k){
   rgPend[rol] = k; rgPend.duda = null; rgResolver();
 }
 function rgTocar(r, c){
-  if(rgXocupado) return;
+  if(rgXocupado || rgPend.tipo === "ella") return;
   if(sameSq(rgPend.mv.from, [r, c])){ rgRotas.clear(); if(rgPend.ardio && window.RGX){ rgEpoca++; window.RGX.corta(); } rgPend = null; return render(); }
   const k = r + "," + c, p = rgPend;
   if(!p.furia){
@@ -17942,7 +17988,6 @@ function switchVariant(target){
   // 2.142: CLAUDIA ya juega Dark a ciegas, así que cambiar a Dark conserva al rival elegido (antes se apagaba)
   newGame(VARIANT_START[target], keepMeta);
   if(target === "throneless" && !vsMachine && !liveGame && !retoActive){ vsMachine = true; persistMachinePrefs(); try{ applyAutoNames(); }catch(e){} }   // 2.430: el secreto vive en este aparato: solo contra CLAUDIA
-  if(target === "regin" && vsMachine && !liveGame){ vsMachine = false; persistMachinePrefs(); try{ applyAutoNames(); }catch(e){} }
   renderPalette();
   persist(); render();
 }
@@ -18000,7 +18045,7 @@ const VARIANT_INFO = {
     "El Vé (centro) mata a quien se detiene en él, salvo que dé mate. El rey nunca lo pisa.",
     "La Gyðja puede entrar al Vé, pero quedarse más de un turno cuesta una pieza.",
     "Toca el Vé para releer las piedras.",
-    "Coro del Valhalla: «celestial voice angel», de kevp888 (Kevin Luce), freesound.org/s/710105, licencia CC BY 4.0." ], note:"Por ahora, dos personas en el mismo aparato: sin CLAUDIA, Oraculum ni Clan." },
+    "Coro del Valhalla: «celestial voice angel», de kevp888 (Kevin Luce), freesound.org/s/710105, licencia CC BY 4.0." ], note:"Juega contra CLAUDIA o contra otra persona en el mismo aparato. Todavía sin Oraculum ni Clan." },
   gargola: { art:"gargola", hof:"gargola", rules:[
     "El ajedrez de siempre, más una gárgola de piedra que no es de nadie.",
     "Cada turno: mueve una pieza y después lleva la gárgola a otra casilla vacía.",
@@ -18274,13 +18319,14 @@ function updateMachineUI(variant){
   const rivalMaquinaBtn = document.getElementById("rival-maquina");
   const panel = document.getElementById("machine-panel");
   if(!rivalHumanoBtn || !rivalMaquinaBtn || !panel) return;
-  rivalMaquinaBtn.disabled = variant === "regin";   // 2.142: CLAUDIA ya juega Dark Chess (a ciegas)
+  rivalMaquinaBtn.disabled = false;   // 2.142: CLAUDIA ya juega Dark Chess (a ciegas)
   rivalHumanoBtn.setAttribute("aria-pressed", String(!vsMachine));
   rivalMaquinaBtn.setAttribute("aria-pressed", String(vsMachine));
   panel.hidden = !vsMachine;
   document.getElementById("machine-side-w").setAttribute("aria-pressed", String(machineHumanColor === "w"));
   document.getElementById("machine-side-b").setAttribute("aria-pressed", String(machineHumanColor === "b"));
   document.getElementById("machine-level").value = String(machineLevel);
+  document.getElementById("trainer-seg").hidden = document.getElementById("trainer-note").hidden = variant === "regin";   // el entrenador usa un motor que no conoce estas reglas
   const note = document.getElementById("machine-note");
   if(!note) return;
   // Fase 6 + Fase B: la Máquina ya juega en las tres variantes — clásico
@@ -24532,7 +24578,7 @@ function atomicTactic(pos, level, engineMv, legal){   // devuelve la jugada expl
 }
 const CLASSIC_RANDOM_BLEND = { 0: 0.6, 5: 0.2 }; // fracción de jugadas al azar puro; sin entrada = 0
 function maybeMachineMove(){
-  if(liveState().board.rg) return;
+  if(liveState().board.rg) return rgMaquina();
   // Ronda "reloj": game.result ya puede estar puesto por un tiempo agotado
   // (ver clockTick) sin que eso se note en outcome(pos) — outcome() se
   // deriva solo del tablero, y el tablero no cambió. Sin este freno,
