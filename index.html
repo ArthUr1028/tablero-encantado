@@ -2756,7 +2756,11 @@
   #board .cell.rg-ve > u{ position:absolute; width:2px; height:2px; margin:-1px; border-radius:50%; background:#fff3cf; box-shadow:0 0 3px 1px rgba(255,205,110,.85); opacity:0; animation:rgChispa 3.2s ease-in-out infinite; pointer-events:none; text-decoration:none; }
   @keyframes rgChispa{ 0%,100%{ opacity:0; transform:translateY(1px) scale(.4); } 50%{ opacity:1; transform:translateY(-2px) scale(1); } }
   @media (prefers-reduced-motion:reduce){ #board .cell.rg-ve > u{ animation:none; opacity:.6; } }
-  .cell.rg-piedra > .piece{ filter:grayscale(1) brightness(.75); }
+  #board .cell.rg-piedra > .piece{ filter:grayscale(1) brightness(.75); }
+  body #board .cell.rg-piedra > .piece.piece.rg-estatua:has(> svg){ filter:brightness(.8) contrast(1.2) drop-shadow(0 1.5px 2px rgba(0,0,0,.85)); background-size:100% 100%; background-repeat:no-repeat; }
+  body #board .cell.rg-piedra > .piece.rg-estatua > svg{ visibility:hidden; }
+  #board .cell.rg-oculta > .piece{ visibility:hidden !important; }
+  .rb-piedra{ filter:grayscale(1) brightness(.8) contrast(1.15) drop-shadow(1px 1.5px 1px rgba(0,0,0,.8)) !important; }
   .cell.rg-piedra::before{ content:attr(data-piedra); position:absolute; right:2px; bottom:1px; z-index:3; font:bold 11px sans-serif; color:#fff; text-shadow:0 0 3px #000; }
   #board .cell.rg-muere > .piece, #board .cell.rg-petrea > .piece{ translate:0 -6%; cursor:pointer; }
   #board .cell.rg-marcaM > .piece, #board .cell.rg-marcaP > .piece{ translate:0 -12%; scale:1.14; }
@@ -13007,8 +13011,9 @@ function rubbleState(fogV){
       const by = scarBy(m, i, fogV);
       marcar(r0, m.to[1], { by, m, age, seed: semilla });
     }
+    const enPiedra = variante === "regin" && (() => { const st = branch && i >= branch.diverge ? branch.states[i - branch.diverge] : game.states[i]; return !!(st && st.board.rg && st.board.rg.p[m.to.join()]); })();
     (atomic ? atomFrags(m, i, nCols) : rubbleFrags(darkNoVista(m, i, fogV) ? Object.assign({}, m, { azar: true }) : m, i, nCols)).forEach(f => {   // 2.410 · si no la viste, los trozos se dispersan al azar
-      f.age = age;
+      f.age = age; f.piedra = enPiedra;
       if(age === 0) nuevos.push(f);
       if(age === f.vida) polvo.push(f);
       if(age >= f.vida) return;
@@ -13276,7 +13281,8 @@ function dirtNode(semillas, girado){
   return el;
 }
 // El trozo en reposo, dentro de una caja del tamaño de la casilla donde cayó (u, v = sitio en esa casilla, ya en coordenadas de pantalla)
-function rubblePiece(f, u, v, look){
+function rubblePiece(...a){ const el = rubblePieceBase(...a); if(a[0].piedra) el.classList.add("rb-piedra"); return el; }
+function rubblePieceBase(f, u, v, look){
   const el = document.createElement("span");
   el.className = "rb rb-" + f.color; el.dataset.id = f.id; el.dataset.k = f.k;
   const sh = f.sh, tx = ((u * 100 - (5 + sh.cx * 90)) / .9).toFixed(1), ty = ((v * 100 - (5 + sh.cy * 90)) / .9).toFixed(1);
@@ -15315,9 +15321,11 @@ function render(){
 
   if(pos.board.rg){
     rgBarra(pos, rgT, oc);
-    if(rgT && rgT.oro && !rgPend && matchStarted && !matchPaused && atLive()) rgRitual(pos, rgT, Math.max(tarda, lastMv && lastMv.caida ? 7400 : 0) + (sfxAnim ? 250 : 0));
+    const rgTarda = pos.board.rg ? rgPiedraEscenas(pos, lastMv, sfxAnim) : 0;
+    if(rgT && rgT.oro && !rgPend && matchStarted && !matchPaused && atLive()) rgRitual(pos, rgT, Math.max(tarda, rgTarda, lastMv && lastMv.caida ? 7400 : 0) + (sfxAnim ? 250 : 0));
     else rgRitoFin();
     rgMarcaDe = rgT && rgT.oro && !rgPend ? { pos, t:rgT } : null;
+    if(pos.board.rg) rgEstatuaPon();
     if(pos.board.rg) rgEscenas().catch(() => {});
     rgMarcas();
   }
@@ -16408,6 +16416,7 @@ const RG_LOSA = (function(){
 })();
 function rgCelda(cell, pos, vista, t, r, c, lastMv, anim){
   const k = r + "," + c, piedra = (vista ? vista.piedra : pos.board.rg.p)[k];
+  if(rgOcultas.has(k)) cell.classList.add("rg-oculta");
   if(r === 4 && c === 4){ cell.classList.add("rg-ve"); cell.insertAdjacentHTML("beforeend", RG_LOSA); }
   else if(r <= 1 || r >= 7) cell.insertAdjacentHTML("beforeend", rgGrabada(r === 0 || r === 8 ? "rnbqkgbnr"[c] : "p", r * 9 + c));
   if(piedra){ cell.classList.add("rg-piedra"); cell.dataset.piedra = piedra; }
@@ -16713,6 +16722,42 @@ function rgTragar(pagos, fin){
   rgEscenas().then(X => X.tragar(cel, rgFigura(q[1], q[0], rgCas(k)[1]), huella => { rgXocupado = false; if(huella) rgHuellas.push({ ply:capturedMoves().length, lienzo:huella }); fin(); }))
     .catch(e => { console.error(e); rgXocupado = false; fin(); });
 }
+/* ---------- la piedra: transformación, estatua, estallido y despertar ---------- */
+const rgOcultas = new Set(), rgEstatuas = new Map(), rgPiedraVista = new Set();
+const rgClaveFig = (pieza, c) => pieza + ("nbrqg".includes(pieza[1]) && displayOrder(9).cols.indexOf(c) < 4.5 ? "e" : "");
+function rgEstatuaPon(){   // las petrificadas que están a la vista visten su estatua
+  const B = liveState().board; if(!B.rg) return;
+  Object.keys(B.rg.p).forEach(k => {
+    const [r, c] = rgCas(k), cel = rgCelDe(k), p = cel && cel.querySelector(":scope > .piece"), q = B[r][c]; if(!p || !q) return;
+    const clave = rgClaveFig(q, c), url = rgEstatuas.get(clave);
+    if(url){ p.classList.add("rg-estatua"); p.style.backgroundImage = "url(" + url + ")"; return; }
+    if(url === undefined){ rgEstatuas.set(clave, ""); rgEscenas().then(X => X.estatua(rgFigura(q[1], q[0], c), 64)).then(u => { if(u){ rgEstatuas.set(clave, u); rgEstatuaPon(); } else rgEstatuas.delete(clave); }).catch(() => rgEstatuas.delete(clave)); }
+  });
+}
+function rgOculta(k, si){
+  si ? rgOcultas.add(k) : rgOcultas.delete(k);
+  const cel = rgCelDe(k); if(cel) cel.classList.toggle("rg-oculta", si);
+}
+/* qué le pasó a la piedra con la última jugada; devuelve cuánto (ms) conviene que esperen las runas siguientes */
+function rgPiedraEscenas(pos, lastMv, animar){
+  if(!animar || !lastMv || !lastMv.to || LITE.isOn() || rbQuieto()) return 0;
+  const prev = L().states[L().cursor - 1]; if(!prev || !prev.board.rg) return 0;
+  const clave = pos.board.rg.seed + ":" + pos.board.rg.n; if(rgPiedraVista.has(clave)) return 0;
+  rgPiedraVista.add(clave);
+  const antes = prev.board.rg.p, ahora = pos.board.rg.p;
+  const escena = (k, q, tipo, tarda) => {
+    rgOculta(k, true);
+    setTimeout(() => rgEscenas().then(X => { const cel = rgCelDe(k); if(!cel) return rgOculta(k, false); X[tipo](cel, rgFigura(q[1], q[0], rgCas(k)[1]), () => rgOculta(k, false)); }).catch(() => rgOculta(k, false)), tarda);
+  };
+  let espera = 0;
+  if(antes[lastMv.to.join()]){ setTimeout(() => rgEscenas().then(X => X.estalla()).catch(() => {}), 250); }
+  Object.keys(antes).forEach(k => {
+    const [r, c] = rgCas(k), q = pos.board[r][c];
+    if(!ahora[k] && q && q === prev.board[r][c] && k !== lastMv.to.join()){ escena(k, q, "despierta", 200); espera = 4600; }
+  });
+  if(lastMv.piedra && ahora[lastMv.piedra]){ const [r, c] = rgCas(lastMv.piedra), q = pos.board[r][c]; if(q){ escena(lastMv.piedra, q, "piedra", 520); espera = 4900; } }
+  return espera;
+}
 function rgMesaCrear(){
   if(rgMesaEl) return;
   rgMesaEl = document.createElement("div"); rgMesaEl.id = "rg-mesa"; rgMesaEl.setAttribute("aria-hidden", "true"); rgMesaEl.hidden = true;
@@ -16886,7 +16931,8 @@ function rgTocar(r, c){
 function rgCerrar(pagos, piedra){
   const { mv, volo } = rgPend;
   const hecho = Object.assign({}, mv, { pagos, piedra: piedra || undefined, rgListo:true });
-  rgTragar(pagos, () => { rgPend = null; slideSkipFly = rgYaSono = !!volo; commitMove(hecho); slideSkipFly = false; });
+  const aEstatua = !!rgPend.pos.board.rg.p[mv.to.join()];
+  rgTragar(pagos, () => { rgPend = null; slideSkipFly = !!volo; rgYaSono = !!volo || aEstatua; commitMove(hecho); slideSkipFly = false; });
 }
 
 function commitMove(mv, cargada){
