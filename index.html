@@ -7562,7 +7562,7 @@ var MATE = (function(){
   const tx = t => { try{ return darkTx(t); }catch(e){ return t; } };
   function end(inmediato){
     const c = sc; if(!c) return;
-    sc = null;
+    sc = null; try{ if(window.RGX) window.RGX.calla(); }catch(e){}
     c.timers.forEach(clearTimeout); cancelAnimationFrame(c.raf);
     document.removeEventListener("keydown", c.key, true);
     const el = c.el;
@@ -7636,7 +7636,7 @@ var MATE = (function(){
     if(nombre.length > 12) el.querySelector(".mfx-title").classList.add("largo");
     el.querySelector("em").textContent = tx(sub);
     if(esVigilia(pos)){ const regla = document.createElement("small"); regla.className = "mfx-regla"; regla.textContent = tx("Quien no puede moverse, gana"); el.querySelector("em").after(regla); }
-    const dicho = voz(pos), caja = el.querySelector(".mfx-voz");
+    const dicho = rgAscension(pos, L().moves[L().cursor - 1]) ? "No has caído. Has ascendido. En los salones del Valhalla se entonarán canciones en tu nombre." : voz(pos), caja = el.querySelector(".mfx-voz");
     if(dicho) caja.querySelector("p").textContent = "«" + dicho + "»"; else caja.remove();
     el.querySelector(".mfx-skip").textContent = tx("Toca para continuar");
     try{ mkCancelHold(); }catch(e){}   // la pulsación que jugó el mate no debe convertirse en una marca
@@ -10819,6 +10819,7 @@ function sfxOnRender(lastMv, oc, hadAnim){
     if(lastMv && !lastMv.drop && lastMv.from){ const prev = line.states[cur - 1]; if(prev && prev.board.zh && prev.board.zh.sl && prev.board.zh.sl[lastMv.from[0] + "," + lastMv.from[1]]) lastMv = Object.assign({}, lastMv, { slave: true }); }
   }catch(e){}
   try{ if(oc === "normal" && alNuevaAmenaza()) oc = "check"; }catch(e){}   // 2.518 · Alicia: los tambores del jaque suenan cuando la jugada amenaza al rey rival
+  if(lastMv && lastMv.capture && lastMv.to && lastMv.to[0] === 4 && lastMv.to[1] === 4 && oc === "checkmate" && liveState().board.rg) lastMv = Object.assign({}, lastMv, { capture:null });
   if(rgYaSono && (oc === "normal")) rgYaSono = false; else { rgYaSono = false; SFX.move(lastMv, oc); }
   try{ hapOnMove(lastMv, oc); }catch(e){}   // 2.129
 }
@@ -15309,7 +15310,8 @@ function render(){
   }
   try{ MARCO.update(rubble ? { rows, cols, mate:mateMarco, anim:sfxAnim } : null); }catch(e){ console.error(e); }
   if(sfxAnim && mateSq && !vis){
-    try{ MATE.start(pos, liveGame ? liveGame.myColor : finView ? finView.color : vsMachine ? machineHumanColor : null, (mateMarco ? 1000 : 0) + tarda); }catch(e){ console.error(e); }
+    const rgSube = rgAscension(pos, lastMv); if(rgSube) rgAsciende(rgSube, tarda);
+    try{ MATE.start(pos, liveGame ? liveGame.myColor : finView ? finView.color : vsMachine ? machineHumanColor : null, (mateMarco ? 1000 : 0) + tarda + (rgSube && !LITE.isOn() && !rbQuieto() ? 5600 : 0)); }catch(e){ console.error(e); }
   } else if(MATE.active() && !mateSq) MATE.end(true);
   // en la niebla el espadazo no espera: su retraso delataría cuánto avanzó la pieza
   try{ sfxOnRender(lastMv && (tarda || golpe) ? Object.assign({}, lastMv, { espera: tarda / 1000, golpe: vis ? 0 : golpe / 1000 }) : lastMv || darkStepMv(), oc, sfxAnim); }catch(e){}
@@ -16818,6 +16820,20 @@ function rgCambio(pos){   // ¿se está viendo otra posición? (jugada nueva, at
   rgUltima = pos; rgOcultas.clear(); rgXocupado = false;
   if(game !== rgPartida){ rgPartida = game; rgHuellas = []; }
   if(rgSigue) rgSigue = false; else { rgEpoca++; if(window.RGX) window.RGX.corta(); document.querySelectorAll("canvas.rgx-hueco").forEach(e => e.remove()); }
+}
+/* ¿la última jugada dio mate desde el Vé? Esa pieza debía morir: asciende */
+function rgAscension(pos, lastMv){
+  if(!pos.board.rg || !lastMv || !lastMv.to || lastMv.to[0] !== 4 || lastMv.to[1] !== 4) return null;
+  const q = pos.board[4][4];
+  return q && q[1] !== "g" && outcome(pos) === "checkmate" ? q : null;
+}
+function rgAsciende(q, tarda){
+  if(LITE.isOn() || rbQuieto()) return;
+  const epoca = rgEpoca;
+  rgEscenas().then(async X => {
+    const fig = await rgFigura3D(q[1], q[0], 4);
+    setTimeout(() => { const ve = rgCelDe("4,4"); if(epoca === rgEpoca && ve) X.asciende(ve, fig, () => rgOculta("4,4", true)); }, tarda);
+  }).catch(e => console.error(e));
 }
 function rgMesaCrear(){
   if(rgMesaEl) return;
