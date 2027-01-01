@@ -2747,6 +2747,10 @@
   #rg-mesa .rg-leyenda .oro{ color:#ffe29a; text-shadow:0 1px 2px #000, 0 0 8px #000, 0 0 12px rgba(255,181,46,.7); }
   #rg-mesa .rg-leyenda .rojo{ color:#ff8a66; text-shadow:0 1px 2px #000, 0 0 8px #000, 0 0 12px rgba(255,42,16,.7); }
   @keyframes rgDice{ 0%{ opacity:0; } 10%,76%{ opacity:1; } 100%{ opacity:0; } }
+  .rg-mini{ width:.95em; height:1.15em; vertical-align:-.18em; fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; stroke-linejoin:round; margin-right:1px; }
+  .rg-tira{ display:block; line-height:1; margin-top:2px; } .rg-tira .rg-mini{ width:.7em; height:.85em; stroke-width:6; }
+  .rg-mini.oro{ stroke:#e9bd62; } .rg-mini.rojo{ stroke:#e06a55; margin-left:4px; }
+  .rg-claves{ margin-top:8px; font-size:.8rem; opacity:.85; } .rg-claves p{ display:flex; flex-wrap:wrap; gap:4px 12px; margin:6px 0 0; } .rg-claves summary{ cursor:pointer; }
   .piece.rg-g{ font-family:Georgia,serif; font-weight:bold; }
   #board .cell .rg-grab{ position:absolute; inset:4%; width:92%; height:92%; fill:none; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; overflow:visible; }
   #board .cell .rg-grab.peon{ inset:14%; width:72%; height:72%; opacity:.7; }
@@ -7885,6 +7889,7 @@ function vueloMarcos(dx, dy, alto, tilt, dt){
 /* 2.643 · El ritmo de Covenants en TODAS las variantes. Una sola cuenta de cuánto dura el vuelo de una pieza (ms), para que el vuelo,
    la captura, el espadazo y el mate vayan a la par. El Dragón de Covenants sigue más lento. */
 function vueloMs(span){
+  { const a = rgAndar(span); if(a) return a.dura; }
   const kind = (span.getAttribute("data-fly") || "").slice(3);
   return Math.round(Math.min(VUELO_MAX, Math.round((kind === "leap" ? 480 : (parseFloat(span.style.getPropertyValue("--fdur")) || .3) * 1000) * VUELO_RITMO))
     * (cvSet && span.querySelector('use[href="#cv-dragon"]') ? CV_VUELO_DRAGON : CV_LENTO) * (span.classList.contains("cv-farsa") ? 1.45 : 1));
@@ -7921,7 +7926,7 @@ function flyPieces(){
       /* 2.507 · El movimiento de la Gárgola en todas las piezas: UNA sola curva continua (la misma de ggVolar(): arranca despacio, acelera y frena largo al posarse), sin pausas en lo alto ni cambios bruscos de velocidad.
          El camino se calcula punto por punto (parábola con la altura de cada pieza) para que nunca haya una esquina. La pieza NO crece al despegar (eso es solo de la Gárgola); al posarse da un leve apoyo. */
       const alto = bw * (kind === "leap" ? .6 : kind === "glide" ? .1 : .22), tilt = inc * (kind === "leap" ? 7 : kind === "glide" ? 4 : 5), apoyo = 90;
-      const total = dt + apoyo, marcos = vueloMarcos(dx, dy, alto, tilt, dt).map(m => (m.offset = m.offset * dt / total, m));
+      const andar = rgAndar(real), total = dt + apoyo, marcos = (andar ? rgMarcos(andar, dx, dy, bw) : vueloMarcos(dx, dy, alto, tilt, dt)).map(m => (m.offset = m.offset * dt / total, m));
       marcos.push({ transform:"translate(0,0) rotate(0deg) scale(1.05,.95)", offset:(dt + apoyo * .35) / total }, { transform:"translate(0,0) rotate(0deg) scale(1)", offset:1 });
       const a = fly.animate(marcos, { duration:total, easing:"linear", fill:"both" });
       const esc = kind === "leap" ? .55 : kind === "glide" ? .85 : .7, ops = kind === "leap" ? .25 : kind === "glide" ? .45 : .3;
@@ -10820,7 +10825,7 @@ function sfxOnRender(lastMv, oc, hadAnim){
   }catch(e){}
   try{ if(oc === "normal" && alNuevaAmenaza()) oc = "check"; }catch(e){}   // 2.518 · Alicia: los tambores del jaque suenan cuando la jugada amenaza al rey rival
   if(lastMv && lastMv.capture && lastMv.to && lastMv.to[0] === 4 && lastMv.to[1] === 4 && oc === "checkmate" && liveState().board.rg) lastMv = Object.assign({}, lastMv, { capture:null });
-  if(rgYaSono && (oc === "normal")) rgYaSono = false; else { rgYaSono = false; SFX.move(lastMv, oc); }
+  if(rgYaSono && (oc === "normal")) rgYaSono = false; else { rgYaSono = false; const fiera = lastMv && liveState().board.rg && (lastMv.piece === "b" || lastMv.piece === "r") && rgFiera(lastMv.piece); if(!fiera || lastMv.capture || oc !== "normal") SFX.move(lastMv, oc); }
   try{ hapOnMove(lastMv, oc); }catch(e){}   // 2.129
 }
 
@@ -15045,6 +15050,7 @@ function render(){
     const m = moveMotion((pos.board[lastMv.to[0]][lastMv.to[1]] || "  ")[1], cols.indexOf(animFrom[1]) - cols.indexOf(lastMv.to[1]), rows.indexOf(animFrom[0]) - rows.indexOf(lastMv.to[0]));
     if(!pos.board[lastMv.to[0]][lastMv.to[1]]) return;   // Atomic: la atacante estalla, no hay vuelo que esperar
     llegada = Math.round((m.cls === "mv-leap" ? Math.min(VUELO_MAX, 480 * VUELO_RITMO) : Math.min(VUELO_MAX, m.dur * 1000 * VUELO_RITMO)) * CV_LENTO);
+    if(pos.board.rg){ const q = pos.board[lastMv.to[0]][lastMv.to[1]][1]; if(q === "b") llegada = 1100; else if(q === "r") llegada = 900; }
     if(lastMv.capture) golpe = Math.round(llegada * CV_CONTACTO);
   })();
   if(rubble && animFrom){   // los trozos grandes y chicos comparten semilla: se ajusta a todos lo mismo
@@ -15790,6 +15796,17 @@ boardEl.addEventListener("pointermove", e => {
   else { mkDraw(); mkAdd({ t: "a", f: a.from, to: a.to, c: mk.color }); }
 }, true));
 
+const rgRunita = (t, cl) => '<svg class="rg-mini ' + (cl || "") + '" viewBox="-2 0 44 50" aria-label="' + RG_NOMBRE[t] + '"><path d="' + RG_RUNA[t][1] + '"/></svg>';
+function rgNota(i){   // la jugada i con la runa de su pieza, y debajo la tirada que la precedió
+  const pos = game.states[i], mv = game.moves[i], san = game.sans[i];
+  if(!pos || !pos.board.rg || !mv || !mv.from) return san;
+  const t = rgTirada(pos), q = pos.board[mv.from[0]][mv.from[1]][1];
+  let txt = /^O-O/.test(san) ? san : rgRunita(q) + san.replace(/^[NBRQKÐ]/, "").replace(/◊/g, "◆");
+  if(game.states[i + 1] && rgAscension(game.states[i + 1], mv)) txt += " ☼";
+  const tirada = t && t.oro ? '<span class="rg-tira">' + rgRunita(t.oro[0], "oro") + rgRunita(t.oro[1], "oro") + (t.rojo ? rgRunita(t.rojo, "rojo") : "") + "</span>" : "";
+  return txt + tirada;
+}
+const rgLeyendaNota = () => '<details class="rg-claves"><summary>Las runas</summary><p>' + Object.keys(RG_RUNA).map(k => "<span>" + rgRunita(k) + " " + RG_NOMBRE[k] + "</span>").join("") + "<span>† muere</span><span>◆ piedra</span><span>☼ Valhalla</span></p></details>";
 function renderMoves(){
   if(!game.sans.length){
     movesEl.innerHTML = '<span class="moves-empty">Sin jugadas todavía.</span>';
@@ -15798,7 +15815,7 @@ function renderMoves(){
   // 2.103: con niebla, las jugadas del rival no se ven: solo «×casilla» si capturó una pieza mía, y «·» si no
   const fpos = liveState(), fv = fogViewer(fpos, outcome(fpos));
   const shown = i => {
-    if(!fv || game.sans[i] == null || (i % 2 === 0 ? "w" : "b") === fv) return game.sans[i];
+    if(!fv || game.sans[i] == null || (i % 2 === 0 ? "w" : "b") === fv) return liveState().board.rg && game.sans[i] != null ? rgNota(i) : game.sans[i];
     const mv = game.moves[i];
     return mv && mv.capture ? "×" + sqName(mv.to) : "·";
   };
@@ -15821,7 +15838,7 @@ function renderMoves(){
     html += '<div class="moveend' + (game.cursor === game.sans.length ? " here" : "") + '"><span class="res">' +
       (game.result === "1/2-1/2" ? "½–½" : game.result.replace("-", "–")) + '</span><span class="why">' + lbl + '</span></div>';
   }
-  movesEl.innerHTML = html;
+  movesEl.innerHTML = html + (liveState().board.rg ? rgLeyendaNota() : "");
   // Autoscroll deshabilitado a propósito: el usuario prefiere desplazarse
   // manualmente por la notación en vez de que la vista salte sola.
 }
@@ -16743,7 +16760,7 @@ function rgProfana(pieza, desde){
     v.style.cssText = "position:absolute;z-index:59;pointer-events:none;left:" + (B.left + scrollX) + "px;top:" + (B.top + scrollY) + "px;width:" + B.width + "px;height:" + B.height + "px";
     document.body.appendChild(v);
     const dx = A.left - B.left, dy = A.top - B.top, alto = B.width * (pieza[1] === "n" ? .6 : .1);
-    try{ SFX.move({ piece:pieza[1], variant:"regin" }, null); }catch(e){}
+    try{ rgPaso(pieza[1]); }catch(e){}
     v.animate([{ translate:dx + "px " + dy + "px" }, { translate:(dx / 2) + "px " + (dy / 2 - alto) + "px" }, { translate:"0px 0px" }], { duration:460, easing:"ease-in-out" }).onfinish = () => {
       if(epoca === rgEpoca) X.profana(ve, fig, 0);
       setTimeout(() => v.remove(), 60);
@@ -16834,6 +16851,14 @@ function rgAsciende(q, tarda){
     const fig = await rgFigura3D(q[1], q[0], 4);
     setTimeout(() => { const ve = rgCelDe("4,4"); if(epoca === rgEpoca && ve) X.asciende(ve, fig, () => rgOculta("4,4", true)); }, tarda);
   }).catch(e => console.error(e));
+}
+/* el cuervo (alfil) grazna y Fenrir (torre) gruñe al avanzar; sustituyen al paso de siempre */
+function rgFiera(tipo){ if((tipo !== "b" && tipo !== "r") || !window.RGX || !LITE.sonido() || !SFX.isOn()) return false; window.RGX.fiera(tipo); return true; }
+function rgPaso(tipo, capture){ if(!rgFiera(tipo) || capture) SFX.move({ piece:tipo, variant:"regin", capture }, null); }
+const rgAndar = span => !rgSet ? null : span.querySelector('use[href="#rg-b"]') ? { t:"b", dura:1100 } : span.querySelector('use[href="#rg-r"]') ? { t:"r", dura:900 } : null;
+function rgMarcos(andar, dx, dy, bw){
+  if(andar.t === "b") return [{ transform:"translate(" + dx + "px," + dy + "px) scale(1)", offset:0 }, { transform:"translate(" + (dx * .55) + "px," + (dy * .55 - bw * .7) + "px) scale(1.35)", offset:.45 }, { transform:"translate(0,0) scale(1)", offset:1 }];
+  return [{ transform:"translate(" + dx + "px," + dy + "px) scale(1)", offset:0, easing:"ease-out" }, { transform:"translate(" + (dx * 1.06) + "px," + (dy * 1.06) + "px) scale(1.28,1.18)", offset:.28, easing:"cubic-bezier(.7,0,.9,.4)" }, { transform:"translate(" + (-dx * .05) + "px," + (-dy * .05) + "px) scale(1.2)", offset:.68 }, { transform:"translate(0,0) scale(1)", offset:1 }];
 }
 function rgMesaCrear(){
   if(rgMesaEl) return;
@@ -16967,8 +16992,10 @@ function rgVuela(){
   const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(), dx = A.left - B.left, dy = A.top - B.top;
   const alto = p.pos.board[p.mv.from[0]][p.mv.from[1]][1] === "n" ? B.width * .6 : B.width * .1;
   f.style.zIndex = 6;
-  f.animate([{ translate:dx + "px " + dy + "px" }, { translate:(dx / 2) + "px " + (dy / 2 - alto) + "px" }, { translate:"0px 0px" }], { duration:460, easing:"ease-in-out" }).onfinish = () => { f.style.zIndex = ""; };
-  try{ SFX.move({ piece:p.pos.board[p.mv.from[0]][p.mv.from[1]][1], variant:"regin", capture:p.mv.capture }, null); }catch(e){}
+  const tipo = p.pos.board[p.mv.from[0]][p.mv.from[1]][1], andar = tipo === "b" ? { t:"b", dura:1100 } : tipo === "r" ? { t:"r", dura:900 } : null;
+  const marcos = andar ? rgMarcos(andar, dx, dy, B.width) : [{ translate:dx + "px " + dy + "px" }, { translate:(dx / 2) + "px " + (dy / 2 - alto) + "px" }, { translate:"0px 0px" }];
+  f.animate(marcos, { duration:andar ? andar.dura : 460, easing:andar ? "linear" : "ease-in-out" }).onfinish = () => { f.style.zIndex = ""; };
+  try{ rgPaso(p.pos.board[p.mv.from[0]][p.mv.from[1]][1], p.mv.capture); }catch(e){}
 }
 function rgSeguir(){
   const { pos, mv, t, pagos } = rgPend, d = RG.deuda(rgSt(pos), rgMot(mv), pagos);
@@ -17966,7 +17993,9 @@ const VARIANT_INFO = {
     "Si mueves otra, eliges una pieza del tipo de la runa roja: queda de piedra dos turnos.",
     "La Gyðja (Ð) mueve hasta dos casillas; no mata ni da jaque. Matarla exige entregar una pieza (ni peón ni rey).",
     "El Vé (centro) mata a quien se detiene en él, salvo que dé mate. El rey nunca lo pisa.",
-    "La Gyðja puede entrar al Vé, pero quedarse más de un turno cuesta una pieza." ], note:"Por ahora, dos personas en el mismo aparato: sin CLAUDIA, Oraculum ni Clan." },
+    "La Gyðja puede entrar al Vé, pero quedarse más de un turno cuesta una pieza.",
+    "Toca el Vé para releer las piedras.",
+    "Coro del Valhalla: «celestial voice angel», de kevp888 (Kevin Luce), freesound.org/s/710105, licencia CC BY 4.0." ], note:"Por ahora, dos personas en el mismo aparato: sin CLAUDIA, Oraculum ni Clan." },
   gargola: { art:"gargola", hof:"gargola", rules:[
     "El ajedrez de siempre, más una gárgola de piedra que no es de nadie.",
     "Cada turno: mueve una pieza y después lleva la gárgola a otra casilla vacía.",
