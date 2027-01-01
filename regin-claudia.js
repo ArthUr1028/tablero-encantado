@@ -95,13 +95,14 @@ function crearClaudiaRegin(RG){
     const mejor = {};
     jugadas.forEach((h, i) => { if(mejor[h.tipo] === undefined || valores[i] > mejor[h.tipo]) mejor[h.tipo] = valores[i]; });
     const tipos = Object.keys(mejor), precio = {};
-    /* al rey no se le captura desobedeciendo */
-    let total = -1e18; jugadas.forEach((h, i) => { if(!h.rey && valores[i] > total) total = valores[i]; });
+    /* matar al rey desobedeciendo solo da tablas (0), y sin castigo que pagar */
+    let total = -1e18, tablas = -1e18;
+    jugadas.forEach((h, i) => { if(h.rey) tablas = 0; else if(valores[i] > total) total = valores[i]; });
     for(const t of tipos) precio[t] = precioPiedra(s, s.turno, t);
     let suma = 0;
     for(const [a, b, r, w] of tiradas(tipos)){
       const obediente = Math.max(mejor[a], mejor[b]);
-      suma += w * Math.max(obediente, total - (r ? precio[r] : total - obediente));
+      suma += w * Math.max(obediente, tablas, total - (r ? precio[r] : total - obediente));
     }
     return suma;
   }
@@ -131,15 +132,19 @@ function crearClaudiaRegin(RG){
   function piensa(s, t, nivel, azar){
     azar = azar || Math.random;
     const cfg = NIVELES[nivel] || NIVELES[5];
-    const vale = m => !t || RG.vale(s, t, m);
+    const maldita = t && RG.legales(s).find(m => RG.maldito(s, t, m));   // regicidio: tablas seguras
+    const vale = m => !t || !RG.maldito(s, t, m);
     const legales = RG.salidas(s).filter(vale);
     const jugadas = (legales.length ? legales : RG.legales(s).filter(vale)).map(m => {
       const { pagos, piedra } = completa(s, t, m), n0 = RG.aplicar(s, m);
       const n = RG.cerrar(s, m, piedra, pagos);
       return { m, pagos, piedra, n, golpe:!!n0.golpe || RG.capturaRey(s, m), obedece:!t || RG.obedece(s, t, m), expuesto:RG.enJaque(n, s.turno) };
     });
-    if(!jugadas.length) return null;
-    const sale = j => ({ de:j.m.de, a:j.m.a, promo:j.m.promo, pagos:j.pagos, piedra:j.piedra });
+    const tablas = maldita && { de:maldita.de, a:maldita.a, pagos:[] };
+    if(!jugadas.length) return tablas || null;
+    /* si va claramente perdiendo y puede arrastrar al otro rey, acepta las tablas */
+    const sale = j => tablas && !j.mate && (j.v !== undefined ? j.v : -valora(j.n, j.n.turno)) < -250 ? tablas
+      : { de:j.m.de, a:j.m.a, promo:j.m.promo, pagos:j.pagos, piedra:j.piedra };
     /* mate en el acto: hasta un principiante lo ve casi siempre */
     for(const j of jugadas){
       j.mate = j.golpe || RG.mate(j.n);

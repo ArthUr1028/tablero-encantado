@@ -8763,8 +8763,8 @@ function legales(s){
 }
 /* jugadas que no son perder por profanación */
 function salidas(s){ return legales(s).filter(m=>!pierde(s,m)); }
-/* capturar al rey solo vale obedeciendo a las runas: desobedeciendo no hay riesgo que castigar */
-const vale = (s,t,m) => !capturaRey(s,m) || obedece(s,t,m);
+/* regicidio maldito: matar al rey desobedeciendo enfurece a los dioses, que se llevan también el tuyo (tablas) */
+const maldito = (s,t,m) => capturaRey(s,m) && !obedece(s,t,m);
 /* jaque mate: ninguna jugada pone al rey a salvo y tampoco hay cómo llevarse antes al rey rival */
 function mate(s){
   if(!enJaque(s,s.turno)) return false;
@@ -8785,7 +8785,7 @@ function tirar(s,azar){
 const obedece = (s,t,m) => !t.oro || t.oro.includes(s.b[m.de[0]][m.de[1]][1]) || (enVe(m.de) && s.b[VE][VE]===s.turno+"g");
 /* piezas del tipo rojo entre las que elige quien desobedece (ninguna si obedece) */
 function ofrendas(s,t,m,pagos){
-  if(obedece(s,t,m) || aplicar(s,m).golpe) return [];
+  if(obedece(s,t,m) || aplicar(s,m).golpe || capturaRey(s,m)) return [];
   const n=quitar(aplicar(s,m),pagos||[]), todas=[], movian=[];
   for(let r=0;r<9;r++) for(let c=0;c<9;c++){
     if(n.b[r][c]!==s.turno+t.rojo || n.piedra[key(r,c)]) continue;
@@ -8812,8 +8812,9 @@ function furia(s,t,m){
   };
 }
 /* cierra el turno: pagos, cobro del Vé, la piedra vieja se gasta y después cae la nueva */
-function cerrar(s,m,sacrificio,pagos){
+function cerrar(s,m,sacrificio,pagos,maldicion){
   let n=quitar(aplicar(s,m),pagos||[]);
+  if(maldicion){ const k=rey(n,s.turno); if(k) n=quitar(n,[key(k[0],k[1])]); }
   /* si la Gyðja sigue en el Vé y no hubo con qué pagar, los dioses se la llevan */
   if(!n.golpe && s.b[VE][VE]===s.turno+"g" && !enVe(m.de)){
     const pecado=s.b[m.a[0]][m.a[1]]===rival(s.turno)+"g";
@@ -8830,7 +8831,7 @@ function cerrar(s,m,sacrificio,pagos){
 }
 function final(s){
   const gana="Ganan las " + (s.turno==="w"?"negras":"blancas") + ".";
-  if(!rey(s,s.turno)) return "Rey capturado. " + gana;
+  if(!rey(s,s.turno)) return rey(s,rival(s.turno)) ? "Rey capturado. " + gana : "Tablas: los dioses toman ambos tronos.";
   if(s.b.every(f=>f.every(p=>!p || p[1]==="k" || p[1]==="g"))) return "Tablas: nadie puede dar mate.";
   const ms=salidas(s);
   if(ms.some(m=>capturaRey(s,m) || !enJaque(aplicar(s,m),s.turno))) return null;
@@ -8838,9 +8839,10 @@ function final(s){
   return !ms.length && legales(s).length ? "Solo queda profanar. " + gana : "Tablas por rey ahogado.";
 }
 
-return {capturaRey,vale,mate,inicial,enJaque,aplicar,legales,salidas,deuda,pierde,quitar,tirar,obedece,ofrendas,furia,cerrar,final,key};
+return {capturaRey,maldito,rey,mate,inicial,enJaque,aplicar,legales,salidas,deuda,pierde,quitar,tirar,obedece,ofrendas,furia,cerrar,final,key};
 })();
 const REGIN_START = "rbngkqbnr/ppppppppp/9/9/9/9/9/PPPPPPPPP/RNBQKGNBR w KQkq - 0 1 rg:0.0";
+const rgSinTronos = s => !!s.board.rg && !s.board.some(f => f.includes("wk") || f.includes("bk"));
 function rgSt(s){ return { b:s.board, turno:s.turn, piedra:Object.assign({}, s.board.rg.p), enroque:s.castle, ep:s.ep, n:s.board.rg.n }; }
 function rgMot(mv){ return { de:mv.from, a:mv.to, promo:mv.promo, ep:mv.ep, enr:mv.castle, doble:mv.dbl }; }
 function rgTirada(s){
@@ -8849,8 +8851,7 @@ function rgTirada(s){
 }
 function rgMoves(s){
   if(s.board.rg.x) return [];
-  const st = rgSt(s), ms = RG.legales(st), t = ms.some(m => RG.capturaRey(st, m)) ? rgTirada(s) : null;
-  return ms.filter(m => !t || RG.vale(st, t, m)).map(m => {
+  return RG.legales(rgSt(s)).map(m => {
     const mv = { from:m.de, to:m.a, capture: s.board[m.a[0]][m.a[1]] || (m.ep ? (s.turn === "w" ? "bp" : "wp") : null) };
     if(m.promo) mv.promo = m.promo; if(m.ep) mv.ep = true; if(m.enr) mv.castle = m.enr; if(m.doble) mv.dbl = true;
     return mv;
@@ -8861,7 +8862,10 @@ function rgApply(s, mv){
   const tras = RG.aplicar(st, m);
   if(tras.caida) mv.caida = tras.caida;
   if(RG.pierde(st, m)){ n.board = cloneBoard(s.board); n.board[mv.to[0]][mv.to[1]] = n.board[mv.from[0]][mv.from[1]]; n.board[mv.from[0]][mv.from[1]] = ""; n.board.rg.x = me; return n; }
-  const r = RG.cerrar(st, m, mv.piedra, mv.pagos || []);
+  const maldicion = RG.capturaRey(st, m) && RG.maldito(st, rgTirada(s), m);
+  if(maldicion) mv.regicidio = RG.rey(st, me);   // dónde estaba el rey que se llevan los dioses
+  if(maldicion && sameSq(mv.regicidio, mv.from)) mv.regicidio = mv.to;
+  const r = RG.cerrar(st, m, mv.piedra, mv.pagos || [], maldicion);
   r.b.rg = { seed:s.board.rg.seed, n:r.n, p:r.piedra };
   n.board = r.b; n.turn = r.turno; n.castle = r.enroque; n.ep = r.ep;
   n.half = (s.board[mv.from[0]][mv.from[1]][1] === "p" || mv.capture) ? 0 : s.half + 1;
@@ -8871,7 +8875,7 @@ function rgApply(s, mv){
 function rgOutcome(s){
   if(s.board.rg.x) return "checkmate";
   const st = rgSt(s), f = RG.final(st);
-  if(f) return f.startsWith("Tablas: nadie") ? "material" : f.startsWith("Tablas") ? "stalemate" : "checkmate";
+  if(f) return f.startsWith("Tablas: nadie") || f.startsWith("Tablas: los dioses") ? "material" : f.startsWith("Tablas") ? "stalemate" : "checkmate";
   if(s.half >= 100) return "draw50";
   return RG.enJaque(st, s.turn) ? "check" : "normal";
 }
@@ -15419,7 +15423,7 @@ function renderStatus(pos, oc){
   else if(oc === "stalemate"){ txt = "Rey ahogado — tablas"; statusEl.classList.add("draw"); }
   else if(oc === "draw50"){ txt = "Tablas por la regla de 50 jugadas"; statusEl.classList.add("draw"); }
   else if(oc === "draw3"){ txt = "Tablas por repetición triple"; statusEl.classList.add("draw"); }
-  else if(oc === "material"){ txt = "Tablas por material insuficiente"; statusEl.classList.add("draw"); }
+  else if(oc === "material"){ txt = rgSinTronos(pos) ? "Regicidio maldito: los dioses toman ambos tronos — tablas" : "Tablas por material insuficiente"; statusEl.classList.add("draw"); }
   else if(manualResult){
     txt = "Fin de la partida · " + endHeadline() + " · " + (RESULT_LABEL[game.result] || game.result);
     statusEl.classList.add("result");
@@ -16456,6 +16460,10 @@ function rgCelda(cell, pos, vista, t, r, c, lastMv, anim){
     if(rgYaArdio){ rgYaArdio = false; rgEsperaVe = Math.max(0, rgArdeHasta - performance.now()); }
     else { const q = lastMv.caida, de = lastMv.from; rgEsperaVe = 7400; setTimeout(() => rgProfana(q, de), 0); }
   }   // la que profana el Vé arde allí mismo
+  if(anim && lastMv && lastMv.regicidio && lastMv.regicidio[0] === r && lastMv.regicidio[1] === c && !LITE.isOn() && !rbQuieto()){
+    const q = (pos.turn === "w" ? "b" : "w") + "k";
+    setTimeout(() => { spawnCrumble(r, c, 9, q, 2.4, null, { x:0, y:-1 }); boardQuake(0); }, 1100);
+  }
   if(rgPend && rgPend.furia){
     if(k === rgPend.muerte) cell.classList.add("rg-marcaM");
     else if(k === rgPend.piedra) cell.classList.add("rg-marcaP");
@@ -17032,6 +17040,7 @@ function rgBarra(pos, t, oc){
 /* Llamada desde commitMove: true si hay que esperar a que el jugador pague (la jugada se completa después) */
 function rgCobrar(pos, mv){
   const t = rgTirada(pos), st = rgSt(pos), m = rgMot(mv);
+  if(RG.maldito(st, t, m) && !confirm("Las runas no te conceden esa pieza: si matas al rey, los dioses tomarán también el tuyo y la partida será tablas. ¿Seguro?")){ selected = null; render(); return true; }
   if(RG.pierde(st, m)){
     if(confirm("Matarla sin nada que entregar es perder la partida. ¿Seguro?")) return false;
     selected = null; render(); return true;
@@ -22454,7 +22463,7 @@ function drawToastText(oc){
   if(oc === "stalemate") return "Tablas por rey ahogado: nadie cae.";
   if(oc === "draw50") return "Tablas por la regla de las 50 jugadas.";
   if(oc === "draw3") return "Tablas por repetición triple.";
-  if(oc === "material") return "Tablas por material insuficiente: ningún bando puede ya dar mate.";
+  if(oc === "material") return rgSinTronos(liveState()) ? "Regicidio maldito: los dioses enfurecidos toman ambos tronos." : "Tablas por material insuficiente: ningún bando puede ya dar mate.";
   return null;
 }
 
