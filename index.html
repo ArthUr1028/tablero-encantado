@@ -12639,8 +12639,8 @@ function spawnBlast(ri, ci, nCols){
     if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const g = document.createElement("div");
     g.className = "gatefx blast";
-    g.style.left = (ci / nCols * 100) + "%"; g.style.top = (ri / 8 * 100) + "%";
-    g.style.width = (100 / nCols) + "%"; g.style.height = (100 / 8) + "%";
+    g.style.left = (ci / nCols * 100) + "%"; g.style.top = (ri / filasT() * 100) + "%";
+    g.style.width = (100 / nCols) + "%"; g.style.height = (100 / filasT()) + "%";
     const rnd = (a, b) => a + Math.random() * (b - a), f0 = n => n.toFixed(0), f2 = n => n.toFixed(2);
     // 2.370 · formas irregulares: nada es un círculo perfecto. Cada llamarada es un lóbulo con su propio contorno, que se deforma y gira; la onda es un arco roto; las chispas son trazos.
     const br = () => { const q = () => f0(rnd(34, 66)) + "%"; return q() + " " + q() + " " + q() + " " + q() + " / " + q() + " " + q() + " " + q() + " " + q(); };
@@ -13409,8 +13409,8 @@ function spawnCrumble(ri, ci, nCols, victim, slow, wave, dir, golpe){   // 2.375
     g.className = "crumb" + (wave ? " wave" : dir ? " shot" : "");
     if(wave) g.style.setProperty("--wd", atomWaveAt(Math.hypot(wave.dc, wave.dr)).toFixed(3) + "s");
     const cs = (boardEl.getBoundingClientRect().width / nCols) || 44, R = (a, b) => a + Math.random() * (b - a);
-    g.style.left = (ci / nCols * 100) + "%"; g.style.top = (ri / 8 * 100) + "%";
-    g.style.width = (100 / nCols) + "%"; g.style.height = (100 / 8) + "%";
+    g.style.left = (ci / nCols * 100) + "%"; g.style.top = (ri / filasT() * 100) + "%";
+    g.style.width = (100 / nCols) + "%"; g.style.height = (100 / filasT()) + "%";
     let html = "";
     if(dir && !wave){   // 2.375 · captura normal (clásico, Capablanca, Maharajá, Amazonas, Shatranj, Seirawan, Asara, Dark con el origen a la vista): trozos irregulares empujados en la dirección del golpe
       const dl0 = Math.hypot(dir.x, dir.y) || 1, ux = dir.x / dl0, uy = dir.y / dl0;
@@ -13450,6 +13450,18 @@ function spawnCrumble(ri, ci, nCols, victim, slow, wave, dir, golpe){   // 2.375
   }catch(e){}
 }
 /* V260 · Seirawan: efecto de convocatoria sobre la casilla donde aparece la pieza de la reserva (ver CSS .gatefx). */
+function filasT(){ try{ return L().states[L().cursor].board.length || 8; }catch(e){ return 8; } }   // Regin tiene 9 filas: los efectos sobre una casilla no pueden suponer 8
+/* Las capas que flotan sobre el tablero (runas, voz de los dioses, abismo) lo siguen si la página o un panel se desplazan */
+function rgAncla(el, quien){
+  let antes = "";
+  (function sigue(){
+    if(!el.isConnected || el.hidden){ el._ancla = null; return; }
+    const t = quien(), r = t && t.isConnected && t.getBoundingClientRect();
+    if(r && r.width){ const v = (r.left + scrollX).toFixed(1) + "px," + (r.top + scrollY).toFixed(1) + "px," + r.width.toFixed(1) + "px," + r.height.toFixed(1) + "px";
+      if(v !== antes){ antes = v; [el.style.left, el.style.top, el.style.width, el.style.height] = v.split(","); } }
+    el._ancla = requestAnimationFrame(sigue);
+  })();
+}
 function spawnSummon(ri, ci, nCols, delay, zap){   // 2.262: zap = coronación (cae un rayo en lugar de la columna de luz)
   if(LITE.isOn()) return;
   try{
@@ -13457,8 +13469,8 @@ function spawnSummon(ri, ci, nCols, delay, zap){   // 2.262: zap = coronación (
     const g = document.createElement("div");
     const kind = zap === true ? "zap" : zap || "";   // 2.263: "zap" (coronación) | "a" (halcón) | "c" (elefante) | vacío (invocación genérica)
     g.className = "gatefx" + (kind === "zap" ? " zap" : kind === "a" ? " hawk" : kind === "c" ? " ele" : kind === "mist" ? " mist" : kind === "mistav" ? " mist espectral" : "");
-    g.style.left = (ci / nCols * 100) + "%"; g.style.top = (ri / 8 * 100) + "%";
-    g.style.width = (100 / nCols) + "%"; g.style.height = (100 / 8) + "%";
+    g.style.left = (ci / nCols * 100) + "%"; g.style.top = (ri / filasT() * 100) + "%";
+    g.style.width = (100 / nCols) + "%"; g.style.height = (100 / filasT()) + "%";
     g.style.setProperty("--gd", delay.toFixed(2) + "s");
     const rnd = (a, b) => a + Math.random() * (b - a);
     let html = "";
@@ -13582,7 +13594,7 @@ function spawnCreatureSvg(kind, ri, ci, nCols, delay){
     const fx = document.createElement("div");
     fx.className = "sumfx";
     fx.style.setProperty("--gd", delay.toFixed(2) + "s");
-    fx.innerHTML = '<svg viewBox="0 0 ' + W + ' 800" preserveAspectRatio="none" aria-hidden="true">' + inner + "</svg>";
+    fx.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + filasT() * 100 + '" preserveAspectRatio="none" aria-hidden="true">' + inner + "</svg>";
     crumbLayer().appendChild(fx);
     setTimeout(() => { try{ fx.remove(); }catch(e){} }, (delay + 3) * 1000);
   }catch(e){}
@@ -13622,8 +13634,8 @@ function spawnBolt(ri, ci, nCols, delay){
     const fx = document.createElement("div");
     fx.className = "boltfx";
     fx.style.setProperty("--gd", delay.toFixed(2) + "s");
-    fx.style.setProperty("--bx", ((ci + .5) / nCols * 100).toFixed(1) + "%"); fx.style.setProperty("--by", ((ri + .5) / 8 * 100).toFixed(1) + "%");
-    fx.innerHTML = '<i class="bolt-dim"></i><i class="bolt-sky"></i><svg viewBox="0 0 ' + W + ' 800" preserveAspectRatio="none" aria-hidden="true">' +
+    fx.style.setProperty("--bx", ((ci + .5) / nCols * 100).toFixed(1) + "%"); fx.style.setProperty("--by", ((ri + .5) / filasT() * 100).toFixed(1) + "%");
+    fx.innerHTML = '<i class="bolt-dim"></i><i class="bolt-sky"></i><svg viewBox="0 0 ' + W + ' ' + filasT() * 100 + '" preserveAspectRatio="none" aria-hidden="true">' +
       '<path class="b-glow" d="' + d + '"/><path class="b-mid" d="' + d + '"/><path class="b-core" d="' + d + '"/></svg>';
     crumbLayer().appendChild(fx);
     setTimeout(() => { try{ fx.remove(); }catch(e){} }, (delay + 1.8) * 1000);
@@ -16804,7 +16816,7 @@ function rgProfana(pieza, desde){
     const A = ini.getBoundingClientRect(), B = ve.getBoundingClientRect(), v = document.createElement("canvas");
     v.className = "rgx-hueco"; v.width = v.height = fig.width; v.getContext("2d").drawImage(fig, 0, 0);
     v.style.cssText = "position:absolute;z-index:59;pointer-events:none;left:" + (B.left + scrollX) + "px;top:" + (B.top + scrollY) + "px;width:" + B.width + "px;height:" + B.height + "px";
-    document.body.appendChild(v);
+    document.body.appendChild(v); rgAncla(v, () => rgCelDe("4,4"));
     const dx = A.left - B.left, dy = A.top - B.top, alto = B.width * (pieza[1] === "n" ? .6 : .1);
     try{ rgPaso(pieza[1]); }catch(e){}
     v.animate([{ translate:dx + "px " + dy + "px" }, { translate:(dx / 2) + "px " + (dy / 2 - alto) + "px" }, { translate:"0px 0px" }], { duration:460, easing:"ease-in-out" }).onfinish = () => {
@@ -17081,6 +17093,7 @@ function rgRitual(pos, t, espera, otra){
     const caja = boardEl.getBoundingClientRect(); if(!caja.width) return rgRitoFin();
     rgMesaEl.style.cssText = "left:" + (caja.left + scrollX) + "px;top:" + (caja.top + scrollY) + "px;width:" + caja.width + "px;height:" + caja.height + "px";
     rgMesaEl.hidden = false; rgVelo();
+    cancelAnimationFrame(rgMesaEl._ancla); rgAncla(rgMesaEl, () => boardEl);
     rgEscena(rgMesaEl.children[2], pos, t, true, 0);
     const l = rgLeyenda(t, pos); rgMesaEl.children[3].innerHTML = '<p class="oro">' + l.exigen + '</p><p class="rojo">' + l.tributo + '</p>';
   });
@@ -26064,7 +26077,7 @@ function drawArrow(from, to, nCols){
   nCols = nCols || 8;
   const a = boardDisplayIndex(from[0], from[1], nCols);
   const b = boardDisplayIndex(to[0], to[1], nCols);
-  const xw = 100 / nCols, yh = 100 / 8;
+  const xw = 100 / nCols, yh = 100 / filasT();
   const x1 = (a.ci + 0.5) * xw, y1 = (a.ri + 0.5) * yh;
   const x2 = (b.ci + 0.5) * xw, y2 = (b.ri + 0.5) * yh;
   svg.innerHTML =

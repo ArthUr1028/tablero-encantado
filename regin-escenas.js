@@ -285,7 +285,7 @@ let raf=0, relojes=[], mesa=null;
 const luego=(ms,f)=>relojes.push(setTimeout(f,ms));
 function capa(M){ mesa=document.createElement("div"); mesa.id="rgx"; mesa.setAttribute("aria-hidden","true");
   mesa.style.cssText="left:"+(M.left+scrollX)+"px;top:"+(M.top+scrollY)+"px;width:"+M.width+"px;height:"+M.height+"px";
-  mesa.addEventListener("pointerdown",e=>{ e.preventDefault(); e.stopPropagation(); }); document.body.appendChild(mesa); return mesa; }
+  mesa.addEventListener("pointerdown",e=>{ e.preventDefault(); e.stopPropagation(); }); document.body.appendChild(mesa); rgAncla(mesa,()=>boardEl); return mesa; }
 function limpiar(){ cancelAnimationFrame(raf); relojes.forEach(clearTimeout); relojes=[]; if(furia) furia.parar(); furia=null; LLAMA.callar(); BRAAM.callar(); MISTERIO.callar(); if(mesa) mesa.remove(); mesa=null; }
 let furia=null;
 const ROCA=(()=>{
@@ -507,7 +507,7 @@ const petrificar=crearPiedra(), escultor=crearPiedra();
 function hueco(cel){
   const C=cel.getBoundingClientRect(), d=document.createElement("div");
   d.className="rgx-hueco"; d.style.cssText="position:absolute;z-index:58;pointer-events:none;left:"+(C.left+scrollX)+"px;top:"+(C.top+scrollY)+"px;width:"+C.width+"px;height:"+C.height+"px";
-  document.body.appendChild(d); return d;
+  document.body.appendChild(d); const r=cel.dataset.r, c=cel.dataset.c; rgAncla(d,()=>boardEl.querySelector('.cell[data-r="'+r+'"][data-c="'+c+'"]')); return d;
 }
 const huecos=new Set();
 function cierra(h,alFin){ if(!huecos.delete(h)) return; h.remove(); alFin&&alFin(); }
@@ -686,7 +686,7 @@ const VALHALLA=(()=>{
   function ascender(celda,fig,alPartir){
     limpiar(); coro(1.2);
     const M=boardEl.getBoundingClientRect(), C=celda.getBoundingClientRect(), L=C.width, quieto=rbQuieto();
-    const mesa=document.createElement("div"); mesa.style.cssText="position:absolute;z-index:58;pointer-events:none;left:"+(M.left+scrollX)+"px;top:"+(M.top+scrollY)+"px;width:"+M.width+"px;height:"+M.height+"px"; document.body.appendChild(mesa); nodos.push(mesa);
+    const mesa=document.createElement("div"); mesa.style.cssText="position:absolute;z-index:58;pointer-events:none;left:"+(M.left+scrollX)+"px;top:"+(M.top+scrollY)+"px;width:"+M.width+"px;height:"+M.height+"px"; document.body.appendChild(mesa); nodos.push(mesa); rgAncla(mesa,()=>boardEl);
     const dpr=Math.min(2,devicePixelRatio||1), arriba=Math.max(0,Math.min(L*5,M.top+L*2)), W=M.width, Hh=M.height+arriba;
     const lienzo=(z)=>{ const c=document.createElement("canvas"); c.width=W*dpr; c.height=Hh*dpr; c.style.cssText="position:absolute;left:0;top:"+(-arriba)+"px;width:"+W+"px;height:"+Hh+"px;max-width:none;pointer-events:none;z-index:"+z; mesa.appendChild(c); return c; };
     const fondo=lienzo(1), frente=lienzo(2), x=frente.getContext("2d");
