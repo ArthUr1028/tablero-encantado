@@ -369,7 +369,7 @@ function crearPiedra(){
     const paso=ahora=>{
       if(!t0) t0=previo=ahora; let s=(ahora-t0)/1000; if(quieto) s=9; const dt=Math.min(.05,(ahora-previo)/1000); previo=ahora;
       try{
-        if(voz===0&&s>.05){ voz=1; SFX.rgOro(); ROCA.despertar(); } if(voz===1&&s>.55){ voz=2; ROCA.sonar(1,1); }
+        if(voz===0&&s>.05){ voz=1; ROCA.despertar(); } if(voz===1&&s>.55){ voz=2; ROCA.sonar(1,1); }
         if(voz===2&&s>2.8){ voz=3; ROCA.sonar(.7,.8); }
       }catch(err){}
       const p=liso(s,.55,2.9)*1.16;
