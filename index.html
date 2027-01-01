@@ -2758,13 +2758,13 @@
   .rg-claves{ margin-top:8px; font-size:.8rem; opacity:.85; } .rg-claves p{ display:flex; flex-wrap:wrap; gap:4px 12px; margin:6px 0 0; } .rg-claves summary{ cursor:pointer; }
   .piece.rg-g{ font-family:Georgia,serif; font-weight:bold; }
   /* Regin · las oscuras llegan congeladas (Jötnar): escarcha y carámbanos sobre su piedra de siempre; en modo ligero no se calcula */
-  html:not(.lite) .piece.b svg:has(> use[href^="#rg-"]){ --rg-escarcha:url(#rg-escarcha-f); }
+  html:not(.lite) body.relieve .piece.b svg:has(> use[href^="#rg-"]){ --rg-escarcha:url(#rg-escarcha-f); }
   #rg-k path, #rg-q path, #rg-g path, #rg-r path, #rg-n path, #rg-b path, #rg-p path{ filter:var(--rg-escarcha, none); }
   #board .cell .rg-grab{ position:absolute; inset:4%; width:92%; height:92%; fill:none; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; overflow:visible; }
   #board .cell .rg-grab.peon{ inset:14%; width:72%; height:72%; opacity:.7; }
   /* el marfil ya trae su propia luz: solo sombra y halo (el filtro de relieve lo quemaba hasta dejarlo plano) */
-  html:not(.lite) body #board :is(.cell:not(.rg-piedra), .fly-layer) .piece.piece.piece.w:has(> svg > use[href^="#rg-"]){ filter:drop-shadow(1px 2px 2px rgba(0,0,0,.65)) var(--halo); }
-  html:not(.lite) body #board .cell:not(.rg-piedra) > .piece.piece.piece.w.rg-rojo:has(> svg > use[href^="#rg-"]){ filter:drop-shadow(1px 2px 2px rgba(0,0,0,.65)) var(--halo) drop-shadow(0 0 2px rgba(146,24,56,1)) drop-shadow(0 0 4px rgba(146,24,56,.75)); }
+  html:not(.lite) body.relieve #board :is(.cell:not(.rg-piedra), .fly-layer) .piece.piece.piece.w:has(> svg > use[href^="#rg-"]){ filter:drop-shadow(1px 2px 2px rgba(0,0,0,.65)) var(--halo); }
+  html:not(.lite) body.relieve #board .cell:not(.rg-piedra) > .piece.piece.piece.w.rg-rojo:has(> svg > use[href^="#rg-"]){ filter:drop-shadow(1px 2px 2px rgba(0,0,0,.65)) var(--halo) drop-shadow(0 0 2px rgba(146,24,56,1)) drop-shadow(0 0 4px rgba(146,24,56,.75)); }
   #board .cell > .piece:has(> svg > use[href^="#rg-"]){ position:relative; z-index:2; }
   #board .cell.rg-ve{ background:radial-gradient(circle at 50% 50%,#5a2a5e 0%,#371842 55%,#1d0c28 100%); box-shadow:inset 0 0 0 1px rgba(226,190,120,.45), inset 0 0 6px rgba(0,0,0,.6); }
   #board .cell.rg-ve > .valknut{ position:absolute; inset:5%; width:90%; height:90%; fill:none; stroke-linejoin:miter; pointer-events:none; }
@@ -16820,7 +16820,7 @@ function rgMarfil(){
     const paso = cola.shift(); if(!paso) return;
     const [id, espejo] = paso, cv = rgTalla[id + (espejo ? "*" : "")] = rgTallar(id, RG_MARFIL, espejo);
     cv.toBlob(b => {
-      const sel = 'html:not(.lite) .piece.w' + (espejo ? '.n-face-r' : ':not(.n-face-r)') + ' svg:has(> use[href="#' + id + '"])';
+      const sel = 'html:not(.lite) body.relieve .piece.w' + (espejo ? '.n-face-r' : ':not(.n-face-r)') + ' svg:has(> use[href="#' + id + '"])';
       hoja.sheet.insertRule(sel + '{ background:url("' + URL.createObjectURL(b) + '") center / 109% 109% no-repeat; transform:none; }', hoja.sheet.cssRules.length);
       hoja.sheet.insertRule(sel + ' > use{ opacity:0; }', hoja.sheet.cssRules.length);
       setTimeout(sigue, 0);
@@ -16851,7 +16851,7 @@ async function rgFigura3D(tipo, color, c, caja){
     const filtro = document.body.classList.contains("relieve") && document.getElementById(color === "w" ? "relieve-pieza-clara" : "relieve-pieza");
     const espejo = "nbrqg".includes(tipo) && displayOrder(9).cols.indexOf(c) < 4.5;
     const d = document.querySelector("#" + RG_FIG[tipo] + " path").getAttribute("d");
-    const talla = color === "w" && !LITE.isOn() && rgTalla[RG_FIG[tipo] + (espejo ? "*" : "")];
+    const talla = color === "w" && !LITE.isOn() && document.body.classList.contains("relieve") && rgTalla[RG_FIG[tipo] + (espejo ? "*" : "")];
     if(talla){
       const cv = document.createElement("canvas"); cv.width = cv.height = 256;
       const g = cv.getContext("2d"), sx = 256 / B.width, sy = 256 / B.height;
@@ -16979,7 +16979,7 @@ function rgTragar(pagos, fin, piedra){
 }
 /* ---------- la piedra: transformación, estatua, estallido y despertar ---------- */
 const rgOcultas = new Set(), rgEstatuas = new Map(), rgPorPiedra = new Set();
-const rgClaveFig = (pieza, c) => pieza + ("nbrqg".includes(pieza[1]) && displayOrder(9).cols.indexOf(c) < 4.5 ? "e" : "");
+const rgClaveFig = (pieza, c) => pieza + ("nbrqg".includes(pieza[1]) && displayOrder(9).cols.indexOf(c) < 4.5 ? "e" : "") + (document.body.classList.contains("relieve") ? "3" : "");
 function rgEstatuaPon(){   // las petrificadas que están a la vista visten su estatua
   const B = liveState().board; if(!B.rg) return;
   Object.keys(B.rg.p).forEach(k => {
