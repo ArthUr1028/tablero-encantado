@@ -7587,8 +7587,9 @@ var MATE = (function(){
   const esVigilia = pos => !!pos.board.gg && outcome(pos) === "vigilia";   // 2.505: sin jugadas GANA quien tiene el turno
   const vencido = pos => esVigilia(pos) ? (pos.turn === "w" ? "b" : "w") : pos.turn;
   function titulo(pos){
+    if(rgJuicio(pos)) return pos.board.rg.x ? "Sentencia de los dioses" : "Regicidio maldito";
     if(esVigilia(pos)) return "La Vigilia";
-    if(!kingPos(pos.board, pos.turn)) return pos.board.dark || pos.board.gg || pos.board.al || pos.board.cv ? "Rey capturado" : "El rey ha estallado";
+    if(!kingPos(pos.board, pos.turn)) return pos.board.dark || pos.board.gg || pos.board.al || pos.board.cv || pos.board.rg ? "Rey capturado" : "El rey ha estallado";
     let why = "mate"; try{ if(isShat(pos.board)) why = shatReason(pos); }catch(e){}
     return why === "ahogado" ? "Rey ahogado" : why === "reysolo" ? "Rey solo" : "Jaque mate";
   }
@@ -7599,7 +7600,7 @@ var MATE = (function(){
   const TESTIGO = {"covenants": [["El pacto se rompe: {g} derriban al rey en Na'Mhionn.", "The covenant breaks: {g} bring down the king in Na'Mhionn."], ["Las tres sangres ya tienen dueño: {g}.", "The three bloods have a master now: {g}."]], "alicia":[["Entre el Reino y Avalon, {g} cierran el cerco.","Between the Realm and Avalon, {g} closes the siege."],["La bruma no escondió al rey: {g} lo alcanzaron en ambos mundos.","The mist did not hide the king: {g} reached him in both worlds."],["Ningún mundo le dio refugio. Gloria para {g}.","Neither world gave him refuge. Glory to {g}."]],"aliciaCaptura":[["El rey cayó a la vista de un solo mundo. {g} vencen.","The king fell in sight of a single world. {g} wins."],["Avalon guardó silencio y {g} tomaron la corona.","Avalon kept silent and {g} took the crown."],["Sin jaque ni aviso, {g} alcanzaron al rey.","With no check and no warning, {g} struck the king."]],"vigilia": [["La Vigilia ha hablado: {g} vencen sin dar un paso.", "The Vigil has spoken: {g} wins without taking a step."], ["El cerco se cerró sobre quien lo tendió. Gloria para {g}.", "The siege closed on the one who laid it. Glory to {g}."], ["Quien no podía moverse ha ganado. Así guarda la gárgola a {g}.", "The side that could not move has won. So the gargoyle keeps {g}."]],"general":[["{G} reclaman la noche.","{G} claims the night."],["El tablero ya eligió: {g} prevalecen.","The board has chosen: {g} prevails."],["Yo lo vi todo: la gloria es para {g}.","I saw it all: the glory belongs to {g}."]],"crazyhouse":[["Se cierran las cadenas: {g} dominan el calabozo.","The chains close: {g} rules the dungeon."]],"estallido":[["Entre cenizas, {g} siguen en pie.","Among the ashes, {g} still stands."],["Bastó una chispa, y {g} reclaman la noche.","One spark was enough, and {g} claims the night."],["Cuando el humo se disipa, solo quedan victoriosas {g}.","When the smoke clears, only {g} stands victorious."]],"dark":[["Las sombras revelan su secreto: vencen {g}.","The shadows reveal their secret: {g} wins."],["La niebla guardaba un cazador: {g}.","The mist was hiding a hunter: {g}."],["En la oscuridad, {g} hallaron la corona.","In the dark, {g} found the crown."]],"ahogado":[["Sin un paso más: la jornada es para {g}.","Not one more step: the day belongs to {g}."],["El silencio corona a {g}.","Silence crowns {g}."],["No hizo falta golpe: {g} cerraron todo camino.","No blow was needed: {g} closed every road."]],"reysolo":[["Un trono sin ejército se rinde ante {g}.","A throne without an army yields to {g}."],["Quedó un rey solo, y {g} reclaman el campo.","One king was left alone, and {g} claims the field."],["Cayó el último de sus fieles: vencen {g}.","The last of his faithful fell: {g} wins."]]};
   function vozCaso(pos){
     if(esVigilia(pos)) return "vigilia";
-    if(!kingPos(pos.board, pos.turn)) return pos.board.al ? "aliciaCaptura" : pos.board.cv ? "covenants" : pos.board.gg ? "gargola" : pos.board.dark ? "dark" : "estallido";   // 2.533: en Avalon el rey se captura, no estalla
+    if(!kingPos(pos.board, pos.turn)) return pos.board.al ? "aliciaCaptura" : pos.board.cv ? "covenants" : pos.board.gg ? "gargola" : pos.board.dark ? "dark" : pos.board.rg ? "clasico" : "estallido";   // 2.533: en Avalon el rey se captura, no estalla
     if(pos.board.dark) return "dark";
     if(isShat(pos.board)){ const w = shatReason(pos); return w === "ahogado" || w === "reysolo" ? w : "shatranj"; }
     return variantOf(pos.board);
@@ -7633,14 +7634,15 @@ var MATE = (function(){
     const q = quieto();
     const estalla = !!pos.board.atom && !kingPos(pos.board, pos.turn);   // la penumbra espera a que se vea la explosión
     const el = document.createElement("div"); el.id = "mate-fx"; el.className = [q ? "quieto" : "", estalla ? "estalla" : ""].join(" ").trim();
-    const sub = persp ? (vencido(pos) === persp ? "La partida está perdida" : "La victoria es tuya") : (vencido(pos) === "w" ? "Ganan las negras" : "Ganan las blancas");
+    let sub = persp ? (vencido(pos) === persp ? "La partida está perdida" : "La victoria es tuya") : (vencido(pos) === "w" ? "Ganan las negras" : "Ganan las blancas");
+    if(rgJuicio(pos) && !pos.board.rg.x) sub = "Tablas: ambos tronos han caído";
     el.innerHTML = '<div class="mfx-dark"></div><div class="mfx-title" role="status"><i class="mfx-halo" aria-hidden="true"></i><strong></strong><em></em><blockquote class="mfx-voz" translate="no"><p></p><cite>— <span class="cl-word wm"><span class="wm-c">CLAUD</span><span class="wm-ia">IA</span></span></cite></blockquote></div><span class="mfx-skip"></span>';
     const nombre = tx(titulo(pos));
     el.querySelector("strong").textContent = nombre;
     if(nombre.length > 12) el.querySelector(".mfx-title").classList.add("largo");
     el.querySelector("em").textContent = tx(sub);
     if(esVigilia(pos)){ const regla = document.createElement("small"); regla.className = "mfx-regla"; regla.textContent = tx("Quien no puede moverse, gana"); el.querySelector("em").after(regla); }
-    const dicho = rgAscension(pos, L().moves[L().cursor - 1]) ? "No has caído. Has ascendido. En los salones del Valhalla se entonarán canciones en tu nombre." : voz(pos), caja = el.querySelector(".mfx-voz");
+    const dicho = rgJuicio(pos) ? "" : rgAscension(pos, L().moves[L().cursor - 1]) ? "No has caído. Has ascendido. En los salones del Valhalla se entonarán canciones en tu nombre." : voz(pos), caja = el.querySelector(".mfx-voz");
     if(dicho) caja.querySelector("p").textContent = "«" + dicho + "»"; else caja.remove();
     el.querySelector(".mfx-skip").textContent = tx("Toca para continuar");
     try{ mkCancelHold(); }catch(e){}   // la pulsación que jugó el mate no debe convertirse en una marca
@@ -8842,6 +8844,7 @@ function final(s){
 return {capturaRey,maldito,rey,mate,inicial,enJaque,aplicar,legales,salidas,deuda,pierde,quitar,tirar,obedece,ofrendas,furia,cerrar,final,key};
 })();
 const REGIN_START = "rbngkqbnr/ppppppppp/9/9/9/9/9/PPPPPPPPP/RNBQKGNBR w KQkq - 0 1 rg:0.0";
+const rgJuicio = s => !!s.board.rg && (!!s.board.rg.x || rgSinTronos(s));
 const rgSinTronos = s => !!s.board.rg && !s.board.some(f => f.includes("wk") || f.includes("bk"));
 function rgSt(s){ return { b:s.board, turno:s.turn, piedra:Object.assign({}, s.board.rg.p), enroque:s.castle, ep:s.ep, n:s.board.rg.n }; }
 function rgMot(mv){ return { de:mv.from, a:mv.to, promo:mv.promo, ep:mv.ep, enr:mv.castle, doble:mv.dbl }; }
@@ -14861,7 +14864,7 @@ function render(){
   if((oc === "check" || oc === "checkmate") && inCheck(pos, pos.turn)) checkSq = kingPos(pos.board, pos.turn);
   // 2.400: casilla donde acaba la partida: la del rey vencido o, si ya no está (explotó o lo capturaron), la de la última jugada
   const vigil = oc === "vigilia" && !!pos.board.gg;   // 2.505: la Vigilia también cierra con rey partido y escena
-  const mateSq = oc === "checkmate" && !(pos.board.rg && pos.board.rg.x) ? (kingPos(pos.board, pos.turn) || (lastMv && lastMv.to) || null) : vigil ? kingPos(pos.board, pos.turn === "w" ? "b" : "w") : null;
+  const mateSq = rgJuicio(pos) ? (lastMv && lastMv.to) || null : oc === "checkmate" ? (kingPos(pos.board, pos.turn) || (lastMv && lastMv.to) || null) : vigil ? kingPos(pos.board, pos.turn === "w" ? "b" : "w") : null;
   const fogV = fogViewer(pos, oc), vis = fogV ? fogVisible(pos, fogV) : null;   // 2.103: null = sin niebla
   const seen = (r, c) => !vis || vis.has(r + "," + c);
 
@@ -15322,8 +15325,8 @@ function render(){
   try{ ggPintar(pos, sfxAnim ? lastMv : null); }catch(e){ console.error(e); }   // 2.496
   const vuelo = vigil && sfxAnim && ggVuelo ? Math.max(0, ggVuelo.fin - Date.now() - 900) : 0;   // en la Vigilia todo espera a que la piedra se pose
   const tarda = vuelo || (sfxAnim ? llegada : 0);   // 2.643
-  const mateMarco = rubble && mateSq && !vis && (oc === "checkmate" || vigil) ? { ri:rows.indexOf(mateSq[0]), ci:cols.indexOf(mateSq[1]) } : null;
-  if(rubble && mateSq && !vis && (vigil || (oc === "checkmate" && reyAcorralado(pos)))){
+  const mateMarco = rubble && mateSq && !vis && !rgJuicio(pos) && (oc === "checkmate" || vigil) ? { ri:rows.indexOf(mateSq[0]), ci:cols.indexOf(mateSq[1]) } : null;
+  if(rubble && mateSq && !vis && !rgJuicio(pos) && (vigil || (oc === "checkmate" && reyAcorralado(pos)))){
     const parte = () => { try{ const rc = boardEl.querySelector(".cell.mate-king"); reyAgrietado(rc && rc.querySelector(":scope > .piece"), sfxAnim); if(rc && rc.querySelector(".rey-roto")) rc.classList.remove("check"); }catch(e){ console.error(e); } };
     if(tarda){ const linea = L(), cur = linea.cursor; setTimeout(() => { if(L() === linea && linea.cursor === cur) parte(); }, tarda); }
     else parte();
