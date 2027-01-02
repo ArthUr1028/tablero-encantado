@@ -30,7 +30,7 @@ for(let i=0;i<24;i++){
   if(!hecho){console.log("sin runas en",i,moves.length,Object.keys(seeds),await ver(yo));mal++;break;} if(hecho.piedra)pagadas++;
   await yo.waitForTimeout(1500);
   await otro.evaluate(m=>handleRemoteMove({new:{game_id:"g1",ply:m.ply,san:m.san}}),moves[moves.length-1]);
-  await otro.waitForTimeout(1500);
+  await otro.waitForTimeout(1500);if(moves.length>=2) await otro.waitForFunction(()=>!!rgCer,null,{timeout:20000}).catch(()=>{});   // el ritual espera a que termine la escena de piedra
   const a=await ver(yo),c=await ver(otro);
   /* las piedras solo se lanzan en el aparato de quien tiene el turno (aquí, «otro») */
   const rito=await Promise.all([yo,otro].map(p=>p.evaluate(()=>!!rgCer)));
