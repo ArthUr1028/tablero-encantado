@@ -8898,6 +8898,7 @@ async function rgSemillas(gameId){
   }
   return null;
 }
+let rgAnimaHasta = 0;   // hasta cuándo dura la piedra, el abismo o el Vé que se están viendo
 async function rgRefresca(){
   const lg = liveGame; if(!lg || lg.variant !== "regin" || lg.rgPidiendo) return;
   lg.rgPidiendo = true;
@@ -8909,7 +8910,7 @@ async function rgRefresca(){
 /* repintar a media jugada borra la pieza que va volando (el cuervo y el lobo tardan casi un segundo): se espera a que se pose */
 function rgPintaSinCortar(lg){
   if(liveGame !== lg) return;
-  if(boardEl.querySelector(".fly-layer")){ setTimeout(() => rgPintaSinCortar(lg), 120); return; }
+  if(boardEl.querySelector(".fly-layer") || performance.now() < rgAnimaHasta){ setTimeout(() => rgPintaSinCortar(lg), 120); return; }
   render();
 }
 function rgTirada(s){
@@ -15443,6 +15444,7 @@ function render(){
   if(pos.board.rg){
     rgBarra(pos, rgT, oc);
     const rgTarda = pos.board.rg ? rgPiedraEscenas(pos, lastMv, sfxAnim, tarda) : 0;
+    const rgDura = Math.max(rgTarda, sfxAnim && lastMv && lastMv.caida ? rgEsperaVe : 0); if(rgDura) rgAnimaHasta = performance.now() + rgDura;
     if(rgT && rgT.oro && !rgPend && matchStarted && !matchPaused && atLive()) rgRitual(pos, rgT, Math.max(tarda, rgTarda, lastMv && lastMv.caida ? rgEsperaVe : 0) + (sfxAnim ? 250 : 0));
     else rgRitoFin();
     rgMarcaDe = rgT && rgT.oro && !rgPend ? { pos, t:rgT } : null;
@@ -17109,7 +17111,9 @@ function rgPiedraEscenas(pos, lastMv, animar, vuelo){
   const visto = rgAbismoHecho; rgAbismoHecho = false;
   if(!animar || !lastMv || !lastMv.to || LITE.isOn() || rbQuieto()) return 0;
   const prev = L().states[L().cursor - 1]; if(!prev || !prev.board.rg) return 0;
-  const hondo = visto ? 0 : rgAbismoEscenas(prev, pos, lastMv, vuelo);
+  /* La jugada se ve de una sola pasada: la piedra y el abismo arrancan junto con la pieza. Solo esperan a que se pose si le tocan a la que acaba de llegar. */
+  const llegaba = k => { const [r, c] = rgCas(k); return k === lastMv.to.join() || prev.board[r][c] !== pos.board[r][c] && !!pos.board[r][c]; };
+  const hondo = visto ? 0 : rgAbismoEscenas(prev, pos, lastMv, (lastMv.pagos || []).some(k => !llegaba(k)) && !(lastMv.pagos || []).some(llegaba) ? 0 : vuelo);
   const antes = prev.board.rg.p, ahora = pos.board.rg.p;
   const escena = (k, q, tipo, tarda) => {
     const epoca = rgEpoca, petrifica = tipo === "piedra";
@@ -17125,7 +17129,7 @@ function rgPiedraEscenas(pos, lastMv, animar, vuelo){
     if(!ahora[k] && q && q === prev.board[r][c] && k !== lastMv.to.join()){ escena(k, q, "despierta", 200); espera = 4600; }
   });
   const yaHecha = lastMv.piedra && lastMv.piedra === rgPiedraHecha; rgPiedraHecha = null;
-  if(!yaHecha && lastMv.piedra && ahora[lastMv.piedra]){ const [r, c] = rgCas(lastMv.piedra), q = pos.board[r][c]; if(q){ const llega = (vuelo || 0) + 200; escena(lastMv.piedra, q, "piedra", llega); espera = llega + 4600; } }
+  if(!yaHecha && lastMv.piedra && ahora[lastMv.piedra]){ const [r, c] = rgCas(lastMv.piedra), q = pos.board[r][c]; if(q){ const llega = (llegaba(lastMv.piedra) ? vuelo || 0 : 0) + 200; escena(lastMv.piedra, q, "piedra", llega); espera = llega + 4600; } }
   return Math.max(espera, hondo);
 }
 let rgUltima = null, rgEpoca = 0, rgPartida = null;
@@ -22054,7 +22058,14 @@ async function resyncLiveGame(){
     applyGameRow(g); loadChatSince();
     return;
   }
-  if((g.ply_count || 0) > game.sans.length) reloadLiveGame();
+  if((g.ply_count || 0) > game.sans.length){
+    /* Regin: si solo falta una jugada, se trae y se ve con su animación (releer todo la dejaba puesta de golpe) */
+    let una = null;
+    if(liveGame.variant === "regin" && g.ply_count === game.sans.length + 1)
+      una = (await sb.from("game_moves").select("ply, san").eq("game_id", id).eq("ply", g.ply_count).maybeSingle()).data;
+    if(!liveGame || liveGame.id !== id) return;
+    if(una) handleRemoteMove({ new:{ game_id:id, ply:una.ply, san:una.san } }); else if(g.ply_count > game.sans.length) reloadLiveGame();
+  }
   applyGameRow(g);
   healLiveGameRow(g);
   loadChatSince();
@@ -22859,7 +22870,8 @@ function handleRemoteMove(payload, cargada){
     setTimeout(() => { if(liveGame === lg && game === g && game.sans.length === already) handleRemoteMove(Object.assign({}, payload, { humoVisto: true }), cargada); else if(liveGame === lg) render(); }, pausa);
     return;
   }
-  if(liveGame.variant === "regin" && !payload.sembrado){   // primero las semillas: la de su turno y la del tuyo
+  /* la semilla de su turno suele estar ya aquí: la jugada se ve al instante y las de tu turno se piden después */
+  if(liveGame.variant === "regin" && !payload.sembrado && row.ply > 2 && !(liveGame.rgS && liveGame.rgS[row.ply - 1] !== undefined)){
     const lg = liveGame;
     rgSemillas(lg.id).then(m => { if(liveGame !== lg) return; if(m) lg.rgS = game.rgS = m; handleRemoteMove(Object.assign({}, payload, { sembrado: true }), cargada); });
     return;
@@ -22884,6 +22896,7 @@ function handleRemoteMove(payload, cargada){
   game.moves.push(mv);
   game.cursor = game.states.length - 1;
   liveGame.plyCount = game.sans.length;
+  if(liveGame.variant === "regin") rgRefresca();   // las runas de tu turno
   selected = null;
   animFrom = mv.from || mv.to;   // 2.113: la jugada del rival también se anima (deslizar, desmoronar al capturar, sacudida, coronación)
   persist(); render();
