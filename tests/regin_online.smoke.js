@@ -32,6 +32,9 @@ for(let i=0;i<24;i++){
   await otro.evaluate(m=>handleRemoteMove({new:{game_id:"g1",ply:m.ply,san:m.san}}),moves[moves.length-1]);
   await otro.waitForTimeout(1500);
   const a=await ver(yo),c=await ver(otro);
+  /* las piedras solo se lanzan en el aparato de quien tiene el turno (aquí, «otro») */
+  const rito=await Promise.all([yo,otro].map(p=>p.evaluate(()=>!!rgCer)));
+  if(i>=1&&(rito[0]||!rito[1])){mal++;console.log("lanzamiento mal en jugada",i+1,"quien movió:",rito[0],"a quien le toca:",rito[1]);break;}
   if(a.fen!==c.fen||a.t!==c.t||c.n!==i+1){mal++;console.log("difieren",i,hecho.san,a,c);break;}
   if(i===2||i===11)console.log("jugada",i+1,hecho.san,a.t);
 }

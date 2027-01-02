@@ -17247,7 +17247,8 @@ function rgOtraVez(){
   if(!rgMarcaDe || rgPend || rgXocupado || rgCer || !matchStarted || matchPaused || !atLive() || LITE.isOn() || rbQuieto()) return false;
   rgRitual(rgMarcaDe.pos, rgMarcaDe.t, 0, true); return true;
 }
-const rgEsElla = pos => vsMachine && !liveGame && pos.turn !== machineHumanColor;
+/* turno del rival (CLAUDIA o, en línea, la otra persona): en este aparato no se lanzan las piedras */
+const rgEsElla = pos => liveGame ? pos.turn !== liveGame.myColor : vsMachine && pos.turn !== machineHumanColor;
 let rgListaElla = 0;
 function rgRitual(pos, t, espera, otra){
   const clave = pos.board.rg.seed + ":" + pos.board.rg.n;
@@ -17323,7 +17324,7 @@ const RG_FRASES = [
 function rgLeyenda(t, pos){
   const a = RG_UNO[t.oro[0]], b = RG_UNO[t.oro[1]], [pide, union, cobra] = RG_FRASES[(pos.board.rg.seed + pos.board.rg.n) % RG_FRASES.length];
   const dos = a === b ? a : a + " o " + b;
-  if(vsMachine && !liveGame && pos.turn !== machineHumanColor) return { exigen:"CLAUDIA moverá " + dos + (t.rojo ? "," : "."), tributo:t.rojo ? "o su " + RG_UNO[t.rojo] + " la pagará." : "" };
+  if(rgEsElla(pos)) return { exigen:(liveGame ? String(liveGame.opponentName).replace(/[<>&]/g, "") : "CLAUDIA") + " moverá " + dos + (t.rojo ? "," : "."), tributo:t.rojo ? "o su " + RG_UNO[t.rojo] + " la pagará." : "" };
   return { exigen:pide(dos) + (t.rojo ? union : "."), tributo:t.rojo ? cobra(RG_TUYO[t.rojo]) : "" };
 }
 let rgVozClave = "", rgVozNacio = 0;
