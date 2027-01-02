@@ -6784,7 +6784,7 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
             <button type="button" id="variant-alicia" class="vpick-opt" data-v="alicia" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Ghosts of Avalon</strong><em>Cruza la bruma de Avalon</em></span></button>
             <button type="button" id="variant-covenants" class="vpick-opt" data-v="covenants" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Covenants</strong><em>El pacto de las tres sangres</em></span></button>
             <button type="button" id="variant-shatranj" class="vpick-opt" data-v="shatranj" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Shatranj</strong><em>El más antiguo</em></span></button>
-            <button type="button" id="variant-regin" class="vpick-opt" data-v="regin" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>Regin</strong><em>La voluntad de los dioses</em></span></button>
+            <button type="button" id="variant-regin" class="vpick-opt" data-v="regin" aria-pressed="false"><span class="vpick-th" aria-hidden="true"></span><span class="vpick-tx"><strong>ᚱᛖᚷᛁᚾ “Regin”</strong><em>La voluntad de los dioses</em></span></button>
           </div>
         </div>
         <div class="vcard" id="var-card">
@@ -10775,7 +10775,7 @@ var SFX = (function(){
       const cvSac = mv.variant === "covenants" && mv.suicide && samplesOk("cv_sacrificio");   // 2.588: el sacrificio suena solo a su hechizo
       // 2.630 · el Arlequín que captura (2.631: campanillas al transformarse, su risa al volver), paso y sonido de captura de la pieza imitada
       const cvImita = mv.variant === "covenants" && mv.piece === "b" && !mv.suicide && !cvQuieto() && ["k", "n", "a", "r", "p"].find(t => (mv.caps || []).some(x => x[2][1] === t));
-      const pz = cvSac ? play("cv_sacrificio", null, t, 0.9, 0.1) : cvDg ? !mv.capture && play("cv_vuelo", null, t, 0.9, 0.1) : cvImita ? cvImita !== "n" && pieceStep(cvImita, t + CV_MUDA * CV_LENTO / 1000, 0.9, mv.variant) : !mv.castle && !mv.reveal && !!mv.piece && pieceStep(mv.piece, t, 0.9, mv.variant);   // 2.128: el enroque suena con sus tambores, no con el paso del rey
+      const pz = mv.fiera ? true /* Regin: ya sonó su graznido o gruñido; debajo no va otro paso */ : cvSac ? play("cv_sacrificio", null, t, 0.9, 0.1) : cvDg ? !mv.capture && play("cv_vuelo", null, t, 0.9, 0.1) : cvImita ? cvImita !== "n" && pieceStep(cvImita, t + CV_MUDA * CV_LENTO / 1000, 0.9, mv.variant) : !mv.castle && !mv.reveal && !!mv.piece && pieceStep(mv.piece, t, 0.9, mv.variant);   // 2.128: el enroque suena con sus tambores, no con el paso del rey
       if(mv.capture && !cvSac){
         const tc = mv.golpe ? t + mv.golpe : pz ? t + 0.34 * CV_LENTO : t;
         const nc = nCap(); capIdx = (capIdx + 1 + Math.floor(Math.random() * (nc - 1))) % nc;   // nunca el mismo golpe dos veces seguidas
@@ -10914,7 +10914,7 @@ function sfxOnRender(lastMv, oc, hadAnim){
   }catch(e){}
   try{ if(oc === "normal" && alNuevaAmenaza()) oc = "check"; }catch(e){}   // 2.518 · Alicia: los tambores del jaque suenan cuando la jugada amenaza al rey rival
   if(lastMv && lastMv.capture && lastMv.to && lastMv.to[0] === 4 && lastMv.to[1] === 4 && oc === "checkmate" && liveState().board.rg) lastMv = Object.assign({}, lastMv, { capture:null });
-  if(rgYaSono && (oc === "normal")) rgYaSono = false; else { rgYaSono = false; const fiera = lastMv && liveState().board.rg && (lastMv.piece === "b" || lastMv.piece === "r") && rgFiera(lastMv.piece); if(!fiera || lastMv.capture || oc !== "normal") SFX.move(lastMv, oc); }
+  if(rgYaSono && (oc === "normal")) rgYaSono = false; else { rgYaSono = false; const fiera = lastMv && liveState().board.rg && (lastMv.piece === "b" || lastMv.piece === "r") && rgFiera(lastMv.piece); if(!fiera || lastMv.capture || oc !== "normal") SFX.move(fiera ? Object.assign({}, lastMv, { fiera:true }) : lastMv, oc); }
   try{ hapOnMove(lastMv, oc); }catch(e){}   // 2.129
 }
 
@@ -17140,7 +17140,7 @@ function rgPiedraEscenas(pos, lastMv, animar, vuelo){
     if(!ahora[k] && q && q === prev.board[r][c] && k !== lastMv.to.join()){ escena(k, q, "despierta", 200); espera = 4600; }
   });
   const yaHecha = lastMv.piedra && lastMv.piedra === rgPiedraHecha; rgPiedraHecha = null;
-  if(!yaHecha && lastMv.piedra && ahora[lastMv.piedra]){ const [r, c] = rgCas(lastMv.piedra), q = pos.board[r][c]; if(q){ const llega = (llegaba(lastMv.piedra) ? vuelo || 0 : 0) + 200; escena(lastMv.piedra, q, "piedra", llega); espera = llega + 4600; } }
+  if(!yaHecha && lastMv.piedra && ahora[lastMv.piedra]){ const [r, c] = rgCas(lastMv.piedra), q = pos.board[r][c]; if(q){ const llega = (llegaba(lastMv.piedra) ? vuelo || 0 : 0) + 200; escena(lastMv.piedra, q, "piedra", llega); espera = llega + 2700; } }
   return Math.max(espera, hondo);
 }
 let rgUltima = null, rgEpoca = 0, rgPartida = null;
@@ -17167,7 +17167,7 @@ function rgAsciende(q, tarda){
 }
 /* el cuervo (alfil) grazna y Fenrir (torre) gruñe al avanzar; sustituyen al paso de siempre */
 function rgFiera(tipo){ if((tipo !== "b" && tipo !== "r") || !window.RGX || !LITE.sonido() || !SFX.isOn()) return false; window.RGX.fiera(tipo); return true; }
-function rgPaso(tipo, capture){ if(!rgFiera(tipo) || capture) SFX.move({ piece:tipo, variant:"regin", capture }, null); }
+function rgPaso(tipo, capture){ const fiera = rgFiera(tipo); if(!fiera || capture) SFX.move({ piece:tipo, variant:"regin", capture, fiera }, null); }
 const rgAndar = span => !rgSet ? null : span.querySelector('use[href="#rg-b"]') ? { t:"b", dura:1100 } : span.querySelector('use[href="#rg-r"]') ? { t:"r", dura:900 } : null;
 function rgMarcos(andar, dx, dy, bw){
   if(andar.t === "b") return [{ transform:"translate(" + dx + "px," + dy + "px) scale(1)", offset:0 }, { transform:"translate(" + (dx * .55) + "px," + (dy * .55 - bw * .7) + "px) scale(1.35)", offset:.45 }, { transform:"translate(0,0) scale(1)", offset:1 }];

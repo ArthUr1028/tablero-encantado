@@ -333,6 +333,7 @@ function crearPiedra(){
       for(let k=-r;k<=r;k++) s+=de[l*py+Math.max(0,Math.min(N-1,k))*px];
       for(let k=0;k<N;k++){ a[l*py+k*px]=s/(2*r+1); s+=de[l*py+Math.min(N-1,k+r+1)*px]-de[l*py+Math.max(0,k-r)*px]; } }
     return o; }
+  const RITMO_PIEDRA=1.7;   // 1 = la transformación original (4,6 s); con 1,7 dura unos 2,7 s
   function petrificar(casilla, figDada, yaHecha){
     limpiar(); pieza=casilla.querySelector(".rgx-viva");
     const dpr=Math.min(3,devicePixelRatio||1), L=casilla.getBoundingClientRect().width, N=Math.round(L*dpr);
@@ -368,9 +369,9 @@ function crearPiedra(){
     const x=lienzo.getContext("2d"), fig=figura=nuevo(), fx=fig.getContext("2d"), capa=nuevo(), cx=capa.getContext("2d"), img=fx.createImageData(N,N), out=img.data;
         if(pieza) pieza.style.visibility="hidden";
     const quieto=rbQuieto()||yaHecha; let chispas=[], t0=0, previo=0, voz=yaHecha?4:0;
-    sombraT=setTimeout(()=>sombra.style.opacity="",3700);
+    sombraT=setTimeout(()=>sombra.style.opacity="",3700/RITMO_PIEDRA);
     const paso=ahora=>{
-      if(!t0) t0=previo=ahora; let s=(ahora-t0)/1000; if(quieto) s=9; const dt=Math.min(.05,(ahora-previo)/1000); previo=ahora;
+      if(!t0) t0=previo=ahora; let s=(ahora-t0)/1000*RITMO_PIEDRA; if(quieto) s=9; const dt=Math.min(.05,(ahora-previo)/1000); previo=ahora;
       try{
         if(voz===0&&s>.05){ voz=1; ROCA.despertar(); } if(voz===1&&s>.55){ voz=2; ROCA.sonar(1,1); }
         if(voz===2&&s>2.8){ voz=3; ROCA.sonar(.7,.8); }
@@ -413,7 +414,7 @@ function crearPiedra(){
     };
     raf=requestAnimationFrame(paso);
   }
-  petrificar.limpiar=limpiar; petrificar.soltar=()=>{ cancelAnimationFrame(raf); clearTimeout(sombraT); }; petrificar.piedra=()=>lienzo&&{fig:figura, casilla:lienzo.parentNode, pieza, lienzo, caja, grietas:rajas}; return petrificar;
+  petrificar.ritmo=RITMO_PIEDRA; petrificar.limpiar=limpiar; petrificar.soltar=()=>{ cancelAnimationFrame(raf); clearTimeout(sombraT); }; petrificar.piedra=()=>lienzo&&{fig:figura, casilla:lienzo.parentNode, pieza, lienzo, caja, grietas:rajas}; return petrificar;
 }
 
 /* lo que comparten las escenas de piedra */
@@ -514,7 +515,7 @@ function cierra(h,alFin){ if(!huecos.delete(h)) return; h.remove(); alFin&&alFin
 function piedra(cel,fig,alFin,hasta){
   const h=hueco(cel); huecos.add(h); ROCA.nivel=1; ROCA.despertar(); petrificar(h,fig,false);
   const suelta=()=>{ if(!huecos.has(h)) return; petrificar.soltar(); cierra(h,alFin); };
-  setTimeout(()=>hasta?hasta.then(suelta):suelta(),4600);   // «hasta»: la estatua aguanta mientras la otra escena sigue
+  setTimeout(()=>hasta?hasta.then(suelta):suelta(),4600/petrificar.ritmo);   // «hasta»: la estatua aguanta mientras la otra escena sigue
 }
 function despierta(cel,fig,alFin){
   const h=hueco(cel), viva=document.createElement("canvas"); viva.className="rgx-viva"; viva.width=viva.height=fig.width; viva.getContext("2d").drawImage(fig,0,0);
