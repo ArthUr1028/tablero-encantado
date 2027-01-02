@@ -8819,8 +8819,8 @@ function tirar(s,azar){
   if(s.n<2) return { oro:null, rojo:null, movian:[] };   // apertura: sin runas
   const pueden=[...new Set(mov.map(m=>s.b[m.de[0]][m.de[1]][1]))].sort();
   const de=l=>l[Math.floor(azar()*l.length)];
-  const oro=[de(pueden),de(pueden)], resto=pueden.filter(x=>!oro.includes(x));
-  /* la roja nunca repite una dorada; si las doradas cubren todo lo que puede moverse, no hay runa roja (no hay cómo desobedecer) */
+  const oro=[de(pueden),de(pueden)], resto=pueden.filter(x=>x!=="g" && !oro.includes(x));   // la Gyðja nunca paga: la roja no la señala
+  /* la roja nunca repite una dorada ni señala a la Gyðja; si no queda ningún tipo, no hay runa roja (desobedecer no cuesta) */
   return { oro, rojo:resto.length ? de(resto) : null, movian:[...new Set(mov.map(m=>key(m.de[0],m.de[1])))] };
 }
 const obedece = (s,t,m) => !t.oro || t.oro.includes(s.b[m.de[0]][m.de[1]][1]) || (enVe(m.de) && s.b[VE][VE]===s.turno+"g");
@@ -18354,7 +18354,7 @@ const VARIANT_INFO = {
     "Basada en Alice Chess, de V. R. Parton (1953)." ], note:"Juega contra CLAUDIA o con otra persona en el mismo aparato. Ya está en el Reto de claudIA (nivel por calibrar) y se puede jugar en línea con el Clan. Todavía sin Elo, y el Oraculum no la analiza." },
   regin: { art:"dama1475", pos:"50% 12%", hof:"dama1475", rules:[
     "9×9. Las dos runas de oro dicen qué piezas puedes mover sin castigo.",
-    "Si mueves otra, eliges una pieza del tipo de la runa roja: queda de piedra dos turnos.",
+    "Si mueves otra, eliges una pieza del tipo de la runa roja: queda de piedra dos turnos. La runa roja nunca señala a la Gyðja.",
     "Tus piezas: Odín (rey), Valquiria (dama), Fenrir (torre), Sleipnir (caballo), Cuervo (alfil), Einherji (peón) y la Gyðja.",
     "El jaque se anuncia pero no obliga: Odín puede ser capturado. El jaque mate gana al instante.",
     "Capturar a Odín obedeciendo las runas gana. Desobedeciendo es regicidio maldito: caen ambos tronos y hay tablas.",
@@ -31718,7 +31718,7 @@ syncBoardMetrics();
     { t:"Regin: la voluntad de los dioses", x:"Aquí las runas hablan antes de cada jugada. Puedes obedecerlas o desafiarlas, pero todo desafío se paga. Te lo cuento en nueve pasos." },
     { t:"1 · Elige Regin", x:"Abre la lista de variantes y escógelo. Se juega en un campo de 9×9, con una pieza nueva a cada lado: la Gyðja.", panel:"panel-variant", sel:porId("var-pick") },
     { t:"2 · Tus piezas", x:"Odín es tu rey y la Valquiria, tu dama. Los Fenrir mueven como torres, los Sleipnir como caballos, los Cuervos como alfiles y los Einherjar como peones.", panel:"panel-partida", sel:porId("board") },
-    { t:"3 · Las runas", x:"Las dos runas de oro señalan las piezas que puedes mover sin castigo. La roja señala quién pagará si las desobedeces. En la primera jugada de cada bando, las runas callan. Si quieres releerlas, toca la casilla del centro.", panel:"panel-partida", sel:porId("board") },
+    { t:"3 · Las runas", x:"Las dos runas de oro señalan las piezas que puedes mover sin castigo. La roja señala quién pagará si las desobedeces, y nunca es la Gyðja. En la primera jugada de cada bando, las runas callan. Si quieres releerlas, toca la casilla del centro.", panel:"panel-partida", sel:porId("board") },
     { t:"4 · La piedra", x:"Puedes mover otra pieza. A cambio, una pieza del tipo de la runa roja queda de piedra durante dos turnos tuyos: no mueve ni ataca, aunque sigue estorbando. Si hay varias, tú eliges cuál. La pieza de piedra puede ser capturada. Si no hay runa roja, no hay castigo." },
     { t:"5 · Odín puede caer", x:"El jaque se anuncia, pero no te obliga a nada: un Odín desprotegido se captura, y de piedra no puede huir. El jaque mate sigue ganando al instante." },
     { t:"6 · Regicidio maldito", x:"Captura a Odín obedeciendo a las runas y vences. Hazlo desobedeciendo y los dioses tomarán también el tuyo: tablas." },

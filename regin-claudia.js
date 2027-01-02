@@ -83,7 +83,7 @@ function crearClaudiaRegin(RG){
   function tiradas(tipos){
     const out = [], n = tipos.length;
     for(const a of tipos) for(const b of tipos){
-      const resto = tipos.filter(x => x !== a && x !== b);
+      const resto = tipos.filter(x => x !== "g" && x !== a && x !== b);
       if(!resto.length) out.push([a, b, null, 1 / (n * n)]);
       else for(const r of resto) out.push([a, b, r, 1 / (n * n * resto.length)]);
     }
