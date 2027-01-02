@@ -26708,7 +26708,10 @@ function importPGN(text){
   mt = stripBalanced(mt, "{", "}");
   mt = stripBalanced(mt, "(", ")");
   mt = mt.replace(/\$\d+/g, " ").replace(/\d+\.(\.\.)?/g, " ").replace(/\.\.\./g, " ");
-  const tokens = mt.split(/\s+/).filter(t => SAN_RE.test(t));
+  let tokens = mt.split(/\s+/).filter(t => SAN_RE.test(t));
+  if(/ rg:\d/.test(fen)){   // Regin: 9×9, la Gyðja (Ð), y el tributo † y la piedra ◊ van pegados a su jugada
+    tokens = mt.replace(/\s+(?=[†◊])/g, "_").split(/\s+/).filter(t => /^(O-O-O|O-O|[KQRBNÐ]?[a-i]?[1-9]?x?[a-i][1-9](=[QRBN])?)[+#!?]*(_[†◊][a-i][1-9][+#]?)*$/.test(t)).map(t => t.replace(/_/g, " "));
+  }
 
   let st;
   try{

@@ -8,7 +8,7 @@ function crearClaudiaRegin(RG){
   const NIVELES = {
     0:  { fondo:1, ruido:260, azar:.45, docil:120 },
     5:  { fondo:1, ruido:90,  azar:.10, docil:110 },
-    10: { fondo:2, ruido:210, azar:.16, runas:false, docil:90 },
+    10: { fondo:2, ruido:210, azar:.35, sano:true, runas:false, docil:90 },
     15: { fondo:2, ruido:230, capturas:true, runas:false, docil:80 },
     20: { fondo:2, ruido:10,  runas:true, capturas:true, docil:60 },
     25: { fondo:3, ruido:0,   runas:true, capturas:true, docil:60, ancho:7, muestra:5 }
@@ -151,7 +151,12 @@ function crearClaudiaRegin(RG){
       if(j.mate && (nivel > 0 || RG.capturaRey(s, j.m) || azar() < .7)) return sale(j);
     }
     if(cfg.azar && azar() < cfg.azar){
-      const a = jugadas.filter(j => !j.expuesto), c = a.length ? a : jugadas, o = c.filter(j => j.obedece), l = o.length ? o : c;
+      const a = jugadas.filter(j => !j.expuesto), c = a.length ? a : jugadas, o = c.filter(j => j.obedece);
+      let l = o.length ? o : c;
+      if(cfg.sano){   // su descuido puede ser una jugada floja, nunca un regalo
+        const v = l.map(j => -busca(j.n, 1, { capturas:true, runas:false })), tope = Math.max(...v);
+        l = l.filter((j, i) => v[i] >= tope - 120);
+      }
       return sale(l[Math.floor(azar() * l.length)]);
     }
     for(const j of jugadas){
