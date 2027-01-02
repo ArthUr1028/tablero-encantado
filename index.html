@@ -18362,7 +18362,7 @@ const VARIANT_INFO = {
     "El Vé (centro) mata a quien se detiene en él, salvo que dé mate. Odín nunca lo pisa.",
     "La Gyðja puede entrar al Vé, pero quedarse más de un turno cuesta una pieza.",
     "Toca el Vé para releer las piedras.",
-    "Coro del Valhalla: «celestial voice angel», de kevp888 (Kevin Luce), freesound.org/s/710105, licencia CC BY 4.0." ], note:"Juega contra CLAUDIA o contra otra persona en el mismo aparato. Todavía sin Oraculum ni Clan." },
+    "Coro del Valhalla: «celestial voice angel», de kevp888 (Kevin Luce), freesound.org/s/710105, licencia CC BY 4.0." ], note:"Juega contra CLAUDIA o contra otra persona en el mismo aparato. Ya está en el Reto de claudIA (nivel por calibrar). Todavía sin Oraculum ni partidas en línea." },
   gargola: { art:"gargola", hof:"gargola", rules:[
     "El ajedrez de siempre, más una gárgola de piedra que no es de nadie.",
     "Cada turno: mueve una pieza y después lleva la gárgola a otra casilla vacía.",
@@ -20061,6 +20061,7 @@ const RETO_TABLE = {
   gargola: { level: 15, label: "The Gargoyle's Shadow" },   // 2.504: Fairy-Stockfish (regla del pato), nivel Praeceptor
   throneless: { level: 15, label: "The Throneless Queen" },   // 2.442: nivel 15, medido solo en simulación (tests/throneless_nivel.sim.js)
   alicia:     { level: 10, label: "Ghosts of Avalon" },   // 2.534: nivel 10 = Miles, SIN CALIBRAR contra personas (la simulación solo prueba que cada nivel gana al de abajo); a Arthur Miles le ganó limpio. Ajustar tras sus partidas de calibración
+  regin:      { level: 10, label: "Regin" },   // nivel 10 = Miles, SIN CALIBRAR contra personas (solo claudIA contra claudIA)
   covenants:  { level: 10, label: "Covenants" },   // 2.601: nivel 10 = Miles, SIN CALIBRAR contra personas (solo motor contra motor)
 };
 // 2.144 · Maharajá con las blancas: con motores iguales, los Cipayas ganan casi siempre (medido: 10 de 10 a 1200 Elo contra 1200), así que si el humano lleva
@@ -20363,7 +20364,7 @@ function retoVoice(pos, mv, n, oc){
   clearTimeout(rvTimer);
   rvTimer = setTimeout(() => { if(retoActive && !retoActive.ended && !game.result) showGlobalToast(txt, { voice: true, ms: 5500 }); }, mine ? 500 : 80);
 }
-const RETO_FIELD = {"covenants": "el campo de Na'Mhionn, donde tres sangres se juraron un pacto y lo rompieron", "alicia": "el campo de Avalon, donde cada pieza que cruza la bruma cambia de mundo", "gargola": "el campo de la Gárgola, donde la piedra obedece a quien acaba de mover", "throneless": "el campo de la Reina sin Trono, donde nadie es lo que aparenta", "clasico": "el campo clásico", "capablanca": "el campo de Capablanca", "maharaja": "el campo del Maharajá", "amazonas": "el campo de las Amazonas", "seirawan": "el campo de Seirawan, donde la reserva espera su turno", "shatranj": "el campo del Shatranj, donde reinó el ajedrez antiguo", "crazyhouse": "el campo de Asara, donde cada pieza capturada sirve a su captor", "atomic": "el campo de Atomic, donde cada captura estalla y arrasa todo a su alrededor", "dark": "el campo de las sombras, donde nadie ve el tablero entero"};
+const RETO_FIELD = {"regin": "el campo de Regin, donde las runas hablan antes que la espada", "covenants": "el campo de Na'Mhionn, donde tres sangres se juraron un pacto y lo rompieron", "alicia": "el campo de Avalon, donde cada pieza que cruza la bruma cambia de mundo", "gargola": "el campo de la Gárgola, donde la piedra obedece a quien acaba de mover", "throneless": "el campo de la Reina sin Trono, donde nadie es lo que aparenta", "clasico": "el campo clásico", "capablanca": "el campo de Capablanca", "maharaja": "el campo del Maharajá", "amazonas": "el campo de las Amazonas", "seirawan": "el campo de Seirawan, donde la reserva espera su turno", "shatranj": "el campo del Shatranj, donde reinó el ajedrez antiguo", "crazyhouse": "el campo de Asara, donde cada pieza capturada sirve a su captor", "atomic": "el campo de Atomic, donde cada captura estalla y arrasa todo a su alrededor", "dark": "el campo de las sombras, donde nadie ve el tablero entero"};
 async function retoStart(){
   if(retoActive) return;
   if(liveLocked() && !offerLeaveLive("Para aceptar el reto de CLAUDIA hay que salir de ella.")) return;   // V256: antes solo avisaba
@@ -20377,7 +20378,8 @@ async function retoStart(){
   if((currentMode !== "play" || hayPartida) && !confirm("El reto empieza una partida nueva y reemplaza lo que hay en el tablero. ¿Aceptar el reto?")) return;
   if(currentMode !== "play") setMode("play");
   const keys = Object.keys(RETO_TABLE);
-  const variant = keys[Math.floor(Math.random() * keys.length)];
+  const pedida = location.hostname !== "tablero-encantado.pages.dev" && new URLSearchParams(location.search).get("reto");   // solo para probar en ramas
+  const variant = keys.includes(pedida) ? pedida : keys[Math.floor(Math.random() * keys.length)];
   const color = Math.random() < 0.5 ? "w" : "b";   // 2.144: también en Maharajá puedes llevar las blancas (el Maharajá), con CLAUDIA compensada
   const r = { variant, level: retoLevelFor(variant, color), color, ended: false };
   retoActive = r;
@@ -20403,11 +20405,12 @@ async function retoStart(){
       : "Yo llevaré las blancas y abriré el fuego; tú resistirás con las negras. No esperes piedad. ¡Defiéndete!"), { voice: true, ms: 9000 });
   } });
 }
+const rgSinSemilla = fen => fen.replace(/ rg:\d+\./, " rg:0.");
 function retoRestore(){
   let r = null;
   try{ r = JSON.parse(localStorage.getItem(RETO_KEY) || "null"); }catch(e){}
   if(!r) return;
-  if(!RETO_TABLE[r.variant] || currentMode !== "play" || tqStrip(game.startFEN || "") !== tqStrip(VARIANT_START[r.variant])){   // 2.442: en Throneless el FEN inicial lleva los secretos
+  if(!RETO_TABLE[r.variant] || currentMode !== "play" || rgSinSemilla(tqStrip(game.startFEN || "")) !== rgSinSemilla(tqStrip(VARIANT_START[r.variant]))){   // 2.442: en Throneless el FEN inicial lleva los secretos
     try{ localStorage.removeItem(RETO_KEY); }catch(e){}
     return;
   }
@@ -20466,9 +20469,11 @@ async function retoClaimPending(){
 /* 2.442: en Throneless la partida solo se puede repetir sabiendo quién era cada Proscrita: viaja como primer elemento («tq:e2.d7»). */
 function retoSans(variant){
   const tq = variant === "throneless" && /tq:\S+\s*$/.exec(game.startFEN || "");
-  return (tq ? [tq[0].trim()] : []).concat(game.sans);
+  const rg = variant === "regin" && / (rg:\d+\.0)\b/.exec(game.startFEN || "");   // Regin: sin la semilla no se repiten las runas
+  return (tq ? [tq[0].trim()] : rg ? [rg[1]] : []).concat(game.sans);
 }
 function retoReplay(variant, sans){
+  if(/^rg:/.test(sans[0] || "")) return { start: VARIANT_START[variant].replace(/rg:\S+$/, sans[0]), sans: sans.slice(1) };
   const tq = /^tq:/.test(sans[0] || "");
   return { start: tq ? tqStrip(VARIANT_START[variant]) + " " + sans[0] : VARIANT_START[variant], sans: tq ? sans.slice(1) : sans };
 }
@@ -20490,7 +20495,7 @@ function retoFinish(kind){
     if(claim.uid){
       retoClaimsAdd(claim);
       retoClaim(claim).then(res => {
-        if(res === "sin_efecto") showBigToast(claim.variant === "gargola" || claim.variant === "alicia" || claim.variant === "covenants" ? "El reto no cuenta: una partida de menos de 6 jugadas no prueba nada." : claim.variant === "atomic" ? "El reto no cuenta: una partida de menos de 3 jugadas no prueba nada." : "El reto no cuenta: una partida de menos de 10 jugadas no prueba nada.");   // 2.390: en Atomic las partidas son más cortas
+        if(res === "sin_efecto") showBigToast(claim.variant === "gargola" || claim.variant === "alicia" || claim.variant === "covenants" || claim.variant === "regin" ? "El reto no cuenta: una partida de menos de 6 jugadas no prueba nada." : claim.variant === "atomic" ? "El reto no cuenta: una partida de menos de 3 jugadas no prueba nada." : "El reto no cuenta: una partida de menos de 10 jugadas no prueba nada.");   // 2.390: en Atomic las partidas son más cortas
         else if(res === "ok" || res === "ya_registrada") showBigToast("Has ganado una insignia: \u{1F916} Reto CLAUDIA · " + (RETO_TABLE[claim.variant] ? RETO_TABLE[claim.variant].label : claim.variant) + ". Guardaré la partida en la vitrina del Clan.");
         else showBigToast("La victoria es tuya, pero la insignia aún no pudo registrarse (sin conexión). Se reintentará sola.");
       });
@@ -26673,6 +26678,12 @@ const SAN_RE = /^(O-O-O|O-O|0-0-0|0-0|[KQRBNACMSFL]?[a-j]?[1-8]?x?[a-j][1-8](=[Q
 const normSAN = s => s.replace(/[+#!?]/g, "").replace("=", "").replace(/0/g, "O");
 /* 2.504 · La jugada que corresponde a un SAN; en la Gárgola trae detrás «^casilla» (dónde quedó la piedra). */
 function sanMove(pos, san, legal){
+  if(pos.board.rg && /[†◊]/.test(san)){   // Regin: «Cxd5 †a1 ◊b2+» · la jugada y, aparte, lo que se entregó
+    const n = pos.board.length, casilla = t => (n - +t[1]) + "," + FILES.indexOf(t[0]);
+    const pagos = [...String(san).matchAll(/†([a-i][1-9])/g)].map(m => casilla(m[1])), piedra = /◊([a-i][1-9])/.exec(san);
+    const mv = sanMove(pos, String(san).split(/ [†◊]/)[0], legal);
+    return mv && Object.assign({}, mv, { pagos, piedra:piedra ? casilla(piedra[1]) : undefined, rgListo:true });
+  }
   const [base, ggA] = String(san).split("^"), want = normSAN(base);
   const mv = (legal || (legal = legalMoves(pos))).find(x => normSAN(toSAN(pos, x, legal)) === want);
   return mv && ggA ? Object.assign({}, mv, { gg: ggSq(ggA.replace(/[^a-h1-8]/g, "")) }) : mv;
@@ -31701,15 +31712,16 @@ syncBoardMetrics();
   ];
   var KRG = "tablero-encantado.tutorial-regin.v1";
   var REGIN_GUIA = [
-    { t:"Regin: la voluntad de los dioses", x:"Aquí las runas hablan antes de cada jugada. Puedes obedecerlas o desafiarlas, pero todo desafío se paga. Te lo cuento en ocho pasos." },
+    { t:"Regin: la voluntad de los dioses", x:"Aquí las runas hablan antes de cada jugada. Puedes obedecerlas o desafiarlas, pero todo desafío se paga. Te lo cuento en nueve pasos." },
     { t:"1 · Elige Regin", x:"Abre la lista de variantes y escógelo. Se juega en un campo de 9×9, con una pieza nueva a cada lado: la Gyðja.", panel:"panel-variant", sel:porId("var-pick") },
     { t:"2 · Tus piezas", x:"Odín es tu rey y la Valquiria, tu dama. Los Fenrir mueven como torres, los Sleipnir como caballos, los Cuervos como alfiles y los Einherjar como peones.", panel:"panel-partida", sel:porId("board") },
-    { t:"3 · Las runas", x:"Las dos runas de oro señalan las piezas que puedes mover sin castigo. La roja señala quién pagará si las desobedeces. En la primera jugada de cada bando, las runas callan.", panel:"panel-partida", sel:porId("board") },
-    { t:"4 · La piedra", x:"Puedes mover otra pieza. A cambio, una pieza del tipo de la runa roja queda de piedra durante dos turnos tuyos: no mueve ni ataca, aunque sigue estorbando. Si hay varias, tú eliges cuál. Si no hay runa roja, no hay castigo." },
+    { t:"3 · Las runas", x:"Las dos runas de oro señalan las piezas que puedes mover sin castigo. La roja señala quién pagará si las desobedeces. En la primera jugada de cada bando, las runas callan. Si quieres releerlas, toca la casilla del centro.", panel:"panel-partida", sel:porId("board") },
+    { t:"4 · La piedra", x:"Puedes mover otra pieza. A cambio, una pieza del tipo de la runa roja queda de piedra durante dos turnos tuyos: no mueve ni ataca, aunque sigue estorbando. Si hay varias, tú eliges cuál. La pieza de piedra puede ser capturada. Si no hay runa roja, no hay castigo." },
     { t:"5 · Odín puede caer", x:"El jaque se anuncia, pero no te obliga a nada: un Odín desprotegido se captura, y de piedra no puede huir. El jaque mate sigue ganando al instante." },
     { t:"6 · Regicidio maldito", x:"Captura a Odín obedeciendo a las runas y vences. Hazlo desobedeciendo y los dioses tomarán también el tuyo: tablas." },
     { t:"7 · La Gyðja", x:"Mueve hasta dos casillas; no mata, no salta ni da jaque. Quien la mata debe entregar en sangre un Sleipnir, un Cuervo, un Fenrir o la Valquiria. Si no tiene a quién entregar, pierde. Y si la mató desobedeciendo, hay muerte y piedra a la vez." },
-    { t:"8 · El Vé", x:"La casilla del centro es sagrada: quien se detiene en ella muere, salvo que con ello dé jaque mate, y Odín nunca la pisa. Solo la Gyðja puede habitarla, pero cada turno que se quede te costará una pieza. Que los dioses te miren bien." }
+    { t:"8 · El Vé", x:"La casilla del centro es sagrada: quien se detiene en ella muere, salvo que con ello dé jaque mate, y Odín nunca la pisa. Solo la Gyðja puede habitarla, pero cada turno que se quede te costará una pieza. Pero las runas siguen ahí: medítalo." },
+    { t:"9 · Mídete conmigo", x:"Elige «CLAUDIA» como adversaria y mi nivel. En mi turno no verás las piedras: solo el humo sobre las piezas que los dioses me exigen. Y si perteneces al Clan, Regin puede tocarte en mi Reto. Que los dioses te miren bien.", panel:"panel-variant", sel:function(){ var e = $("rival-humano"); return [e && e.parentElement, $("machine-panel")]; } }
   ];
   var KAT = "tablero-encantado.tutorial-atomic.v1";
   var ATOMIC = [

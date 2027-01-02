@@ -28,6 +28,21 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FALLA ") 
     return malas; });
   ok(malas === 0, "30 partidas al azar: UCI y FEN reproducen cada posición");
   ok(await page.evaluate(() => { switchVariant("clasico"); render(); return boardEl.querySelectorAll(".cell").length === 64 && ranksEl.textContent === "87654321" && document.getElementById("rg-bar").hidden; }), "volver al clásico lo deja como siempre");
+  const rep = await page.evaluate(() => { let x = 11, malas = 0, largo = 0, extras = 0, finales = {}; const rnd = () => (x = (x * 48271) % 2147483647) / 2147483647;
+    for (let p = 0; p < 40; p++) { let s = parseFEN(REGIN_START.replace(" rg:0.", " rg:" + (p + 101) + ".")); const ini = toFEN(s), sans = [];
+      for (let i = 0; i < 160 && !END_OC.includes(outcome(s)); i++) {
+        const t = rgTirada(s), ms = legalMoves(s).filter(m => !RG.pierde(rgSt(s), rgMot(m))), mv = ms[Math.floor(rnd() * ms.length)], pagos = []; let d;
+        if (!mv) break;
+        while ((d = RG.deuda(rgSt(s), rgMot(mv), pagos)) && d.opciones.length) pagos.push(d.opciones[0]);
+        mv.pagos = pagos; mv.piedra = RG.ofrendas(rgSt(s), t, rgMot(mv), pagos)[0]; mv.rgListo = true;
+        const r = moveWithSAN(s, mv); sans.push(r.san); if (/[†◊]/.test(r.san)) extras++; largo = Math.max(largo, r.san.length); s = r.n; }
+      finales[outcome(s)] = (finales[outcome(s)] || 0) + 1;
+      game = { startFEN: ini }; const rp = retoReplay("regin", [ini.match(/rg:\d+\.0/)[0]].concat(sans));
+      let u = parseFEN(rp.start); for (const san of rp.sans) { const mv = sanMove(u, san); if (!mv) break; u = moveWithSAN(u, mv).n; }
+      if (toFEN(u) !== toFEN(s)) malas++; }
+    return { malas, largo, extras, finales }; });
+  console.log("       ", JSON.stringify(rep));
+  ok(rep.malas === 0 && rep.extras > 0 && rep.largo <= 48, "40 partidas guardadas por su notación se repiten idénticas");
   ok(!errores.length, "sin errores de página " + errores.slice(0, 3).join(" | "));
   await browser.close(); srv.close();
   console.log(fallos ? fallos + " fallos" : "Todo bien"); process.exit(fallos ? 1 : 0);
