@@ -6588,6 +6588,7 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
                 <option value="gargola">The Gargoyle's Shadow</option>
                 <option value="alicia">Ghosts of Avalon</option>
                 <option value="covenants">Covenants</option>
+                <option value="regin">Regin</option>
                 <option value="dark">Dark Chess</option>
               </select>
               <label class="lib-label" for="club-compose-color" style="margin-top:8px">Tu color</label>
@@ -6647,6 +6648,7 @@ m-934 -100 c3 -9 6 -171 6 -360 l0 -344 -342 1 c-189 0 -336 3 -328 6 8 4 35
                 <option value="gargola">The Gargoyle's Shadow</option>
                 <option value="alicia">Ghosts of Avalon</option>
                 <option value="covenants">Covenants</option>
+                <option value="regin">Regin</option>
                 <option value="dark">Dark Chess</option>
               </select>
               <label for="conv-clock">Reloj (opcional)</label>
@@ -8887,8 +8889,30 @@ const rgJuicio = s => !!s.board.rg && (!!s.board.rg.x || rgSinTronos(s));
 const rgSinTronos = s => !!s.board.rg && !s.board.some(f => f.includes("wk") || f.includes("bk"));
 function rgSt(s){ return { b:s.board, turno:s.turn, piedra:Object.assign({}, s.board.rg.p), enroque:s.castle, ep:s.ep, n:s.board.rg.n }; }
 function rgMot(mv){ return { de:mv.from, a:mv.to, promo:mv.promo, ep:mv.ep, enr:mv.castle, doble:mv.dbl }; }
+/* En línea las semillas las reparte el servidor, una por turno (game.rgS); sin la del turno todavía no hay runas y no se puede mover. */
+async function rgSemillas(gameId){
+  for(let i = 0; i < 3; i++){
+    try{ const r = await sb.rpc("regin_semillas", { p_game_id: gameId });
+      if(!r.error){ const m = {}; (r.data || []).forEach(f => { m[f.n] = Number(f.semilla); }); return m; } }catch(e){}
+    await new Promise(x => setTimeout(x, 600 * (i + 1)));
+  }
+  return null;
+}
+async function rgRefresca(){
+  const lg = liveGame; if(!lg || lg.variant !== "regin" || lg.rgPidiendo) return;
+  lg.rgPidiendo = true;
+  const m = await rgSemillas(lg.id);
+  lg.rgPidiendo = false;
+  if(liveGame !== lg || !m) return;
+  lg.rgS = game.rgS = m; render();
+}
 function rgTirada(s){
-  let x = (s.board.rg.seed + (s.board.rg.n + 1) * 2654435761) >>> 0;
+  let semilla = s.board.rg.seed;
+  if(game && game.rgS && s.board.rg.n >= 2){
+    if(game.rgS[s.board.rg.n] !== undefined) semilla = game.rgS[s.board.rg.n];
+    else if(liveGame) return { oro:null, rojo:null, movian:[], espera:true };
+  }
+  let x = (semilla + (s.board.rg.n + 1) * 2654435761) >>> 0;
   return RG.tirar(rgSt(s), () => { x = (x + 0x6D2B79F5) >>> 0; let t = x; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; });
 }
 function rgMoves(s){
@@ -17406,6 +17430,7 @@ function rgCerrar(pagos, piedra){
 }
 
 function commitMove(mv, cargada){
+  if(liveGame && liveState().board.rg && rgTirada(liveState()).espera){ selected = null; render(); showGlobalToast("Las runas aún no han caído. Un momento."); rgRefresca(); return; }
   if(liveState().board.rg && currentMode === "play" && !mv.rgListo && rgCobrar(liveState(), mv)) return;
   if(liveGame && liveGame.dark){ darkSendMove(mv); return; }   // 2.109: Dark Chess en línea: la jugada la decide el servidor
   if(ejerActive && !ejerActive.busy && ejerGate(mv)) return;   // V262: ejercicio del Grimorium — solo pasa la jugada buscada
@@ -18362,7 +18387,7 @@ const VARIANT_INFO = {
     "El Vé (centro) mata a quien se detiene en él, salvo que dé mate. Odín nunca lo pisa.",
     "La Gyðja puede entrar al Vé, pero quedarse más de un turno cuesta una pieza.",
     "Toca el Vé para releer las piedras.",
-    "Coro del Valhalla: «celestial voice angel», de kevp888 (Kevin Luce), freesound.org/s/710105, licencia CC BY 4.0." ], note:"Juega contra CLAUDIA o contra otra persona en el mismo aparato. Ya está en el Reto de claudIA (nivel por calibrar). Todavía sin Oraculum ni partidas en línea." },
+    "Coro del Valhalla: «celestial voice angel», de kevp888 (Kevin Luce), freesound.org/s/710105, licencia CC BY 4.0." ], note:"Juega contra CLAUDIA o contra otra persona en el mismo aparato. Ya está en el Reto de claudIA (nivel por calibrar). En línea con el Clan, en vivo y por turnos. Todavía sin Oraculum." },
   gargola: { art:"gargola", hof:"gargola", rules:[
     "El ajedrez de siempre, más una gárgola de piedra que no es de nadie.",
     "Cada turno: mueve una pieza y después lleva la gárgola a otra casilla vacía.",
@@ -20621,7 +20646,7 @@ async function museumLoadGame(g, names, btn){
   prepareForLoadedGame();
   const prev = game;
   applySanList(g.variant === "throneless" ? tqInicio(await tqSobres(g.id)) : VARIANT_START[g.variant], data.map(m => m.san),
-    { white: names[g.white_id] || "Blancas", black: names[g.black_id] || "Negras", result: g.result || "", resultNote: "" });
+    { white: names[g.white_id] || "Blancas", black: names[g.black_id] || "Negras", result: g.result || "", resultNote: "", rgS: g.variant === "regin" ? await rgSemillas(g.id) : null });
   if(game !== prev) rememberBoardGame();
   game.cursor = 0; selected = null; persist(); render();
   closeMuseum();
@@ -22305,6 +22330,7 @@ document.getElementById("live-game-resign").onclick = () => {
 
 function applySanList(fen, sanList, meta){
   newGame(fen, meta);
+  if(meta && meta.rgS) game.rgS = meta.rgS;
   for(const san of sanList){
     const pos = game.states[game.states.length - 1];
     const legal = legalMoves(pos);
@@ -22360,6 +22386,8 @@ async function enterLiveGameInner(row){
   }
 
   const tqK = row.variant === "throneless" ? await tqSobres(row.id) : null;
+  const rgK = row.variant === "regin" ? await rgSemillas(row.id) : null;
+  if(row.variant === "regin" && !rgK){ clubNote("No se pudieron leer las runas de la partida. Inténtalo otra vez.", true); return; }
   stopAuto();
   clockEnabled = false; vsMachine = false;
   if(currentMode !== "play"){
@@ -22372,7 +22400,7 @@ async function enterLiveGameInner(row){
   const blackName = myColor === "b" ? myName : oppName;
   persistFrozen = true; // V150: a partir de acá la partida local queda guardada tal cual (ver persist())
   applySanList(tqK ? tqInicio(tqK) : VARIANT_START[row.variant], (moves || []).map(m => m.san),
-    { white: whiteName, black: blackName, result: row.result || "", resultNote: "" });
+    { white: whiteName, black: blackName, result: row.result || "", resultNote: "", rgS: rgK });
   // Fase 2 · paso 4 — bug real encontrado por Arthur: newGame() (llamado
   // arriba, dentro de applySanList()) termina en resetClock(), que pone
   // matchStarted en false — si se fijaba ANTES de applySanList(), quedaba
@@ -22399,6 +22427,7 @@ async function enterLiveGameInner(row){
     pauseLockUntil: 0, pauseWarnedFor: null,
     asyncDays: (fullRow && fullRow.async_days) || null   // V150: plazo por jugada (partida asíncrona)
   };
+  if(rgK) liveGame.rgS = rgK;
   if(tqK) liveGame.tq = { w: tqK.w, b: tqK.b, sel: tqK.sel, ready: tqK.n >= 2 || game.sans.length > 0 };   // 2.472: listo = los DOS sobres sellados (en asíncronas turn_started_at ya viene puesto desde que se acepta el reto)
   // 2.212: al ABRIR una partida tuya el tablero queda con TU lado abajo y el del rival arriba (con negras, girado). «Girar» o la tecla F lo cambian
   // cuando quieras; el giro dura mientras la partida siga abierta. Esto se fija una sola vez, al entrar (reconectar o resincronizar no lo tocan).
@@ -22574,8 +22603,9 @@ function reloadLiveGame(){
       .select("ply, san").eq("game_id", saved.id).order("ply", { ascending: true });
     if(error){ liveGame = saved; clubNote("No se pudo releer la partida: " + motivo(error), true); return; }
     if(saved.tq){ const k = await tqSobres(saved.id); saved.tq.w = k.w || saved.tq.w; saved.tq.b = k.b || saved.tq.b; saved.tq.sel = k.sel; }
+    if(saved.variant === "regin") saved.rgS = (await rgSemillas(saved.id)) || saved.rgS;
     applySanList(saved.tq ? tqInicio(saved.tq) : VARIANT_START[saved.variant], (moves || []).map(m => m.san),
-      { white: game.white, black: game.black, result: "", resultNote: "" });
+      { white: game.white, black: game.black, result: "", resultNote: "", rgS: saved.rgS });
     // Mismo motivo que en enterLiveGame(): applySanList() pasa por
     // newGame()/resetClock(), que apaga matchStarted — hay que reencenderlo
     // después, si no una reconexión silenciosa dejaría el tablero "frenado"
@@ -22643,6 +22673,7 @@ async function pushLiveMove(){
     return;
   }
   liveGame.pendingMove = null;
+  rgRefresca();   // Regin: las runas del turno de tu rival
 
   const nowIso = new Date().toISOString();
   const patch = { current_fen: fenAfter, ply_count: ply, turn_started_at: nowIso, status };
@@ -22819,6 +22850,11 @@ function handleRemoteMove(payload, cargada){
   if(liveGame.tq && !payload.humoVisto && !cargada && row.ply === (opp === "w" ? 1 : 2) && !branch && atLive() && document.visibilityState === "visible" && tqHumoRival(liveGame, opp)){
     const lg = liveGame, g = game, pausa = (window.SFX && SFX.isOn() && LITE.sonido()) ? 5600 : TQ_FORJA_MS + 400;
     setTimeout(() => { if(liveGame === lg && game === g && game.sans.length === already) handleRemoteMove(Object.assign({}, payload, { humoVisto: true }), cargada); else if(liveGame === lg) render(); }, pausa);
+    return;
+  }
+  if(liveGame.variant === "regin" && !payload.sembrado){   // primero las semillas: la de su turno y la del tuyo
+    const lg = liveGame;
+    rgSemillas(lg.id).then(m => { if(liveGame !== lg) return; if(m) lg.rgS = game.rgS = m; handleRemoteMove(Object.assign({}, payload, { sembrado: true }), cargada); });
     return;
   }
   if(liveGame.tq) liveGame.tq.ready = true;
@@ -23198,7 +23234,10 @@ async function openFinishedGame(row){
           const r = moveWithSAN(pos, one);
           game.states.push(r.n); game.sans.push(r.san); game.ucis.push(m.uci); game.moves.push(one);
         }
-      } else applySanList(row.variant === "throneless" ? tqInicio(await tqSobres(row.id)) : VARIANT_START[row.variant], mv.sans, meta);
+      } else {
+        if(row.variant === "regin") meta.rgS = await rgSemillas(row.id);
+        applySanList(row.variant === "throneless" ? tqInicio(await tqSobres(row.id)) : VARIANT_START[row.variant], mv.sans, meta);
+      }
       darkReveal = row.variant === "dark";   // terminada: ya no hay niebla que guardar
       const kept = {}; notes.forEach(n => { kept[n.ply] = n.body; });
       if(notes.length || marks.length){
@@ -24271,7 +24310,7 @@ setClubKind("live");
   const tx = s => (window.tx ? window.tx(s) : s);
   const tn = (tpl, v) => { let t = tx(tpl); for(const k in (v || {})) t = t.split("{" + k + "}").join(String(v[k])); return t; };
   const ACTIVE = ["propuesta", "pactada", "en_juego"];
-  const VARIANTS = { covenants: "Covenants", alicia: "Ghosts of Avalon", gargola: "The Gargoyle's Shadow", clasico: "Clásico", capablanca: "Capablanca", maharaja: "Maharajá", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
+  const VARIANTS = { regin: "Regin", covenants: "Covenants", alicia: "Ghosts of Avalon", gargola: "The Gargoyle's Shadow", clasico: "Clásico", capablanca: "Capablanca", maharaja: "Maharajá", amazonas: "Amazonas", shatranj: "Shatranj", seirawan: "Seirawan", crazyhouse: "Asara", atomic: "Atomic", throneless: "The Throneless Queen", dark: "Dark Chess" };
   let rows = [], prev = null, loaded = false, loading = false, again = false, purged = false, tick = 0, remTimer = 0, debounce = 0;
   const names = new Map(), threads = new Map(), drafts = new Map(), unread = new Set(), openThreads = new Set(), openOtra = new Set();
   const me = () => (typeof accountProfile !== "undefined" && accountProfile && accountProfile.id) || null;
