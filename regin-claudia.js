@@ -8,7 +8,7 @@ function crearClaudiaRegin(RG){
   const NIVELES = {
     0:  { fondo:1, ruido:260, azar:.45, docil:120 },
     5:  { fondo:1, ruido:90,  azar:.10, docil:110 },
-    10: { fondo:2, ruido:190, runas:false, docil:90 },
+    10: { fondo:2, ruido:210, azar:.16, runas:false, docil:90 },
     15: { fondo:2, ruido:230, capturas:true, runas:false, docil:80 },
     20: { fondo:2, ruido:10,  runas:true, capturas:true, docil:60 },
     25: { fondo:3, ruido:0,   runas:true, capturas:true, docil:60, ancho:7, muestra:5 }
