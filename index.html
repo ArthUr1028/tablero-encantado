@@ -8904,7 +8904,13 @@ async function rgRefresca(){
   const m = await rgSemillas(lg.id);
   lg.rgPidiendo = false;
   if(liveGame !== lg || !m) return;
-  lg.rgS = game.rgS = m; render();
+  lg.rgS = game.rgS = m; rgPintaSinCortar(lg);
+}
+/* repintar a media jugada borra la pieza que va volando (el cuervo y el lobo tardan casi un segundo): se espera a que se pose */
+function rgPintaSinCortar(lg){
+  if(liveGame !== lg) return;
+  if(boardEl.querySelector(".fly-layer")){ setTimeout(() => rgPintaSinCortar(lg), 120); return; }
+  render();
 }
 function rgTirada(s){
   let semilla = s.board.rg.seed;
@@ -30830,6 +30836,8 @@ function reyAcorralado(pos){   // 2.493: solo el mate sin escapatoria; nunca cua
   if(pos.board.al) return !!kingPos(pos.board, pos.turn);
   // 2.610 · Covenants: el mate suele darse con jugadas todavía posibles (todas dejan al rey a tiro); si outcome() ya dijo «mate» y el rey sigue en el tablero, se parte
   if(pos.board.cv) return !!kingPos(pos.board, pos.turn);
+  // Regin: el jaque no obliga, así que en el mate suele quedar alguna jugada; si outcome() dijo «mate» y el rey sigue en pie, se parte
+  if(pos.board.rg) return !!kingPos(pos.board, pos.turn);
   // 2.510 · Shatranj: el rey ahogado (sin jugadas y sin jaque) también PIERDE, así que su ficha también se parte; en el ajedrez de siempre el ahogado son tablas y no se parte nada
   return !pos.board.dark && !!kingPos(pos.board, pos.turn) && !legalMoves(pos).length && (inCheck(pos, pos.turn) || isShat(pos.board));
 }
